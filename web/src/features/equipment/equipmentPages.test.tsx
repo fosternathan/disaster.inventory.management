@@ -1,0 +1,289 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { FluentProvider, webLightTheme } from '@fluentui/react-components'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CountSessionDetail, InventoryItem, Location, Vendor } from '../../api/types'
+
+const mocks = vi.hoisted(() => ({
+  canEditEquipment: true,
+  all: false,
+  warehouse: true,
+  access: undefined as undefined | { inventory: boolean },
+  dr: { id: 7, drNumber: '466-22', name: 'Tornado', status: 'Open' } as unknown,
+  inventory: [] as unknown[],
+  locations: [] as unknown[],
+  vendors: [] as unknown[],
+  counts: [] as unknown[],
+  detail: undefined as unknown,
+  save: vi.fn(),
+  move: vi.fn(),
+  setActive: vi.fn(),
+  scan: vi.fn(),
+  complete: vi.fn(),
+  start: vi.fn(),
+  lastInventoryFilter: undefined as unknown,
+}))
+
+const mutation = (fn: ReturnType<typeof vi.fn>) => ({ mutate: fn, reset: vi.fn(), isPending: false, isError: false, error: null })
+const query = (data: unknown) => ({ data, isLoading: false, isError: false, dataUpdatedAt: 0, isFetching: false })
+
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment, isAdmin: true, canEdit: true }) }))
+vi.mock('../disaster-responses/disasterResponses.api', () => ({ useDrAccess: () => ({ data: mocks.access }) }))
+vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ current: mocks.dr, options: [mocks.dr], select: vi.fn(), canViewAll: mocks.all, allSelected: mocks.all, selectAll: vi.fn() }) }))
+vi.mock('./equipment.api', () => ({
+  useItemTypes: () => query([{ id: 1, name: 'LT-E5470', description: 'Laptop: Dell E5470', isCase: false, itemGroupId: 1, itemGroupName: 'Laptops', containerName: null, prefix: 'E547', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [] }]),
+  useLocations: () => query(mocks.locations),
+  useWarehouseAccess: () => query({ allowed: mocks.warehouse }),
+  useVendors: () => query(mocks.vendors),
+  useAllDrsInventory: () => query(mocks.inventory),
+  useInventory: (_: unknown, filter: unknown) => { mocks.lastInventoryFilter = filter; return query(mocks.inventory) },
+  useSaveInventoryItem: () => mutation(mocks.save),
+  useMoveInventoryItem: () => mutation(mocks.move),
+  useSetInventoryItemActive: () => mutation(mocks.setActive),
+  useSaveLocation: () => mutation(mocks.save),
+  useDeleteLocation: () => mutation(vi.fn()),
+  useSaveVendor: () => mutation(mocks.save),
+  useCounts: () => query(mocks.counts),
+  useCount: () => ({ data: mocks.detail }),
+  useStartCount: () => mutation(mocks.start),
+  useScan: () => mutation(mocks.scan),
+  useCompleteCount: () => mutation(mocks.complete),
+}))
+vi.mock('../../app/PreferencesContext', () => ({ usePreferences: () => ({ get: () => undefined, set: vi.fn(), remove: vi.fn() }) }))
+
+import { InventoryPage } from './InventoryPage'
+import { LocationsPage } from './LocationsPage'
+import { VendorsPage } from './VendorsPage'
+import { CountsPage } from './CountsPage'
+
+const wrap = (ui: React.ReactElement) => render(<FluentProvider theme={webLightTheme}><MemoryRouter>{ui}</MemoryRouter></FluentProvider>)
+
+const item = (over: Partial<InventoryItem> = {}): InventoryItem => ({
+  id: 1, disasterResponseId: 7, itemNumber: 'E547-0001', assetNumber: '', serialNumber: 'SN1', description: 'Laptop', itemTypeId: 1, itemTypeName: 'LT-E5470',
+  isCase: false, manufacturer: '', modelNumber: '', parentCaseId: null, parentCaseNumber: null, status: 'InStock', locationId: 1, locationName: 'HQ',
+  vendorId: null, vendorName: null, purchasePrice: null, receivedVia: '', dateInStockUtc: null, isActive: true, childCount: 0,
+  createdAtUtc: '', createdBy: '', modifiedAtUtc: '', modifiedBy: '', rowVersion: 'AAA=', ...over,
+})
+const loc = (over: Partial<Location> = {}): Location => ({
+  id: 1, disasterResponseId: 7, code: 'HQ', name: 'Headquarters', addressLine1: '', addressLine2: '', city: 'Mayfield', state: 'KY', zipCode: '', parentLocationId: null,
+  parentName: null, isSite: true, isLogisticsCenter: false, dateOpened: null, dateClosed: null, notes: '', itemCount: 4, ...over,
+})
+
+beforeEach(() => {
+  mocks.canEditEquipment = true
+  mocks.warehouse = true
+  mocks.dr = { id: 7, drNumber: '466-22', name: 'Tornado', status: 'Open' }
+  mocks.inventory = [item(), item({ id: 2, itemNumber: 'VZN-0101', status: 'Issued', locationId: null, locationName: null }), item({ id: 3, itemNumber: 'PKD-1', parentCaseId: 9, parentCaseNumber: 'CASE-1' })]
+  mocks.locations = [loc(), loc({ id: 2, code: 'LFC', name: 'Logistics Fulfillment Center', disasterResponseId: null, isLogisticsCenter: true })]
+  mocks.vendors = []
+  mocks.counts = []
+  mocks.detail = undefined
+  vi.clearAllMocks()
+})
+afterEach(cleanup)
+
+describe('InventoryPage', () => {
+  it('lists the items with their status and offers move only for loose items in stock', () => {
+    wrap(<InventoryPage />)
+    expect(screen.getByText('E547-0001')).toBeInTheDocument()
+    expect(screen.getAllByText('In stock').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Move E547-0001' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Move VZN-0101' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Move PKD-1' })).not.toBeInTheDocument()
+  })
+
+  it('passes the search text and the retired switch to the query', async () => {
+    const user = userEvent.setup()
+    wrap(<InventoryPage />)
+    await user.type(screen.getByPlaceholderText(/Item, serial/), 'SN1')
+    await user.click(screen.getByRole('button', { name: 'Show retired' }))
+    expect(mocks.lastInventoryFilter).toEqual({ status: undefined, q: 'SN1', includeInactive: true })
+  })
+
+  it('is read only for a viewer', () => {
+    mocks.canEditEquipment = false
+    wrap(<InventoryPage />)
+    expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Move E547-0001' })).not.toBeInTheDocument()
+  })
+
+  it('opens the new item form and keeps Save disabled until there is a number, a type and a location', async () => {
+    const user = userEvent.setup()
+    wrap(<InventoryPage />)
+    await user.click(screen.getByRole('button', { name: 'New item' }))
+    const dialog = await screen.findByRole('dialog', { hidden: true })
+    expect(within(dialog).getByRole('button', { name: 'Save', hidden: true })).toBeDisabled()
+    await user.type(within(dialog).getByLabelText(/^Item number/), 'NEW-1')
+    expect(within(dialog).getByRole('button', { name: 'Save', hidden: true })).toBeDisabled()
+  })
+
+  it('retires an item with one click', async () => {
+    const user = userEvent.setup()
+    wrap(<InventoryPage />)
+    await user.click(screen.getByRole('button', { name: 'Retire E547-0001' }))
+    expect(mocks.setActive).toHaveBeenCalledWith({ id: 1, active: false })
+  })
+
+  it('shows a lock instead of Edit and Retire for an item in a warehouse the role may not change', () => {
+    mocks.inventory = [item({ id: 5, itemNumber: 'WH-0001', canModify: false })]
+    wrap(<InventoryPage />)
+    expect(screen.queryByRole('button', { name: 'Edit WH-0001' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retire WH-0001' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('WH-0001 is in a warehouse')).toBeInTheDocument()
+  })
+
+  it('shows which DR each location is on, and All DRs for the national warehouse', () => {
+    mocks.locations = [loc({ drNumber: '466-22' }), loc({ id: 2, code: 'LFC', name: 'Logistics Fulfillment Center', isLogisticsCenter: true, disasterResponseId: null, drNumber: null })]
+    wrap(<LocationsPage />)
+    expect(screen.getByRole('columnheader', { name: /^DR/ })).toBeInTheDocument()
+    expect(screen.getByText('466-22')).toBeInTheDocument()
+    expect(screen.getByText('All DRs')).toBeInTheDocument()
+  })
+
+  it('lists every DR with a DR column and no change buttons in the All DRs view', () => {
+    mocks.all = true
+    wrap(<InventoryPage />)
+    expect(screen.getByText(/Showing every Disaster Response/)).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /^DR/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument()
+    mocks.all = false
+  })
+
+  it('hides the change buttons for a DR user without the Inventory permission on this DR', () => {
+    mocks.access = { inventory: false }
+    wrap(<InventoryPage />)
+    expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument()
+    mocks.access = undefined
+  })
+
+  it('lets an admin edit the national warehouse as well as the DR locations', () => {
+    mocks.locations = [loc({ drNumber: '466-22' }), loc({ id: 2, code: 'LFC', name: 'Logistics Fulfillment Center', isLogisticsCenter: true, disasterResponseId: null, drNumber: null })]
+    wrap(<LocationsPage />)
+    expect(screen.getByRole('button', { name: 'Edit Logistics Fulfillment Center' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit Headquarters' })).toBeInTheDocument()
+  })
+
+  it('hides warehouse details and the national location actions without warehouse access', () => {
+    mocks.warehouse = false
+    wrap(<LocationsPage />)
+    expect(screen.queryByRole('columnheader', { name: /^Warehouse/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Logistics center')).not.toBeInTheDocument()
+    expect(screen.getByText('National location')).toBeInTheDocument()
+  })
+
+  it('shows a Warehouse column and offers the warehouse mark only on a location that is not on a DR', async () => {
+    const user = userEvent.setup()
+    mocks.locations = [loc({ drNumber: '466-22' }), loc({ id: 2, code: 'LFC', name: 'Logistics Fulfillment Center', isLogisticsCenter: true, disasterResponseId: null, drNumber: null })]
+    wrap(<LocationsPage />)
+    expect(screen.getByRole('columnheader', { name: /^Warehouse/ })).toBeInTheDocument()
+    expect(screen.getByText('Yes')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New national location / warehouse' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Edit Headquarters' }))
+    expect(screen.queryByRole('checkbox', { name: /This is where inventory is stored/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel', hidden: true }))
+
+    await user.click(screen.getByRole('button', { name: 'Edit Logistics Fulfillment Center' }))
+    expect(await screen.findByRole('checkbox', { name: /This is where inventory is stored/, hidden: true })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Cancel', hidden: true }))
+
+    await user.click(screen.getByRole('button', { name: 'New location', hidden: true }))
+    expect(screen.queryByRole('checkbox', { name: /This is where inventory is stored/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /Not on a DR/, hidden: true }))
+    expect(screen.getByRole('checkbox', { name: /This is where inventory is stored/, hidden: true })).not.toBeChecked()
+  })
+
+  it('tells the user when there is no Disaster Response', () => {
+    mocks.dr = null
+    wrap(<InventoryPage />)
+    expect(screen.getByText(/No Disaster Response is selected/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument()
+  })
+})
+
+describe('LocationsPage', () => {
+  it('lists locations, lets an admin edit the national center and validates the code length', async () => {
+    const user = userEvent.setup()
+    wrap(<LocationsPage />)
+    expect(screen.getByText('Logistics Fulfillment Center')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Edit Logistics/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'New location', hidden: true }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+    await user.type(within(dialog).getByLabelText(/^Code/), 'SHELTER')
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Shelter')
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ id: undefined, dto: expect.objectContaining({ code: 'SHELTER', name: 'Shelter' }) }), expect.anything())
+  })
+
+  it('refuses a closed date before the opened date', async () => {
+    const user = userEvent.setup()
+    wrap(<LocationsPage />)
+    await user.click(screen.getByRole('button', { name: 'Edit Headquarters' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Opened'), { target: { value: '2026-05-02' } })
+    fireEvent.change(within(dialog).getByLabelText('Closed'), { target: { value: '2026-05-01' } })
+    expect(within(dialog).getByText('Cannot be before the opened date.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+})
+
+describe('VendorsPage', () => {
+  it('lets the user edit the DR own vendors but not the national ones', () => {
+    mocks.vendors = [
+      { id: 1, disasterResponseId: null, code: 'NHQ', companyName: 'National HQ', addressLine1: '', city: '', state: '', zipCode: '', isActive: true } satisfies Vendor,
+      { id: 2, disasterResponseId: 7, code: 'VZW', companyName: 'Verizon', addressLine1: '', city: '', state: '', zipCode: '', isActive: false } satisfies Vendor,
+    ]
+    wrap(<VendorsPage />)
+    expect(screen.getByText('National')).toBeInTheDocument()
+    expect(screen.getByText('Inactive')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit National HQ' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit Verizon' })).toBeInTheDocument()
+  })
+})
+
+describe('CountsPage', () => {
+  const detail = (completed: string | null): CountSessionDetail => ({
+    session: { id: 5, locationId: 1, locationName: 'HQ', name: 'Weekly', startedAtUtc: '2026-01-01T00:00:00Z', completedAtUtc: completed, expectedCount: 3, foundCount: 1, notFoundCount: 0, unexpectedCount: 1 },
+    lines: [{ id: 1, itemId: 1, itemNumber: 'E547-0001', description: 'Laptop', scannedNumber: 'E547-0001', outcome: 'Found' }, { id: 2, itemId: null, itemNumber: null, description: null, scannedNumber: 'XYZ', outcome: 'Unexpected' }],
+  })
+
+  beforeEach(() => {
+    mocks.counts = [{ id: 5, locationId: 1, locationName: 'HQ', name: 'Weekly', startedAtUtc: '2026-01-01T00:00:00Z', completedAtUtc: null, expectedCount: 3, foundCount: 1, notFoundCount: 0, unexpectedCount: 1 }]
+  })
+
+  it('opens a count, scans a number with Enter and finishes it', async () => {
+    const user = userEvent.setup()
+    mocks.detail = detail(null)
+    wrap(<CountsPage />)
+    await user.click(screen.getByRole('button', { name: 'Open Weekly' }))
+    expect(screen.getByText(/expected 3, found 1, not found 0, unexpected 1/)).toBeInTheDocument()
+    expect(screen.getAllByText('Unexpected').length).toBeGreaterThan(0)
+
+    await user.type(screen.getByLabelText(/Scan or type/), 'E547-0002{Enter}')
+    expect(mocks.scan).toHaveBeenCalledWith('E547-0002', expect.anything())
+
+    await user.click(screen.getByRole('button', { name: 'Finish count' }))
+    expect(mocks.complete).toHaveBeenCalled()
+  })
+
+  it('shows a finished count without the scan box or the finish button', async () => {
+    const user = userEvent.setup()
+    mocks.detail = detail('2026-01-01T01:00:00Z')
+    wrap(<CountsPage />)
+    await user.click(screen.getByRole('button', { name: 'Open Weekly' }))
+    expect(screen.getByText(/This count is finished/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Scan or type/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Finish count' })).not.toBeInTheDocument()
+  })
+
+  it('starts a count of a chosen location', async () => {
+    const user = userEvent.setup()
+    wrap(<CountsPage />)
+    await user.click(screen.getByRole('button', { name: 'New count' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Start' })).toBeDisabled()
+  })
+})

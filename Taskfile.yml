@@ -1,0 +1,140 @@
+# https://taskfile.dev — works the same on Windows, macOS and Linux.
+# Install: `winget install Task.Task` (Windows) · `brew install go-task` (macOS)
+# Run `task` (no arguments) to list the available tasks.
+version: '3'
+
+# Prefix each line with its task name so parallel output (validate) stays readable.
+output: prefixed
+
+tasks:
+  default:
+    desc: List available tasks
+    silent: true
+    cmds:
+      - task --list
+
+  setup:
+    desc: Developer setup — install .NET 10, Node.js and Docker Desktop if missing, then install project dependencies
+    cmds:
+      - task: tools
+      - task: setup:project
+
+  tools:
+    desc: Install any missing prerequisite tools (.NET 10 SDK, Node.js, Docker Desktop) — winget on Windows, Homebrew on macOS
+    cmds:
+      - task: tools:dotnet
+      - task: tools:node
+      - task: tools:docker
+
+  # Each tool task is skipped (status) when a suitable version is already installed.
+  tools:dotnet:
+    desc: Install the .NET 10 SDK if missing
+    status:
+      - '[[ "$(dotnet --version)" =~ ^(1[0-9]|[2-9][0-9])\. ]]'
+    cmds:
+      - cmd: winget install --id Microsoft.DotNet.SDK.10 -e --accept-source-agreements --accept-package-agreements
+        platforms: [windows]
+      - cmd: brew install --cask dotnet-sdk
+        platforms: [darwin]
+      - cmd: 'echo Install the .NET 10 SDK from https://dotnet.microsoft.com/download then re-run task setup && exit 1'
+        platforms: [linux]
+
+  tools:node:
+    desc: Install Node.js (LTS) if missing or older than 20
+    status:
+      - '[[ "$(node --version)" =~ ^v([2-9][0-9]|[1-9][0-9]{2,})\. ]]'
+    cmds:
+      - cmd: winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements
+        platforms: [windows]
+      - cmd: brew install node
+        platforms: [darwin]
+      - cmd: 'echo Install Node.js 20+ from https://nodejs.org then re-run task setup && exit 1'
+        platforms: [linux]
+
+  tools:docker:
+    desc: Install Docker Desktop if missing
+    status:
+      - docker --version
+    cmds:
+      - cmd: winget install --id Docker.DockerDesktop -e --accept-source-agreements --accept-package-agreements
+        platforms: [windows]
+      - cmd: brew install --cask docker
+        platforms: [darwin]
+      - cmd: 'echo Install Docker Engine + Compose v2 from https://docs.docker.com/engine/install then re-run task setup && exit 1'
+        platforms: [linux]
+
+  setup:project:
+    desc: Install project dependencies (runs after the tools are installed)
+    # A tool installed a moment ago is not on PATH in this terminal yet — stop with a clear next step.
+    preconditions:
+      - sh: node --version
+        msg: Node.js is not on PATH in this terminal. If it was just installed, open a NEW terminal (on Windows, restart VS Code) and run `task setup` again.
+      - sh: dotnet --version
+        msg: The .NET SDK is not on PATH in this terminal. If it was just installed, open a NEW terminal (on Windows, restart VS Code) and run `task setup` again.
+      - sh: docker --version
+        msg: Docker is not on PATH in this terminal. If it was just installed, open a NEW terminal (on Windows, restart VS Code) and run `task setup` again.
+    cmds:
+      - node -e "const f=require('fs');if(!f.existsSync('web/.env')){f.copyFileSync('web/.env.example','web/.env');console.log('Created web/.env from web/.env.example')}"
+      - npm ci --prefix web
+      - dotnet restore api/Dims.slnx
+      - docker compose pull sqlserver
+      - task: setup:email
+      - 'echo Setup complete. Start the stack with: task stack:start'
+
+  setup:email:
+    desc: Make sure the local sender address (Email:FromAddress user secret) is set, so sign-in codes can be emailed; copies EMAIL_FROM_ADDRESS if given
+    cmds:
+      - node scripts/setup-email-from.mjs
+
+  stack:start:
+    desc: Start SQL Server, the API and the frontend (Docker) — web http://localhost:5273, API http://localhost:8180/swagger
+    cmds:
+      - docker compose up -d --build --wait
+      - 'echo Frontend: http://localhost:5273'
+      - 'echo API:      http://localhost:8180/swagger'
+
+  db:start:
+    desc: Start only the SQL Server container (localhost,14333) — for running the API from the IDE / dotnet run
+    cmds:
+      - docker compose up -d --wait sqlserver
+      - 'echo SQL Server is running on localhost,14333 with user sa'
+
+  db:stop:
+    desc: Stop the SQL Server container (data volume is kept)
+    cmds:
+      - docker compose stop sqlserver
+
+  api:start:
+    desc: Run the API in this terminal so its logs show here (https://localhost:7233). Start SQL Server first with task db:start
+    cmds:
+      - dotnet run --project api/Dims.Api --launch-profile https
+
+  web:start:
+    desc: Run the frontend dev server in this terminal (http://localhost:5273). Start the API first with task api:start
+    cmds:
+      - npm run dev --prefix web
+
+  stack:stop:
+    desc: Stop everything started by stack:start (SQL data volume is kept)
+    cmds:
+      - docker compose down
+
+  validate:
+    desc: Run all tests — backend (xUnit) and frontend (Vitest)
+    deps: [validate:backend, validate:frontend]
+
+  validate:backend:
+    desc: Run the backend tests
+    cmds:
+      # -c Release avoids locking api/**/bin/Debug when the API is running locally (matches CI).
+      - dotnet test api/Dims.slnx -c Release
+
+  validate:frontend:
+    desc: Run the frontend tests
+    cmds:
+      - npm test --prefix web
+
+  validate:e2e:
+    desc: Run the Playwright end-to-end tests (needs the web app + API running; see docs/running.md)
+    cmds:
+      - npm run test:e2e --prefix web

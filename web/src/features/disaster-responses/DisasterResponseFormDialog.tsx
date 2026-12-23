@@ -1,0 +1,239 @@
+import { useState, type ReactNode } from 'react';
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTrigger,
+  Field,
+  Input,
+  MessageBar,
+  MessageBarBody,
+  Option,
+  Tab,
+  TabList,
+  makeStyles,
+} from '@fluentui/react-components';
+import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
+import { Dropdown } from '../../components/Dropdown';
+import { useLookupCategory } from '../lookups/lookups.api';
+import { DisasterResponseUsersPanel } from './DisasterResponseUsersPanel';
+import type { DisasterResponse, DisasterResponseStatus, UpsertDisasterResponse } from '../../api/types';
+
+const useStyles = makeStyles({
+  row: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    gap: '16px',
+    alignItems: 'start',
+    '@media (max-width: 480px)': { gridTemplateColumns: '1fr' },
+  },
+  field: { minWidth: 0, '& .fui-Combobox, & .fui-Input': { minWidth: 0, width: '100%', boxSizing: 'border-box' } },
+  surface: { width: 'min(760px, 95vw)', maxWidth: 'min(760px, 95vw)' },
+  content: { display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', minWidth: 0, minHeight: 'min(420px, 65vh)' },
+  tabPanel: { display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '8px' },
+});
+
+export type DisasterResponseFormTab = 'details' | 'users';
+
+const DR_NUMBER = /^\d{1,4}-\d{2}$/;
+
+export const EMPTY_DISASTER_RESPONSE_FORM: UpsertDisasterResponse = {
+  drNumber: '',
+  name: '',
+  status: 'Open',
+  startDate: null,
+  closeDate: null,
+  mailingAddress: '',
+  mailingCity: '',
+  mailingState: '',
+  mailingZip: '',
+  locationAddress: '',
+  locationAddress2: '',
+  locationCity: '',
+  locationState: '',
+  locationZip: '',
+  incomingFax: '',
+};
+
+export function disasterResponseToFormValues(dr: DisasterResponse): UpsertDisasterResponse {
+  return {
+    rowVersion: dr.rowVersion,
+    drNumber: dr.drNumber,
+    name: dr.name,
+    status: dr.status,
+    startDate: dr.startDate ?? null,
+    closeDate: dr.closeDate ?? null,
+    mailingAddress: dr.mailingAddress,
+    mailingCity: dr.mailingCity,
+    mailingState: dr.mailingState,
+    mailingZip: dr.mailingZip,
+    locationAddress: dr.locationAddress,
+    locationAddress2: dr.locationAddress2,
+    locationCity: dr.locationCity,
+    locationState: dr.locationState,
+    locationZip: dr.locationZip,
+    incomingFax: dr.incomingFax,
+  };
+}
+
+interface DisasterResponseFormDialogProps {
+  /** Shown at the top of the dialog, e.g. the 'record was changed' banner. */
+  notice?: ReactNode;
+  mode: 'create' | 'edit';
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  initialValue: UpsertDisasterResponse;
+  isSubmitting: boolean;
+  errorMessage?: string | null;
+  onSubmit: (dto: UpsertDisasterResponse) => void;
+  /** Edit mode only: enables the Users tab. */
+  disasterResponseId?: number;
+  initialTab?: DisasterResponseFormTab;
+}
+
+export function DisasterResponseFormDialog({
+  notice, mode, open, onOpenChange, initialValue, isSubmitting, errorMessage, onSubmit, disasterResponseId, initialTab,
+}: DisasterResponseFormDialogProps) {
+  const styles = useStyles();
+  const [form, setForm] = useState<UpsertDisasterResponse>(initialValue);
+  const [selectedTab, setSelectedTab] = useState<DisasterResponseFormTab>(initialTab ?? 'details');
+  const states = useLookupCategory('State');
+
+  const set = <K extends keyof UpsertDisasterResponse>(key: K, value: UpsertDisasterResponse[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const numberValid = DR_NUMBER.test(form.drNumber.trim());
+  const datesValid = !form.startDate || !form.closeDate || form.closeDate >= form.startDate;
+  const canSave = numberValid && form.name.trim().length > 0 && datesValid && !isSubmitting;
+  const showUsers = mode === 'edit' && disasterResponseId !== undefined;
+
+  const stateField = (label: string, key: 'mailingState' | 'locationState') => (
+    <Field label={label} className={styles.field}>
+      <Dropdown
+        value={form[key] ?? ''}
+        selectedOptions={form[key] ? [form[key]!] : []}
+        onOptionSelect={(_, d) => set(key, d.optionValue ?? '')}
+      >
+        <Option value="">(none)</Option>
+        {states.optionsFor(form[key]).map((s) => (
+          <Option key={s.code} value={s.code} text={s.code}>{s.code} – {s.name}</Option>
+        ))}
+      </Dropdown>
+    </Field>
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={(_, d) => onOpenChange(d.open)}>
+      <DialogSurface className={styles.surface}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canSave) onSubmit({ ...form, drNumber: form.drNumber.trim(), name: form.name.trim() });
+          }}
+        >
+          <DialogBody>
+            <ThemedDialogTitle>{mode === 'create' ? 'New Disaster Response' : 'Edit Disaster Response'}</ThemedDialogTitle>
+            <DialogContent className={styles.content}>
+              {notice}
+              {errorMessage && (
+                <MessageBar intent="error">
+                  <MessageBarBody>{errorMessage}</MessageBarBody>
+                </MessageBar>
+              )}
+              {showUsers && (
+                <TabList selectedValue={selectedTab} onTabSelect={(_, d) => setSelectedTab(d.value as DisasterResponseFormTab)}>
+                  <Tab value="details">Details</Tab>
+                  <Tab value="users">Users</Tab>
+                </TabList>
+              )}
+
+              {selectedTab === 'details' && (
+                <div className={styles.tabPanel}>
+                  <div className={styles.row}>
+                    <Field
+                      label="DR Number"
+                      required
+                      className={styles.field}
+                      hint="The number and two-digit fiscal year, for example 466-22."
+                      validationMessage={form.drNumber && !numberValid ? 'Use the form 466-22.' : undefined}
+                    >
+                      <Input value={form.drNumber} onChange={(_, d) => set('drNumber', d.value)} />
+                    </Field>
+                    <Field label="Name" required className={styles.field} style={{ gridColumn: 'span 2' }}>
+                      <Input value={form.name} maxLength={255} onChange={(_, d) => set('name', d.value)} />
+                    </Field>
+                  </div>
+                  <div className={styles.row}>
+                    <Field label="Status" className={styles.field}>
+                      <Dropdown
+                        value={form.status}
+                        selectedOptions={[form.status]}
+                        onOptionSelect={(_, d) => d.optionValue && set('status', d.optionValue as DisasterResponseStatus)}
+                      >
+                        <Option value="Open">Open</Option>
+                        <Option value="Closed">Closed</Option>
+                      </Dropdown>
+                    </Field>
+                    <Field label="Start date" className={styles.field}>
+                      <Input type="date" value={form.startDate ?? ''} onChange={(_, d) => set('startDate', d.value || null)} />
+                    </Field>
+                    <Field label="Close date" className={styles.field} validationMessage={datesValid ? undefined : 'Cannot be before the start date.'}>
+                      <Input type="date" value={form.closeDate ?? ''} onChange={(_, d) => set('closeDate', d.value || null)} />
+                    </Field>
+                  </div>
+                  <div className={styles.row}>
+                    <Field label="Mailing address" className={styles.field} style={{ gridColumn: 'span 3' }}>
+                      <Input value={form.mailingAddress ?? ''} onChange={(_, d) => set('mailingAddress', d.value)} />
+                    </Field>
+                  </div>
+                  <div className={styles.row}>
+                    <Field label="City" className={styles.field}>
+                      <Input value={form.mailingCity ?? ''} onChange={(_, d) => set('mailingCity', d.value)} />
+                    </Field>
+                    {stateField('State', 'mailingState')}
+                    <Field label="Zip" className={styles.field}>
+                      <Input value={form.mailingZip ?? ''} onChange={(_, d) => set('mailingZip', d.value)} />
+                    </Field>
+                  </div>
+                  <div className={styles.row}>
+                    <Field label="Location address (where shipments arrive)" className={styles.field} style={{ gridColumn: 'span 2' }}>
+                      <Input value={form.locationAddress ?? ''} onChange={(_, d) => set('locationAddress', d.value)} />
+                    </Field>
+                    <Field label="Address line 2" className={styles.field}>
+                      <Input value={form.locationAddress2 ?? ''} onChange={(_, d) => set('locationAddress2', d.value)} />
+                    </Field>
+                  </div>
+                  <div className={styles.row}>
+                    <Field label="City" className={styles.field}>
+                      <Input value={form.locationCity ?? ''} onChange={(_, d) => set('locationCity', d.value)} />
+                    </Field>
+                    {stateField('State', 'locationState')}
+                    <Field label="Zip" className={styles.field}>
+                      <Input value={form.locationZip ?? ''} onChange={(_, d) => set('locationZip', d.value)} />
+                    </Field>
+                  </div>
+                  <div className={styles.row}>
+                    <Field label="Incoming fax" className={styles.field}>
+                      <Input value={form.incomingFax ?? ''} onChange={(_, d) => set('incomingFax', d.value)} />
+                    </Field>
+                  </div>
+                </div>
+              )}
+
+              {selectedTab === 'users' && showUsers && <DisasterResponseUsersPanel disasterResponseId={disasterResponseId} />}
+            </DialogContent>
+            <DialogActions>
+              <DialogTrigger disableButtonEnhancement>
+                <Button appearance="secondary">Cancel</Button>
+              </DialogTrigger>
+              <Button appearance="primary" type="submit" disabled={!canSave}>
+                {isSubmitting ? 'Saving…' : 'Save'}
+              </Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}

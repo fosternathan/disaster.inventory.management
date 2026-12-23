@@ -1,0 +1,7 @@
+services:
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Test
+      Database__SeedSampleData: "true"
+      # Enables the Test sign-in helper for local e2e runs (send it as the X-Test-Key header). Never set this on a shared host.
+      TestSignIn__Key: ${TEST_SIGNIN_KEY:-local-test-signin-key-0000}

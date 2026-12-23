@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#ED1C2E"/>
+  <!-- A shipping box seen from the front, with a barcode label: inventory that is tracked and shipped. -->
+  <path d="M6 12.5 16 7l10 5.5V24a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z" fill="#FFFFFF"/>
+  <path d="M6 12.5 16 18l10-5.5" fill="none" stroke="#ED1C2E" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M16 18v7" stroke="#ED1C2E" stroke-width="1.4"/>
+  <rect x="9" y="19.5" width="1" height="3.5" fill="#242B3D"/>
+  <rect x="11" y="19.5" width="1.6" height="3.5" fill="#242B3D"/>
+  <rect x="13.4" y="19.5" width="1" height="3.5" fill="#242B3D"/>
+</svg>

@@ -1,0 +1,292 @@
+using Dims.Domain.Common;
+using Dims.Domain.Enums;
+
+namespace Dims.Domain.Entities;
+
+// The equipment model. Catalog tables (ItemGroup, Container, ItemType) are shared by every Disaster Response. Everything else belongs to
+// one Disaster Response (DisasterResponseId): the API scopes every query to the DRs the user may work with (IDrAccessScope).
+
+/// <summary>A family of item types shown together on the dashboard and SitRep (Cell Phones, Laptops, Radios...). Legacy: `Group`/ItemGroups.</summary>
+public class ItemGroup : AuditableEntity
+{
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+    public bool ShowOnDashboard { get; set; }
+    public bool ShowOnSitrep { get; set; }
+}
+
+/// <summary>A shipping case container (Pelican 1520, Hardigg...), with its size in inches.</summary>
+public class Container : AuditableEntity
+{
+    public string Name { get; set; } = string.Empty;
+    public double? Length { get; set; }
+    public double? Width { get; set; }
+    public double? Depth { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>What an item is (a Samsung Galaxy phone, an AT&amp;T smartphone kit). A case type holds other items.</summary>
+public class ItemType : AuditableEntity
+{
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    /// <summary>True for a case type: an item of this type can hold other items (its children).</summary>
+    public bool IsCase { get; set; }
+    public int ItemGroupId { get; set; }
+    public ItemGroup? ItemGroup { get; set; }
+    public int? ContainerId { get; set; }
+    public Container? Container { get; set; }
+    /// <summary>Prefix of the item numbers generated for this type (for example AUB for ANT-AUB).</summary>
+    public string Prefix { get; set; } = string.Empty;
+    public bool NameRequiredForIssue { get; set; }
+    /// <summary>Legacy `Type.Orphanable`: an item of this type leaves its case when it is issued (phones, hotspots, laptops). Others stay packed.</summary>
+    public bool Orphanable { get; set; }
+    public double? Weight { get; set; }
+    public bool IsActive { get; set; } = true;
+    /// <summary>The case types an item of this type may be packed in. Empty: any case.</summary>
+    public List<ItemTypeValidCase> ValidCases { get; set; } = [];
+}
+
+/// <summary>An item type may be packed in this case type.</summary>
+public class ItemTypeValidCase
+{
+    public int Id { get; set; }
+    public int ItemTypeId { get; set; }
+    public ItemType? ItemType { get; set; }
+    public int CaseItemTypeId { get; set; }
+    public ItemType? CaseItemType { get; set; }
+}
+
+/// <summary>A place equipment is kept: a DR's headquarters, a shelter, a kitchen, or the national logistics fulfillment center (no DR).</summary>
+public class Location : AuditableEntity
+{
+    /// <summary>The Disaster Response this location belongs to; null for a national location such as the Logistics Fulfillment Center.</summary>
+    public int? DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string AddressLine1 { get; set; } = string.Empty;
+    public string AddressLine2 { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string State { get; set; } = string.Empty;
+    public string ZipCode { get; set; } = string.Empty;
+    public int? ParentLocationId { get; set; }
+    public Location? ParentLocation { get; set; }
+    /// <summary>A site (a place staff work from) as opposed to a storage spot inside one.</summary>
+    public bool IsSite { get; set; }
+    /// <summary>The national Logistics Fulfillment Center, which ships to and receives from every DR.</summary>
+    public bool IsLogisticsCenter { get; set; }
+    public DateOnly? DateOpened { get; set; }
+    public DateOnly? DateClosed { get; set; }
+    public string Notes { get; set; } = string.Empty;
+}
+
+/// <summary>Who equipment is bought from and returned to.</summary>
+public class Vendor : AuditableEntity
+{
+    public int? DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string CompanyName { get; set; } = string.Empty;
+    public string AddressLine1 { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string State { get; set; } = string.Empty;
+    public string ZipCode { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>A person equipment is issued to. Legacy: `Personnel`.</summary>
+public class Staff : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    /// <summary>The organization member number (legacy `DSHR Number`), used to find a person when equipment comes back.</summary>
+    public string MemberNumber { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    /// <summary>Lookup codes: StaffPosition, PersonnelClass, StaffingCategory, FunctionalGroup.</summary>
+    public string PositionCode { get; set; } = string.Empty;
+    public string PersonnelClassCode { get; set; } = string.Empty;
+    public string StaffingCategoryCode { get; set; } = string.Empty;
+    public string FunctionalGroupCode { get; set; } = string.Empty;
+    public DateOnly? ArrivedOn { get; set; }
+    public DateOnly? DepartedOn { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>One physical thing: a phone, a laptop, or a case holding other things. Legacy: `Inventory`.</summary>
+public class InventoryItem : AuditableEntity
+{
+    public byte[] RowVersion { get; set; } = [];
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    /// <summary>What staff and barcodes call it. Unique within the Disaster Response.</summary>
+    public string ItemNumber { get; set; } = string.Empty;
+    public string AssetNumber { get; set; } = string.Empty;
+    public string SerialNumber { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public int ItemTypeId { get; set; }
+    public ItemType? ItemType { get; set; }
+    public string Manufacturer { get; set; } = string.Empty;
+    public string ModelNumber { get; set; } = string.Empty;
+    /// <summary>The case this item is packed in; null for a loose item or a case itself.</summary>
+    public int? ParentCaseId { get; set; }
+    public InventoryItem? ParentCase { get; set; }
+    public ItemStatus Status { get; set; } = ItemStatus.InStock;
+    /// <summary>Where the item is now; null while in transit or returned to the vendor.</summary>
+    public int? LocationId { get; set; }
+    public Location? Location { get; set; }
+    public int? VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
+    public decimal? PurchasePrice { get; set; }
+    public string ReceivedVia { get; set; } = string.Empty;
+    public DateTime? DateInStockUtc { get; set; }
+    /// <summary>What goes with this item (charger, mouse, case...), comma separated. Offered as ticks when it is issued.</summary>
+    public string Accessories { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>A movement of cases from one location to another (LFC to a DR, DR back to the LFC, or one DR to another).</summary>
+public class Shipment : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public int FromLocationId { get; set; }
+    public Location? FromLocation { get; set; }
+    public int ToLocationId { get; set; }
+    public Location? ToLocation { get; set; }
+    public DateTime? ShippedAtUtc { get; set; }
+    public DateTime? ReceivedAtUtc { get; set; }
+    /// <summary>The shipper's import file this shipment was created from, if any.</summary>
+    public string ImportFileName { get; set; } = string.Empty;
+    public List<ShipmentCase> Cases { get; set; } = [];
+}
+
+/// <summary>One case on a shipment. Each case travels with its own carrier tracking number.</summary>
+public class ShipmentCase : AuditableEntity
+{
+    public int ShipmentId { get; set; }
+    public Shipment? Shipment { get; set; }
+    public int CaseItemId { get; set; }
+    public InventoryItem? CaseItem { get; set; }
+    public string TrackingNumber { get; set; } = string.Empty;
+    public string CarrierCode { get; set; } = string.Empty;
+    public bool IsShipped { get; set; }
+    public bool IsReceived { get; set; }
+    public string ReceivingNote { get; set; } = string.Empty;
+    public List<ShipmentCaseItem> Items { get; set; } = [];
+}
+
+/// <summary>An item packed in a shipped case. The receiver ticks each one off.</summary>
+public class ShipmentCaseItem : AuditableEntity
+{
+    public int ShipmentCaseId { get; set; }
+    public ShipmentCase? ShipmentCase { get; set; }
+    public int ItemId { get; set; }
+    public InventoryItem? Item { get; set; }
+    public bool IsReceived { get; set; }
+}
+
+/// <summary>An item handed to a staff member, and (when it comes back) the return. Legacy: `History`.</summary>
+public class IssueRecord : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public int ItemId { get; set; }
+    public InventoryItem? Item { get; set; }
+    /// <summary>The person it was issued to. Null when it went to a function only, which types that require a name do not allow.</summary>
+    public int? StaffId { get; set; }
+    public Staff? Staff { get; set; }
+    public int LocationId { get; set; }
+    public Location? Location { get; set; }
+    public string ActivityCode { get; set; } = string.Empty;
+    public string FunctionalGroupCode { get; set; } = string.Empty;
+    public string PositionCode { get; set; } = string.Empty;
+    public DateTime IssuedAtUtc { get; set; }
+    public string IssuedBy { get; set; } = string.Empty;
+    public DateTime? ReturnedAtUtc { get; set; }
+    public string ReturnedBy { get; set; } = string.Empty;
+    public string Accessories { get; set; } = string.Empty;
+    public string Comments { get; set; } = string.Empty;
+    /// <summary>Set by the device that issued, so a replayed offline request does not issue twice.</summary>
+    public Guid? ClientRequestId { get; set; }
+}
+
+/// <summary>An item sent back to its vendor. Legacy: `Returned To Vendor`.</summary>
+public class VendorReturn : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public int ItemId { get; set; }
+    public InventoryItem? Item { get; set; }
+    public int VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
+    public DateTime ReturnedAtUtc { get; set; }
+    /// <summary>ReturnMethod lookup code.</summary>
+    public string MethodCode { get; set; } = string.Empty;
+    public string TrackingNumber { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+}
+
+/// <summary>A physical count of one location, comparing what is on the shelf with what the system says.</summary>
+public class CountSession : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public int LocationId { get; set; }
+    public Location? Location { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public DateTime StartedAtUtc { get; set; }
+    public DateTime? CompletedAtUtc { get; set; }
+    public List<CountLine> Lines { get; set; } = [];
+}
+
+public class CountLine : AuditableEntity
+{
+    public int CountSessionId { get; set; }
+    public CountSession? CountSession { get; set; }
+    /// <summary>The item, when the scanned number matched one.</summary>
+    public int? ItemId { get; set; }
+    public InventoryItem? Item { get; set; }
+    /// <summary>What was scanned or typed (kept even when it matched nothing).</summary>
+    public string ScannedNumber { get; set; } = string.Empty;
+    public CountOutcome Outcome { get; set; }
+}
+
+public class Hotel : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string AddressLine1 { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string State { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+}
+
+public class Vehicle : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public string Make { get; set; } = string.Empty;
+    public string Model { get; set; } = string.Empty;
+    public string ColorCode { get; set; } = string.Empty;
+    public string PlateNumber { get; set; } = string.Empty;
+    public string PlateState { get; set; } = string.Empty;
+    public string KeyNumber { get; set; } = string.Empty;
+    public bool HasGasCard { get; set; }
+    public bool IsRedCross { get; set; }
+    public string RentalLocation { get; set; } = string.Empty;
+}
+
+/// <summary>A situation report: the day's narrative for the Disaster Response.</summary>
+public class SitRep : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public DateOnly ReportDate { get; set; }
+    public string Summary { get; set; } = string.Empty;
+}

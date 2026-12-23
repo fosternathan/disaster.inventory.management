@@ -1,0 +1,188 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '../../api/client';
+import { GRID_REFRESH_INTERVAL_MS } from '../../app/queryClient';
+import type {
+  CountLine,
+  CountSession,
+  CountSessionDetail,
+  InventoryItem,
+  ItemStatus,
+  ItemType,
+  Location,
+  UpsertInventoryItem,
+  UpsertLocation,
+  UpsertVendor,
+  Vendor,
+} from '../../api/types';
+
+// Every equipment query is keyed by the Disaster Response, so changing the current DR in the header never shows another DR's data.
+const base = (drId: number) => `/disaster-responses/${drId}`;
+
+export function useItemTypes() {
+  return useQuery({
+    queryKey: ['item-types'],
+    queryFn: async () => (await apiClient.get<ItemType[]>('/item-types')).data,
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+/** `all` (Admin only) lists every Disaster Response's locations, each with its DR number. */
+export function useLocations(drId: number | undefined) {
+  return useQuery({
+    queryKey: ['locations', drId],
+    enabled: drId !== undefined,
+    queryFn: async () => (await apiClient.get<Location[]>(`${base(drId!)}/locations`)).data,
+    refetchInterval: GRID_REFRESH_INTERVAL_MS,
+  });
+}
+
+export function useSaveLocation(drId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, dto }: { id?: number; dto: UpsertLocation }) =>
+      id === undefined
+        ? (await apiClient.post<Location>(`${base(drId)}/locations`, dto)).data
+        : (await apiClient.put<Location>(`${base(drId)}/locations/${id}`, dto)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locations', drId] }),
+  });
+}
+
+export function useDeleteLocation(drId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => apiClient.delete(`${base(drId)}/locations/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locations', drId] }),
+  });
+}
+
+export function useVendors(drId: number | undefined) {
+  return useQuery({
+    queryKey: ['vendors', drId],
+    enabled: drId !== undefined,
+    queryFn: async () => (await apiClient.get<Vendor[]>(`${base(drId!)}/vendors`)).data,
+    refetchInterval: GRID_REFRESH_INTERVAL_MS,
+  });
+}
+
+export function useSaveVendor(drId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, dto }: { id?: number; dto: UpsertVendor }) =>
+      id === undefined
+        ? (await apiClient.post<Vendor>(`${base(drId)}/vendors`, dto)).data
+        : (await apiClient.put<Vendor>(`${base(drId)}/vendors/${id}`, dto)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vendors', drId] }),
+  });
+}
+
+export interface InventoryFilter {
+  status?: ItemStatus;
+  locationId?: number;
+  itemTypeId?: number;
+  q?: string;
+  includeInactive?: boolean;
+}
+
+export function useInventory(drId: number | undefined, filter: InventoryFilter = {}) {
+  return useQuery({
+    queryKey: ['inventory', drId, filter],
+    enabled: drId !== undefined,
+    queryFn: async () => (await apiClient.get<InventoryItem[]>(`${base(drId!)}/inventory`, { params: filter })).data,
+    refetchInterval: GRID_REFRESH_INTERVAL_MS,
+  });
+}
+
+/** Inventory across every DR the user can reach (the header's All DRs view); each item carries its DR id. */
+export function useAllDrsInventory(enabled: boolean, filter: InventoryFilter = {}) {
+  return useQuery({
+    queryKey: ['inventory', 'all', filter],
+    enabled,
+    queryFn: async () => (await apiClient.get<InventoryItem[]>('/inventory', { params: filter })).data,
+    refetchInterval: GRID_REFRESH_INTERVAL_MS,
+  });
+}
+
+/** Counts and locations show item numbers too, so any change to an item refreshes them all. */
+function useInvalidateEquipment(drId: number) {
+  const queryClient = useQueryClient();
+  return () => Promise.all(['inventory', 'locations', 'counts'].map((key) => queryClient.invalidateQueries({ queryKey: [key, drId] })));
+}
+
+export function useSaveInventoryItem(drId: number) {
+  const invalidate = useInvalidateEquipment(drId);
+  return useMutation({
+    mutationFn: async ({ id, dto }: { id?: number; dto: UpsertInventoryItem }) =>
+      id === undefined
+        ? (await apiClient.post<InventoryItem>(`${base(drId)}/inventory`, dto)).data
+        : (await apiClient.put<InventoryItem>(`${base(drId)}/inventory/${id}`, dto)).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useMoveInventoryItem(drId: number) {
+  const invalidate = useInvalidateEquipment(drId);
+  return useMutation({
+    mutationFn: async ({ id, locationId }: { id: number; locationId: number }) =>
+      (await apiClient.post<InventoryItem>(`${base(drId)}/inventory/${id}/move`, { locationId })).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useSetInventoryItemActive(drId: number) {
+  const invalidate = useInvalidateEquipment(drId);
+  return useMutation({
+    mutationFn: async ({ id, active }: { id: number; active: boolean }) =>
+      (await apiClient.post<InventoryItem>(`${base(drId)}/inventory/${id}/${active ? 'reactivate' : 'retire'}`)).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useCounts(drId: number | undefined) {
+  return useQuery({
+    queryKey: ['counts', drId],
+    enabled: drId !== undefined,
+    queryFn: async () => (await apiClient.get<CountSession[]>(`${base(drId!)}/counts`)).data,
+    refetchInterval: GRID_REFRESH_INTERVAL_MS,
+  });
+}
+
+export function useCount(drId: number, id: number | null) {
+  return useQuery({
+    queryKey: ['counts', drId, id],
+    enabled: id !== null,
+    queryFn: async () => (await apiClient.get<CountSessionDetail>(`${base(drId)}/counts/${id}`)).data,
+  });
+}
+
+export function useStartCount(drId: number) {
+  const invalidate = useInvalidateEquipment(drId);
+  return useMutation({
+    mutationFn: async (dto: { locationId: number; name?: string }) =>
+      (await apiClient.post<CountSessionDetail>(`${base(drId)}/counts`, dto)).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useScan(drId: number, countId: number) {
+  const invalidate = useInvalidateEquipment(drId);
+  return useMutation({
+    mutationFn: async (number: string) => (await apiClient.post<CountLine>(`${base(drId)}/counts/${countId}/scan`, { number })).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useCompleteCount(drId: number, countId: number) {
+  const invalidate = useInvalidateEquipment(drId);
+  return useMutation({
+    mutationFn: async () => (await apiClient.post<CountSessionDetail>(`${base(drId)}/counts/${countId}/complete`)).data,
+    onSuccess: invalidate,
+  });
+}
+
+/** Whether the signed-in user sees and manages warehouse details: Admins, and Logistics Fulfillment while its role has it switched on. */
+export function useWarehouseAccess() {
+  return useQuery({
+    queryKey: ['warehouse-access'],
+    queryFn: async () => (await apiClient.get<{ allowed: boolean }>('/me/warehouse-access')).data,
+  });
+}

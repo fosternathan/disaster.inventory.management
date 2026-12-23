@@ -1,0 +1,9 @@
+# Counts
+
+Equipment > Counts (`/counts`). A physical count of one location. Legacy: the inventory count forms.
+
+1. **New count**: choose a location (one open count per location).
+2. **Scan**: type or scan an item, serial or asset number and press Enter (the box clears and keeps focus, so a barcode scanner can run down the shelf). The result is **Found** (in stock at that location), or **Unexpected** (known but recorded elsewhere, issued, in transit, or a number that matches nothing). Scanning the same item again returns the same line, so replaying an offline queue cannot double count.
+3. **Finish count**: everything the system expected at the location that was not scanned becomes **Not found**, its status becomes Missing and it leaves the shelf. A finished count takes no more scans.
+
+The grid shows expected, found, not found and unexpected per count. Writers: Admin, Full Access, and DR users inside assigned DRs. Scenarios 9, 37 to 41.

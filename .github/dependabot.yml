@@ -1,0 +1,12 @@
+version: 2
+# Add the nuget (/api), npm (/web) and docker (/api) ecosystems from Lodging Ops when those projects exist.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: terraform
+    directory: /infra/entra
+    schedule:
+      interval: weekly

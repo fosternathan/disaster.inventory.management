@@ -1,0 +1,136 @@
+import { useMemo, useState } from 'react';
+import {
+  Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option,
+} from '@fluentui/react-components';
+import { Dropdown } from '../../components/Dropdown';
+import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
+import type { UpsertInventoryItem } from '../../api/types';
+import { COMMON_ACCESSORIES, splitAccessories } from './accessories';
+import { useInventory, useItemTypes, useLocations, useVendors } from './equipment.api';
+
+const EMPTY: UpsertInventoryItem = { itemNumber: '', itemTypeId: 0, assetNumber: '', serialNumber: '', description: '', manufacturer: '', modelNumber: '', parentCaseId: null, locationId: null, vendorId: null, purchasePrice: null, receivedVia: '', accessories: '' };
+
+interface Props {
+  drId: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Present when editing; absent when adding. */
+  itemId?: number;
+  initialValue?: UpsertInventoryItem;
+  isSubmitting: boolean;
+  errorMessage?: string | null;
+  onSubmit: (dto: UpsertInventoryItem) => void;
+}
+
+/**
+ * Add or edit an item. The case list offers only cases the chosen type may be packed in (the type's valid cases; any case when it has none),
+ * and an item packed in a case takes the case's location, so the location picker is hidden then.
+ */
+export function InventoryItemDialog({ drId, open, onOpenChange, itemId, initialValue, isSubmitting, errorMessage, onSubmit }: Props) {
+  const [form, setForm] = useState<UpsertInventoryItem>(initialValue ?? EMPTY);
+  const types = useItemTypes();
+  const locations = useLocations(drId);
+  const vendors = useVendors(drId);
+  const inventory = useInventory(drId, {});
+  // The ticks and the typed "other" text are kept apart so a comma being typed is not tidied away under the cursor.
+  const [ticked, setTicked] = useState(() => splitAccessories(form.accessories).filter((a) => COMMON_ACCESSORIES.includes(a)));
+  const [other, setOther] = useState(() => splitAccessories(form.accessories).filter((a) => !COMMON_ACCESSORIES.includes(a)).join(', '));
+  const accessories = [...COMMON_ACCESSORIES.filter((a) => ticked.includes(a)), ...splitAccessories(other)].join(', ');
+  const set = <K extends keyof UpsertInventoryItem>(key: K, value: UpsertInventoryItem[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  const type = types.data?.find((t) => t.id === form.itemTypeId);
+  const cases = useMemo(
+    () => (inventory.data ?? []).filter((i) => i.isCase && i.status === 'InStock' && i.isActive && i.id !== itemId
+      && (!type || type.validCaseTypeIds.length === 0 || type.validCaseTypeIds.includes(i.itemTypeId))),
+    [inventory.data, type, itemId],
+  );
+  const canSave = form.itemNumber.trim().length > 0 && form.itemTypeId > 0 && !isSubmitting
+    && (form.parentCaseId !== null || itemId !== undefined || form.locationId !== null);
+  const price = form.purchasePrice === null || form.purchasePrice === undefined ? '' : String(form.purchasePrice);
+
+  return (
+    <Dialog open={open} onOpenChange={(_, d) => onOpenChange(d.open)}>
+      <DialogSurface style={{ width: 'min(720px, 95vw)', maxWidth: 'min(720px, 95vw)' }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (canSave) onSubmit({ ...form, itemNumber: form.itemNumber.trim(), accessories }); }}>
+          <DialogBody>
+            <ThemedDialogTitle>{itemId === undefined ? 'New item' : 'Edit item'}</ThemedDialogTitle>
+            <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {errorMessage && <MessageBar intent="error"><MessageBarBody>{errorMessage}</MessageBarBody></MessageBar>}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                <Field label="Item number" required hint="Unique in this Disaster Response."><Input value={form.itemNumber} maxLength={50} onChange={(_, d) => set('itemNumber', d.value)} /></Field>
+                <Field label="Type" required>
+                  <Dropdown
+                    value={type?.name ?? ''}
+                    selectedOptions={form.itemTypeId ? [String(form.itemTypeId)] : []}
+                    onOptionSelect={(_, d) => set('itemTypeId', d.optionValue ? Number(d.optionValue) : 0)}
+                  >
+                    {(types.data ?? []).filter((t) => t.isActive || t.id === form.itemTypeId).map((t) => (
+                      <Option key={t.id} value={String(t.id)} text={t.name}>{t.name} – {t.description}</Option>
+                    ))}
+                  </Dropdown>
+                </Field>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                <Field label="Serial number"><Input value={form.serialNumber ?? ''} maxLength={200} onChange={(_, d) => set('serialNumber', d.value)} /></Field>
+                <Field label="Asset number"><Input value={form.assetNumber ?? ''} maxLength={50} onChange={(_, d) => set('assetNumber', d.value)} /></Field>
+              </div>
+              <Field label="Description" hint={type ? `Left blank it becomes "${type.description}".` : undefined}><Input value={form.description ?? ''} maxLength={100} onChange={(_, d) => set('description', d.value)} /></Field>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                <Field label="Manufacturer"><Input value={form.manufacturer ?? ''} onChange={(_, d) => set('manufacturer', d.value)} /></Field>
+                <Field label="Model"><Input value={form.modelNumber ?? ''} onChange={(_, d) => set('modelNumber', d.value)} /></Field>
+              </div>
+              {type && !type.isCase && (
+                <Field label="Packed in case" hint="Choose a case, or leave empty to keep the item loose.">
+                  <Dropdown
+                    value={cases.find((c) => c.id === form.parentCaseId)?.itemNumber ?? ''}
+                    selectedOptions={form.parentCaseId ? [String(form.parentCaseId)] : []}
+                    onOptionSelect={(_, d) => set('parentCaseId', d.optionValue ? Number(d.optionValue) : null)}
+                  >
+                    <Option value="">(loose)</Option>
+                    {cases.map((c) => <Option key={c.id} value={String(c.id)} text={c.itemNumber}>{c.itemNumber} – {c.itemTypeName} ({c.locationName})</Option>)}
+                  </Dropdown>
+                </Field>
+              )}
+              {form.parentCaseId === null && itemId === undefined && (
+                <Field label="Location" required>
+                  <Dropdown
+                    value={(locations.data ?? []).find((l) => l.id === form.locationId)?.name ?? ''}
+                    selectedOptions={form.locationId ? [String(form.locationId)] : []}
+                    onOptionSelect={(_, d) => set('locationId', d.optionValue ? Number(d.optionValue) : null)}
+                  >
+                    {(locations.data ?? []).filter((l) => !l.isLogisticsCenter && !l.dateClosed).map((l) => <Option key={l.id} value={String(l.id)} text={l.name}>{l.code} – {l.name}</Option>)}
+                  </Dropdown>
+                </Field>
+              )}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                <Field label="Vendor">
+                  <Dropdown
+                    value={(vendors.data ?? []).find((v) => v.id === form.vendorId)?.companyName ?? ''}
+                    selectedOptions={form.vendorId ? [String(form.vendorId)] : []}
+                    onOptionSelect={(_, d) => set('vendorId', d.optionValue ? Number(d.optionValue) : null)}
+                  >
+                    <Option value="">(none)</Option>
+                    {(vendors.data ?? []).filter((v) => v.isActive || v.id === form.vendorId).map((v) => <Option key={v.id} value={String(v.id)} text={v.companyName}>{v.companyName}</Option>)}
+                  </Dropdown>
+                </Field>
+                <Field label="Purchase price"><Input type="number" min={0} step="0.01" value={price} onChange={(_, d) => set('purchasePrice', d.value === '' ? null : Number(d.value))} /></Field>
+              </div>
+              <Field label="Accessories" hint="What goes with this item. These are offered as ticks when it is issued.">
+                <div role="group" aria-label="Accessories" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+                  {COMMON_ACCESSORIES.map((name) => (
+                    <Checkbox key={name} label={name} checked={ticked.includes(name)} onChange={(_, d) => setTicked((t) => (d.checked ? [...t, name] : t.filter((a) => a !== name)))} />
+                  ))}
+                </div>
+              </Field>
+              <Field label="Other accessories" hint="Separate several with commas."><Input value={other} maxLength={300} onChange={(_, d) => setOther(d.value)} /></Field>
+            </DialogContent>
+            <DialogActions>
+              <Button appearance="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
+              <Button appearance="primary" type="submit" disabled={!canSave}>Save</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}

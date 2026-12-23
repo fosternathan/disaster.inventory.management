@@ -1,0 +1,645 @@
+name: Test and deploy
+
+# Tests the API and web app, publishes the API image, provisions the Azure infrastructure (Bicep) and the Entra app registrations
+# (Terraform), then deploys the web app to its Static Web App. See docs/deployment.md.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment environment
+        required: true
+        type: choice
+        options: [test, production]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Restore backend
+        run: dotnet restore api/Dims.slnx
+
+      - name: Check formatting
+        run: dotnet format api/Dims.slnx --verify-no-changes --no-restore
+
+      - name: Run backend tests
+        run: dotnet test api/Dims.Tests/Dims.Tests.csproj --no-restore --configuration Release --logger "trx;LogFileName=backend.trx" --results-directory results/backend --settings api/coverage.runsettings --collect:"XPlat Code Coverage"
+
+      - name: Post test results to summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob
+          import xml.etree.ElementTree as ET
+          ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
+          files = glob.glob('results/backend/*.trx')
+          print('## Backend test results\n')
+          if not files:
+              print('No test results were produced.')
+          for path in files:
+              root = ET.parse(path).getroot()
+              c = root.find('.//t:ResultSummary/t:Counters', ns)
+              total, passed, failed = (int(c.get(k, 0)) for k in ('total', 'passed', 'failed'))
+              skipped = total - passed - failed
+              print('| Total | Passed | Failed | Skipped |\n|---:|---:|---:|---:|')
+              print(f'| {total} | {passed} | {failed} | {skipped} |\n')
+              bad = [r for r in root.iterfind('.//t:UnitTestResult', ns) if r.get('outcome') == 'Failed']
+              if bad:
+                  print('### Failed tests\n')
+                  for r in bad:
+                      msg = r.findtext('.//t:Message', default='', namespaces=ns).strip().splitlines()
+                      print(f"- `{r.get('testName')}`" + (f' — {msg[0]}' if msg else ''))
+          PY
+
+      # Measured 89.8% of lines on 2026-12-18 (migrations excluded); the floor sits below it. Raise it as coverage grows, never lower it.
+      - name: Backend coverage floor
+        run: |
+          python3 - <<'PY'
+          import glob, sys
+          import xml.etree.ElementTree as ET
+          floor = 85.0
+          covered = valid = 0
+          for path in glob.glob('results/backend/**/coverage.cobertura.xml', recursive=True)[:1]:
+              root = ET.parse(path).getroot()
+              covered, valid = int(root.get('lines-covered')), int(root.get('lines-valid'))
+          pct = 100 * covered / valid if valid else 0
+          print(f'Backend line coverage: {pct:.1f}% ({covered}/{valid}); floor {floor}%')
+          sys.exit(0 if pct >= floor else 1)
+          PY
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-backend
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  # Real SQL Server in a container (Testcontainers; the runner has Docker): migrations, row versions and SQL translation, which the in-memory suite cannot show.
+  backend-sql:
+    name: Backend SQL Server tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Run SQL Server tests
+        run: dotnet test api/Dims.Tests.SqlServer/Dims.Tests.SqlServer.csproj --configuration Release
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: web
+
+      - name: Lint frontend
+        run: npm run lint:ci
+        working-directory: web
+
+      - name: Run frontend tests
+        run: |
+          mkdir -p ../results/frontend
+          npm test -- --reporter=default --reporter=junit --outputFile.junit=../results/frontend/frontend.junit.xml
+        working-directory: web
+
+      # Separate from the test run so a coverage problem cannot hide the test results. --pool=forks (see test:coverage) keeps the v8 collector
+      # from crashing a worker on the runner; the floors are in web/vitest.config.ts.
+      - name: Frontend coverage floor
+        run: npm run test:coverage
+        working-directory: web
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+
+      - name: Post test results to summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob
+          import xml.etree.ElementTree as ET
+          files = glob.glob('results/frontend/*.xml')
+          print('## Frontend test results\n')
+          if not files:
+              print('No test results were produced.')
+          for path in files:
+              root = ET.parse(path).getroot()
+              cases = list(root.iter('testcase'))
+              failed = [c for c in cases if c.find('failure') is not None or c.find('error') is not None]
+              skipped = [c for c in cases if c.find('skipped') is not None]
+              passed = len(cases) - len(failed) - len(skipped)
+              print('| Total | Passed | Failed | Skipped |\n|---:|---:|---:|---:|')
+              print(f'| {len(cases)} | {passed} | {len(failed)} | {len(skipped)} |\n')
+              if failed:
+                  print('### Failed tests\n')
+                  for c in failed:
+                      f = c.find('failure') if c.find('failure') is not None else c.find('error')
+                      msg = (f.get('message') or '').strip().splitlines()
+                      print(f"- `{c.get('classname')} > {c.get('name')}`" + (f' — {msg[0]}' if msg else ''))
+          PY
+
+      - name: Build frontend
+        run: npm run build
+        working-directory: web
+
+      - name: Verify no docs or tests are in the deployable bundle
+        run: |
+          if find dist \( -name '*.md' -o -name '*.test.*' -o -name '*.spec.*' \) | grep -q .; then
+            echo "dist contains markdown or test files" >&2; exit 1
+          fi
+        working-directory: web
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-frontend
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  e2e:
+    name: End-to-end tests (Playwright)
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: DimsCi!2026
+          MSSQL_PID: Developer
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'DimsCi!2026' -C -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      API_URL: http://localhost:8080
+      WEB_URL: http://localhost:4173
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: web
+
+      # The browser download comes from Playwright's CDN, but --with-deps also runs apt-get against the runner's Ubuntu
+      # mirrors, which are sometimes unreachable (DNS failures) and previously failed the whole job after ~10 minutes.
+      # So: cache the browser, make apt fail fast, retry the full install, and if apt is still down fall back to
+      # installing just the browser (the runner image already carries the common browser libraries) and prove it launches.
+      - name: Cache Playwright browser
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+
+      - name: Install Playwright browser
+        timeout-minutes: 12
+        working-directory: web
+        run: |
+          printf 'Acquire::http::Timeout "10";\nAcquire::https::Timeout "10";\nAcquire::Retries "1";\n' | sudo tee /etc/apt/apt.conf.d/99ci-fail-fast >/dev/null
+
+          for attempt in 1 2 3; do
+            if timeout 120 npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "::warning::Playwright install with system dependencies failed (attempt $attempt of 3)."
+            sleep $((attempt * 15))
+          done
+
+          echo "::warning::Could not install system dependencies (apt mirrors unreachable?); installing the browser only."
+          npx playwright install chromium
+          node -e "require('@playwright/test').chromium.launch().then(b => b.close()).then(() => console.log('chromium launches OK'))"
+
+      - name: Build frontend against the CI API
+        run: npm run build
+        working-directory: web
+        env:
+          VITE_API_BASE_URL: ${{ env.API_URL }}/api
+
+      - name: Start API (Test environment, migrations + sample data)
+        run: |
+          dotnet publish api/Dims.Api/Dims.Api.csproj -c Release -o api-out
+          cd api-out
+          nohup dotnet Dims.Api.dll > ../api.log 2>&1 &
+        env:
+          ASPNETCORE_URLS: ${{ env.API_URL }}
+          ASPNETCORE_ENVIRONMENT: Test
+          # The e2e run is one anonymous "user" (one address) making many calls; don't let the per-user rate limits throttle it.
+          # CI-only key for the Test sign-in helper; a deployed Test environment sets none, which disables the helper.
+          TestSignIn__Key: ci-only-test-signin-key-0000
+          RateLimiting__RequestsPerMinute: "100000"
+          RateLimiting__HeavyRequestsPerMinute: "100000"
+          ConnectionStrings__DimsDb: Server=localhost,1433;Database=DimsDb;User Id=sa;Password=DimsCi!2026;TrustServerCertificate=True;Encrypt=False
+          Cors__AllowedOrigins__0: ${{ env.WEB_URL }}
+          Database__ApplyMigrationsOnStartup: "true"
+          Database__SeedSampleData: "true"
+
+      - name: Serve frontend
+        run: nohup npx vite preview --port 4173 --strictPort > ../web.log 2>&1 &
+        working-directory: web
+
+      - name: Wait for API and frontend
+        run: |
+          # /healthz is anonymous; /api/* now requires a sign-in, so it cannot be used to check the API is up.
+          for url in "$API_URL/healthz" "$WEB_URL"; do
+            for i in $(seq 1 60); do
+              curl -fs -o /dev/null "$url" && break
+              [ "$i" = 60 ] && { echo "Timed out waiting for $url" >&2; cat api.log web.log; exit 1; }
+              sleep 2
+            done
+          done
+
+      - name: Run end-to-end tests
+        run: npm run test:e2e
+        working-directory: web
+        env:
+          E2E_BASE_URL: ${{ env.WEB_URL }}
+          E2E_API_URL: ${{ env.API_URL }}/api
+          E2E_TEST_SIGNIN_KEY: ci-only-test-signin-key-0000
+
+      - name: Post test results to summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob
+          import xml.etree.ElementTree as ET
+          files = glob.glob('results/e2e/*.xml')
+          print('## End-to-end test results\n')
+          if not files:
+              print('No test results were produced.')
+          for path in files:
+              root = ET.parse(path).getroot()
+              cases = list(root.iter('testcase'))
+              failed = [c for c in cases if c.find('failure') is not None or c.find('error') is not None]
+              skipped = [c for c in cases if c.find('skipped') is not None]
+              passed = len(cases) - len(failed) - len(skipped)
+              print('| Total | Passed | Failed | Skipped |\n|---:|---:|---:|---:|')
+              print(f'| {len(cases)} | {passed} | {len(failed)} | {len(skipped)} |\n')
+              if failed:
+                  print('### Failed tests\n')
+                  for c in failed:
+                      print(f"- `{c.get('classname')} > {c.get('name')}`")
+          PY
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-e2e
+          path: |
+            results/
+            web/playwright-report/
+            web/test-results/
+            api.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  # Dependency, secret and misconfiguration scans (.github/workflows/security.yml). A failure here blocks the deploy job.
+  security:
+    name: Security scan
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security.yml
+
+  iac:
+    name: IaC (Bicep + Terraform) build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      - name: Validate Entra Terraform
+        working-directory: infra/entra
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Build IaC template
+        run: |
+          mkdir -p results/iac
+          az bicep install
+          az bicep build --file infra/main.bicep --outfile results/iac/main.json
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-iac
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  publish-api:
+    name: Publish API image
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    needs: [iac]
+    # Pushing the image to ghcr.io needs packages: write; the workflow default is read-only on purpose.
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set image tag
+        id: image
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:api-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+      - name: Build and publish API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: api/Dockerfile
+          push: true
+          tags: ${{ steps.image.outputs.image }}
+
+  deploy:
+    name: Deploy to Azure
+    needs: [backend, backend-sql, frontend, e2e, iac, security, publish-api]
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Serialize deploys per environment: overlapping ARM deployments to the same resource group
+    # fail with "Workspace cannot be updated while current provisioning state is not Succeeded".
+    # Never cancel an in-progress deploy; that could leave resources half-provisioned.
+    concurrency:
+      group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'test' }}
+      cancel-in-progress: false
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'test' }}
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    env:
+      TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'test' }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      NAME_PREFIX: ${{ vars.IAC_NAME_PREFIX }}
+      SQL_ADMIN_LOGIN: ${{ vars.SQL_ADMIN_LOGIN }}
+      SQL_ADMIN_PASSWORD: ${{ secrets.SQL_ADMIN_PASSWORD }}
+      GHCR_PULL_USERNAME: ${{ secrets.GHCR_PULL_USERNAME }}
+      GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+      # Blank until the API image is published to GHCR; Bicep then keeps its placeholder image.
+      API_IMAGE: ${{ needs.publish-api.outputs.image }}
+      # Key Vault access, as JSON arrays of Entra object ids, e.g. ["00000000-0000-0000-0000-000000000000"].
+      # KEYVAULT_READER_IDS: the pipeline's app registration service principal (read the secrets).
+      # KEYVAULT_OFFICER_IDS: people/groups who set or read secrets by hand (for example to troubleshoot).
+      KV_READERS: ${{ vars.KEYVAULT_READER_IDS || secrets.KEYVAULT_READER_IDS }}
+      KV_OFFICERS: ${{ vars.KEYVAULT_OFFICER_IDS || secrets.KEYVAULT_OFFICER_IDS }}
+      # First administrator, made an active Admin user on every API start. Blank keeps the API's built-in address.
+      BOOTSTRAP_ADMIN_EMAIL: ${{ vars.BOOTSTRAP_ADMIN_EMAIL }}
+      # Sender for outbound mail (sign-in codes, invitations): an address the SMTP account may send as. Without it no mail can be sent.
+      EMAIL_FROM_ADDRESS: ${{ vars.EMAIL_FROM_ADDRESS }}
+      # Microsoft (Entra ID) sign-in is offered only when this is exactly "true". Otherwise users sign in with an emailed code.
+      ENTRA_SIGNIN_ENABLED: ${{ vars.ENTRA_SIGNIN_ENABLED }}
+      # Terraform (infra/entra) creates the Entra app registrations in this tenant, using the signed-in Azure CLI session.
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate deployment settings
+        run: |
+          for key in RESOURCE_GROUP AZURE_LOCATION NAME_PREFIX SQL_ADMIN_LOGIN SQL_ADMIN_PASSWORD; do
+            if [ -z "${!key}" ]; then echo "Missing required GitHub environment value/secret: $key" >&2; exit 1; fi
+          done
+          if [ -n "$API_IMAGE" ] && { [ -z "$GHCR_PULL_USERNAME" ] || [ -z "$GHCR_PULL_TOKEN" ]; }; then
+            echo "API_IMAGE is set, so GHCR_PULL_USERNAME and GHCR_PULL_TOKEN are required." >&2; exit 1
+          fi
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Create resource group
+        # Same tags as the Bicep resources, so Cost Management can group this environment's costs by tag.
+        run: az group create --name "$RESOURCE_GROUP" --location "$AZURE_LOCATION" --tags application=dims environment="$([ "$TARGET" = production ] && echo Production || echo Test)" --output none
+
+      - name: Resolve SQL admin credentials
+        # Once the environment's Key Vault exists, the SQL admin login and password come from it (set with
+        # scripts/Set-AppSecrets.ps1), so rotating them there is picked up on the next deploy. The first deploy creates the
+        # vault in the same Bicep run, so it uses the GitHub variable and secret, and so does any deploy where the vault
+        # exists but the SQL secrets have not been set yet. The values below overwrite SQL_ADMIN_LOGIN and
+        # SQL_ADMIN_PASSWORD for every later step (GITHUB_ENV takes precedence over the job-level values).
+        run: |
+          VAULT=$(az keyvault list --resource-group "$RESOURCE_GROUP" --query '[0].name' -o tsv)
+          if [ -z "$VAULT" ]; then
+            echo "::notice::No Key Vault in $RESOURCE_GROUP yet (first deploy): using the GitHub SQL_ADMIN_LOGIN and SQL_ADMIN_PASSWORD."
+            exit 0
+          fi
+          LOGIN=$(az keyvault secret show --vault-name "$VAULT" --name Sql--AdminUsername --query value -o tsv 2>/tmp/kv-login.err) || {
+            if grep -q SecretNotFound /tmp/kv-login.err; then
+              echo "::notice::$VAULT has no Sql--AdminUsername yet (run scripts/Set-AppSecrets.ps1 -Environment $TARGET to manage it there): using the GitHub SQL_ADMIN_LOGIN and SQL_ADMIN_PASSWORD."
+              exit 0
+            fi
+            echo "Cannot read Sql--AdminUsername in $VAULT (this identity needs Key Vault Secrets User): $(head -c 300 /tmp/kv-login.err)" >&2; exit 1; }
+          PASSWORD=$(az keyvault secret show --vault-name "$VAULT" --name Sql--AdminPassword --query value -o tsv 2>/tmp/kv-pw.err) || {
+            if grep -q SecretNotFound /tmp/kv-pw.err; then
+              echo "::notice::$VAULT has no Sql--AdminPassword yet: using the GitHub SQL_ADMIN_LOGIN and SQL_ADMIN_PASSWORD."
+              exit 0
+            fi
+            echo "Cannot read Sql--AdminPassword in $VAULT (this identity needs Key Vault Secrets User): $(head -c 300 /tmp/kv-pw.err)" >&2; exit 1; }
+          if [ -z "$LOGIN" ] || [ "$LOGIN" = CHANGE-ME ] || [ -z "$PASSWORD" ] || [ "$PASSWORD" = CHANGE-ME ]; then
+            echo "Key Vault $VAULT has no SQL admin login or password yet. Run scripts/Set-AppSecrets.ps1 -Environment $TARGET first." >&2
+            exit 1
+          fi
+          echo "::add-mask::$PASSWORD"
+          echo "SQL_ADMIN_LOGIN=$LOGIN" >> "$GITHUB_ENV"
+          echo "SQL_ADMIN_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          echo "- SQL admin credentials read from Key Vault \`$VAULT\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      - name: Prepare Terraform state for the Entra app registrations
+        run: |
+          # State lives in its own small storage account in this environment's resource group (separate from the
+          # app's document storage, which has no shared-key use). The account is created once and reused.
+          TFSTATE_SA=$(printf '%s' "${NAME_PREFIX}tf$(printf '%s' "$RESOURCE_GROUP" | sha1sum | cut -c1-8)" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9' | cut -c1-24)
+          az storage account create --resource-group "$RESOURCE_GROUP" --name "$TFSTATE_SA" --location "$AZURE_LOCATION" \
+            --sku Standard_LRS --kind StorageV2 --min-tls-version TLS1_2 --allow-blob-public-access false \
+            --tags application=dims environment="$([ "$TARGET" = production ] && echo Production || echo Test)" --output none
+          ARM_ACCESS_KEY=$(az storage account keys list --resource-group "$RESOURCE_GROUP" --account-name "$TFSTATE_SA" --query '[0].value' -o tsv)
+          echo "::add-mask::$ARM_ACCESS_KEY"
+          az storage container create --name tfstate --account-name "$TFSTATE_SA" --account-key "$ARM_ACCESS_KEY" --output none
+          echo "ARM_ACCESS_KEY=$ARM_ACCESS_KEY" >> "$GITHUB_ENV"
+          export ARM_ACCESS_KEY
+          terraform -chdir=infra/entra init -input=false \
+            -backend-config="storage_account_name=$TFSTATE_SA" \
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=entra-${TARGET}.tfstate"
+
+      - name: Provision Azure resources
+        run: |
+          # KEYVAULT_*_IDS may be a JSON array, a single object id, or a comma-separated list: normalise to a JSON array.
+          to_json_array() { printf '%s' "$1" | tr -d '[]" ' | awk -F, 'BEGIN{printf "["} {for(i=1;i<=NF;i++) if($i!="") {printf "%s\"%s\"", (c++?",":""), $i}} END{printf "]"}'; }
+          KV_READERS_JSON=$(to_json_array "$KV_READERS")
+          KV_OFFICERS_JSON=$(to_json_array "$KV_OFFICERS")
+          if [ "$TARGET" = production ]; then
+            APP_ENV=Production
+            SEED_DATA=false
+          else
+            APP_ENV=Test
+            SEED_DATA=true
+          fi
+          # Only pass the image and registry settings once an API image exists; otherwise Bicep keeps its placeholder image.
+          IMAGE_ARGS=()
+          if [ -n "$API_IMAGE" ]; then
+            IMAGE_ARGS=(apiImage="$API_IMAGE" registryServer=ghcr.io registryUsername="$GHCR_PULL_USERNAME" registryPassword="$GHCR_PULL_TOKEN")
+          fi
+          TF="terraform -chdir=infra/entra"
+          # Entra values from the previous apply (empty on the very first deploy), so this first Bicep run does not wipe the
+          # API's sign-in settings. They are refreshed from the new apply further down.
+          read_tf() { $TF output -raw "$1" 2>/dev/null || true; }
+          AAD_TENANT=$(read_tf tenant_id); AAD_CLIENT=$(read_tf api_client_id); AAD_AUDIENCE=$(read_tf api_audience)
+          if [ "$ENTRA_SIGNIN_ENABLED" != true ]; then AAD_TENANT=; AAD_CLIENT=; AAD_AUDIENCE=; fi
+          az deployment group create \
+            --name dims-${TARGET}-${GITHUB_RUN_NUMBER} \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/main.bicep \
+            --parameters location="$AZURE_LOCATION" namePrefix="$NAME_PREFIX" "${IMAGE_ARGS[@]}" \
+              sqlAdminLogin="$SQL_ADMIN_LOGIN" sqlAdminPassword="$SQL_ADMIN_PASSWORD" \
+              deploymentEnvironment="$APP_ENV" seedSampleData="$SEED_DATA" frontendOrigin=https://localhost \
+              azureAdTenantId="$AAD_TENANT" azureAdClientId="$AAD_CLIENT" azureAdAudience="$AAD_AUDIENCE" bootstrapAdminEmail="$BOOTSTRAP_ADMIN_EMAIL" emailFromAddress="$EMAIL_FROM_ADDRESS" \
+              keyVaultSecretReaderPrincipalIds="$KV_READERS_JSON" keyVaultSecretOfficerPrincipalIds="$KV_OFFICERS_JSON"
+
+          WEB_NAME=$(az deployment group show --resource-group "$RESOURCE_GROUP" \
+            --name dims-${TARGET}-${GITHUB_RUN_NUMBER} --query properties.outputs.staticWebAppName.value -o tsv)
+          WEB_HOST=$(az deployment group show --resource-group "$RESOURCE_GROUP" \
+            --name dims-${TARGET}-${GITHUB_RUN_NUMBER} --query properties.outputs.staticWebAppHostname.value -o tsv)
+          API_URL=$(az deployment group show --resource-group "$RESOURCE_GROUP" \
+            --name dims-${TARGET}-${GITHUB_RUN_NUMBER} --query properties.outputs.apiUrl.value -o tsv)
+
+          # Entra app registrations (Terraform): the deployed web hostname is a SPA redirect URI, so this runs after the
+          # first Bicep deployment created the Static Web App.
+          $TF apply -input=false -auto-approve -var-file="${TARGET}.tfvars" -var "web_urls=[\"https://${WEB_HOST}\"]"
+          AAD_TENANT=$($TF output -raw tenant_id)
+          AAD_CLIENT=$($TF output -raw api_client_id)
+          AAD_AUDIENCE=$($TF output -raw api_audience)
+          ENTRA_UI_CLIENT_ID=$($TF output -raw ui_client_id)
+          ENTRA_API_SCOPE=$($TF output -raw api_scope)
+          if [ "$ENTRA_SIGNIN_ENABLED" != true ]; then AAD_TENANT=; AAD_CLIENT=; AAD_AUDIENCE=; ENTRA_UI_CLIENT_ID=; ENTRA_API_SCOPE=; fi
+
+          az deployment group create \
+            --name dims-${TARGET}-${GITHUB_RUN_NUMBER}-cors \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/main.bicep \
+            --parameters location="$AZURE_LOCATION" namePrefix="$NAME_PREFIX" "${IMAGE_ARGS[@]}" \
+              sqlAdminLogin="$SQL_ADMIN_LOGIN" sqlAdminPassword="$SQL_ADMIN_PASSWORD" \
+              deploymentEnvironment="$APP_ENV" seedSampleData="$SEED_DATA" frontendOrigin="https://${WEB_HOST}" \
+              azureAdTenantId="$AAD_TENANT" azureAdClientId="$AAD_CLIENT" azureAdAudience="$AAD_AUDIENCE" bootstrapAdminEmail="$BOOTSTRAP_ADMIN_EMAIL" emailFromAddress="$EMAIL_FROM_ADDRESS" \
+              keyVaultSecretReaderPrincipalIds="$KV_READERS_JSON" keyVaultSecretOfficerPrincipalIds="$KV_OFFICERS_JSON"
+
+          KV_NAME=$(az deployment group show --resource-group "$RESOURCE_GROUP" \
+            --name dims-${TARGET}-${GITHUB_RUN_NUMBER}-cors --query properties.outputs.keyVaultName.value -o tsv)
+          API_APPINSIGHTS_NAME=$(az deployment group show --resource-group "$RESOURCE_GROUP" \
+            --name dims-${TARGET}-${GITHUB_RUN_NUMBER}-cors --query properties.outputs.apiAppInsightsName.value -o tsv)
+          WEB_APPINSIGHTS_NAME=$(az deployment group show --resource-group "$RESOURCE_GROUP" \
+            --name dims-${TARGET}-${GITHUB_RUN_NUMBER}-cors --query properties.outputs.webAppInsightsName.value -o tsv)
+          WEB_APPINSIGHTS_CONNECTION_STRING=$(az deployment group show --resource-group "$RESOURCE_GROUP" \
+            --name dims-${TARGET}-${GITHUB_RUN_NUMBER}-cors --query properties.outputs.webAppInsightsConnectionString.value -o tsv)
+
+          # Handed to the frontend step below.
+          echo "WEB_NAME=$WEB_NAME" >> "$GITHUB_ENV"
+          echo "WEB_HOST=$WEB_HOST" >> "$GITHUB_ENV"
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "KV_NAME=$KV_NAME" >> "$GITHUB_ENV"
+          echo "ENTRA_TENANT_ID=$AAD_TENANT" >> "$GITHUB_ENV"
+          echo "ENTRA_UI_CLIENT_ID=$ENTRA_UI_CLIENT_ID" >> "$GITHUB_ENV"
+          echo "ENTRA_API_SCOPE=$ENTRA_API_SCOPE" >> "$GITHUB_ENV"
+          echo "WEB_APPINSIGHTS_CONNECTION_STRING=$WEB_APPINSIGHTS_CONNECTION_STRING" >> "$GITHUB_ENV"
+          echo "API_APPINSIGHTS_NAME=$API_APPINSIGHTS_NAME" >> "$GITHUB_ENV"
+          echo "WEB_APPINSIGHTS_NAME=$WEB_APPINSIGHTS_NAME" >> "$GITHUB_ENV"
+          {
+            echo "## Azure deployment"
+            echo "- Target: ${TARGET}"
+            echo "- Static Web App: ${WEB_NAME} (https://${WEB_HOST})"
+            echo "- API: ${API_URL}${API_IMAGE:- (placeholder image until the API is published)}"
+            echo "- Key Vault: ${KV_NAME}"
+            echo "- Application Insights: ${API_APPINSIGHTS_NAME} (API), ${WEB_APPINSIGHTS_NAME} (web)"
+            echo "- Entra: tenant ${AAD_TENANT:-sign-in not enabled}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build and deploy frontend
+        run: |
+          export VITE_API_BASE_URL="${API_URL}/api"
+          export VITE_APP_ENVIRONMENT="$([ "$TARGET" = production ] && echo Production || echo Test)"
+          # Browser telemetry for this environment's web Application Insights (the API's is set in the Container App).
+          export VITE_APPINSIGHTS_CONNECTION_STRING="$WEB_APPINSIGHTS_CONNECTION_STRING"
+          # Entra sign-in for the browser app (the app registrations created by Terraform in infra/entra).
+          export VITE_ENTRA_TENANT_ID="$ENTRA_TENANT_ID"
+          export VITE_ENTRA_CLIENT_ID="$ENTRA_UI_CLIENT_ID"
+          export VITE_ENTRA_API_SCOPE="$ENTRA_API_SCOPE"
+          npm ci --prefix web
+          npm run build --prefix web
+          # Documentation never ships: refuse to deploy a build that contains Markdown files.
+          if find web/dist -iname '*.md' | grep -q .; then echo "Markdown found in web/dist" >&2; exit 1; fi
+          # --ignore-scripts: the CLI's keytar dependency downloads a prebuilt binary in its install script, which has failed a deploy
+          # when the download was refused; a deployment token needs none of it. Retried because the registry can also hiccup.
+          for attempt in 1 2 3; do
+            npm install --global --ignore-scripts @azure/static-web-apps-cli && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep $((attempt * 10))
+          done
+          DEPLOY_TOKEN=$(az staticwebapp secrets list --resource-group "$RESOURCE_GROUP" --name "$WEB_NAME" --query properties.apiKey -o tsv)
+          swa deploy web/dist --deployment-token "$DEPLOY_TOKEN" --env production
+          {
+            echo "## Frontend"
+            echo "- https://${WEB_HOST} (API ${API_URL})"
+          } >> "$GITHUB_STEP_SUMMARY"

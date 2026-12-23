@@ -1,0 +1,68 @@
+namespace Dims.Infrastructure.Persistence;
+
+/// <summary>
+/// The names the sample data uses, so tests, docs (docs/test-scenarios.md) and the e2e specs all point at the same records.
+/// Every scenario here is built by <see cref="ScenarioSeeder"/> and covered by a test in ScenarioSeedTests.
+/// </summary>
+public static class SeedScenarios
+{
+    // Disaster Responses
+    public const string TornadoDr = "466-22";   // open, the scoped sample user is assigned: the full equipment lifecycle
+    public const string WildfireDr = "512-27";  // open, nobody assigned: proves scoping and per-DR item numbers
+    public const string FloodDr = "301-26";     // closed: everything finished and returned
+
+    // Locations (tornado DR)
+    public const string LfcCode = "LFC";
+    public const string HqCode = "DROHQ";
+    public const string ShelterCode = "SHELTER";
+    public const string ClosetCode = "CLOSET";
+    public const string KitchenCode = "KITCHEN";
+    public const string ClosedSiteCode = "OLDSITE";
+
+    // 1. Loose items in stock; an item with no serial number; a retired item
+    public const string LaptopWithSerial = "E547-0001";
+    public const string LaptopAssetOnly = "E547-0002";
+    public const string LaptopMissingAfterCount = "E547-0003";
+    public const string RetiredLaptop = "E547-0009";
+
+    // 2. A case with items packed in it, some issued
+    public const string PhoneCase = "VZN-0001";
+    public const string PhoneIssuedFirst = "VZN-0101";
+    public const string PhoneInStock = "VZN-0110";
+
+    // 3. Issue then return
+    public const string LaptopIssuedAndReturned = "E547-0004";
+
+    // 4. Shipment received complete, tracked per case
+    public const string ReceivedCaseLaptops = "E547-C01";
+    public const string ReceivedCaseHotspots = "AIHS-C01";
+    public const string ReceivedLaptopTracking = "794600000011";
+    public const string ReceivedHotspotTracking = "794600000012";
+
+    // 5. Shipment partly received: one case on the shelf, one still on the truck
+    public const string PartialReceivedCase = "GALT-C01";
+    public const string PartialOnTruckCase = "CPK-C01";
+    public const string PartialOnTruckTracking = "794600000022";
+
+    // 6. Shipment received with a discrepancy: a hotspot missing from a case
+    public const string DiscrepancyCase = "VZH5-C01";
+    public const string DiscrepancyMissingItem = "VHS-0005";
+
+    // 7. Return shipment DR to LFC, in transit
+    public const string ReturnCase = "E548-C01";
+    public const string ReturnTracking = "1Z999AA10123456784";
+
+    // 8. Vendor returns by each method
+    public const string PrinterReturnedFedExShipManager = "OKI-0001";
+    public const string PrinterReturnedManually = "OKI-0002";
+    public const string PrinterTransferredToWildfire = "OKI-0003";
+    public const string VendorReturnTracking = "794600000033";
+
+    // 9. Counts
+    public const string CompletedCountName = "Weekly count: Area Chapter HQ";
+    public const string OpenCountName = "Shelter spot check";
+    public const string UnknownScannedNumber = "UNKNOWN-9999";
+
+    // 10. Staff
+    public const string DepartedStaffEmail = "jordan.ellis@example.org";
+}

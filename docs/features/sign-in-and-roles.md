@@ -1,0 +1,19 @@
+# Sign-in and roles
+
+Users sign in with **Microsoft (Entra ID)**, when `ENTRA_SIGNIN_ENABLED` is true, or with an **emailed one-time code** (the same flow as Lodging Ops). The first administrator comes from `BOOTSTRAP_ADMIN_EMAIL`. Sessions expire; an expired session returns the user to sign-in (`dims:session-expired`).
+
+| Role | Can do |
+|---|---|
+| Admin | Everything, across all DRs, including users, lookups, settings, logs, test data |
+| FullAccess | Create and edit equipment records in every DR; no administration |
+| Viewer | Read only, every DR |
+| Logistics | Logistics Fulfillment Center staff (shown as "Logistics Fulfillment"): the same equipment screens as a DR user, but they see **every** DR without being assigned, and they receive shipments going to the Logistics Fulfillment Center (and only there). Set on the Users page; sample user `logistics@example.org`. Also sees and manages [warehouse details](locations-and-vendors.md) while the role has **Warehouse details on locations** switched on (Roles tab; on by default, Admins always have it) |
+| DrUser | The equipment screens (inventory, locations, vendors, counts), reading and writing, but only in the DRs they are assigned to; every other URL returns 403 |
+
+Tests: `AuthorizationPolicyTests`, `EntraAuthTests`, `EmailSetupTests`, `RolesControllerTests`, `AppRoutes.test.tsx`. Scenario 15.
+
+**Receiving** is by role and by destination (`ReceivingRules`): Admin and Full Access receive anywhere; a DrUser cannot receive at the Logistics Fulfillment Center; Logistics receives only at the Logistics Fulfillment Center; Viewer never. See [Shipping and receiving](shipping-and-receiving.md#receiving).
+
+**Acting as a DR user.** An Admin who uses the role switcher in the header to act as **DR User** reaches every DR without being added to it (the real person is still an Admin, `ActualAdmin`), so they see what a DR user sees in any DR. Everything else is the DR user's: only the equipment screens, and the receiving rule above. A real DR user is still limited to the DRs they are assigned to.
+
+Policies: `CanEdit` (Admin, FullAccess), `CanEditEquipment` (those plus DrUser and Logistics, for equipment writes) and `Admin`. Admin, FullAccess and Viewer reach every DR; only the DR user is limited to assigned DRs. A DR user and a Logistics user are default-denied everywhere except the equipment endpoints (`[AllowDrUser]`). What a DR user may do on each DR (inventory, shipping, receiving, issuing) is set per person by an Admin or the DR Lead ([Disaster Responses](disaster-responses.md)); items in a warehouse are closed to them ([Inventory](inventory.md#who-can-see-and-change-items)).

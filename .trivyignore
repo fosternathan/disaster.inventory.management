@@ -1,0 +1,5 @@
+# Accepted findings. Each entry needs a reason; review them when the weekly scan runs.
+
+# web/Dockerfile is the local-development image (Vite dev server, used only by docker compose); it is never deployed.
+# The production web app is a Static Web App, and api/Dockerfile runs as a non-root user.
+AVD-DS-0002

@@ -1,0 +1,31 @@
+# Seed data
+
+Three layers, from most to least widely loaded.
+
+| Layer | What | Loaded where | Code |
+|---|---|---|---|
+| Lookups | States, carriers, return methods, activities, functional groups, positions, personnel classes, staffing categories, vehicle colors, document types | Every environment, at startup, only the missing ones | `LookupSeeder`, `LookupDefaults`, `CatalogDefaults.LookupExtras` |
+| Catalog | Item groups, containers, item types, valid cases | Every environment, at startup, only the missing ones | `CatalogSeeder`, `CatalogDefaults` |
+| Sample data | Three DRs with locations, equipment, shipments, issues, returns, counts, staff, hotels, vehicles, SitReps; the sample users | **Test and Development only** | `DatabaseSeeder`, `ScenarioSeeder`, `SeedScenarios` |
+
+Sample users are added to the Test and Development databases on every start. Sample data is added only to an empty Test database (`Database:SeedSampleData`), by `dotnet run --project api/Dims.Api -- seed`, or by an administrator on the **Test and Training Data** screen, which exists only in Development and Test.
+
+## Where the reference data came from
+
+`api/Dims.Domain/Entities/CatalogDefaults.cs` is generated from the cloud prototype seed scripts (`cloudtims.webapi/Arc.Dst.CloudTims.Database/Scripts/Seed/*.sql`) by `tools/gen_catalog.py`:
+
+```powershell
+python tools/gen_catalog.py "<path to the Seed folder>" api/Dims.Domain/Entities/CatalogDefaults.cs
+```
+
+Imported: `ItemGroup`, `Container`, `ItemType`, `ItemTypeValidCase`, and the lookup groups for activities, functional groups, personnel classes, staff positions, staffing categories, vehicle colors and document types. A duplicate container name in the source is dropped.
+
+Deliberately **not** imported: staff, DST staff, vehicles, hotels, inventory items and shipments. The cloud prototype inventory rows use real phone numbers as item numbers and the staff rows are real people. The sample data uses invented people, `example.org` addresses, `555-01xx` phone numbers and made-up serial numbers. The populated Access databases were used only to check counts and shapes, never copied.
+
+## Training scenario
+
+Same as Lodging Ops. `SeedTrainingAsync(count)` clears the feature data, ensures lookups and the catalog, and creates `count` open DRs named "Training Disaster Response {n}" numbered `99{n}-{FY}` (fiscal year July 1 to June 30, named for the end year, so `991-27` from July 2026). Each has only a headquarters location, and the national Logistics Fulfillment Center is shared, so trainees start with an empty DR and build it up. The sample users and bootstrap admin stay.
+
+## Reset order
+
+`DatabaseSeeder.ClearAsync` deletes children before parents: count lines, counts, vendor returns, issue records, shipment case items, shipment cases, shipments, case items before their cases, items, staff, hotels, vehicles, SitReps, child locations before parents, locations, vendors, DRs, audit log. The catalog and lookups stay.

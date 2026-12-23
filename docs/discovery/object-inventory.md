@@ -1,0 +1,189 @@
+# Access object inventory (legacy Access app)
+
+The old application's own name is left out of the object names below.
+
+Generated from the exported database. Forms and reports are listed by name only; modules and queries are not committed (see `tools/Export-AccessSource.ps1`).
+
+## Forms (106)
+- DR Entry Form
+- DR Information Form - NEW with Contacts
+- DR Information Form - OLD
+- DR Information Form
+- Days Off subform
+- Days Off
+- IF_Picker Date Received
+- IF_frmImportStart
+- Inventory Count
+- ItemInformation
+- Lists - Functions
+- Lists - Locations w_o NHQ_DROHQ
+- Lists - Positions
+- Lists - Types
+- Lists - Vendor
+- Location Dialog - DR Info with Contacts
+- Location Dialog - DR Information
+- Location Dialog
+- Lodging Dialog
+- Main Switchboard subform - Current Locations
+- Main Switchboard subform - DR Information
+- Main Switchboard subform - Inventory List Sites
+- Main Switchboard subform - Inventory List
+- Main Switchboard subform - Inventory Menu
+- Main Switchboard subform - Issue and Return
+- Main Switchboard subform - Lists
+- Main Switchboard subform - Personnel
+- Main Switchboard subform - Reports
+- Main Switchboard subform - Startup Page
+- Main Switchboard subform - Vendor List
+- Main Switchboard
+- Message-Dialog
+- OutprocessSoon
+- OutprocessSoon_subform
+- Picker-Case
+- Picker-DateHistory
+- Picker-DateReceived
+- Picker-Function
+- Picker-Intials
+- Picker-Inventory Vendor
+- Picker-InventoryItemRefine
+- Picker-InventoryItemSearch
+- Picker-Location
+- Picker-Printer
+- Picker-Relocate Date
+- Picker-StaffMember
+- Picker-Vendor
+- Property Input - TUBE
+- Property Input dialog - Vendor
+- Property Input
+- Property Issue dialog-Issue
+- Property Issue dialog-Maintenance
+- Property Issue dialog-Return
+- Property Issue subform-Comment
+- Property Issue subform-History
+- Property Issue
+- Property Return dialog
+- Property Return subform
+- Property Return
+- Relocate Equipment subform
+- Relocate Equipment
+- Relocated Equipment subform
+- Return To Vendor subform
+- Return To Vendor with FSM subform
+- Return To Vendor with FSM
+- Return To Vendor
+- SitRepEntry-HQ_Equipment
+- SitRepEntry-HQ_Staff
+- SitRepEntry-Has_Equipment
+- SitRepEntry-Has_Staff
+- SitRepEntry-Narrative_AR
+- SitRepEntry-Narrative_CS
+- SitRepEntry-Narrative_SA
+- SitRepEntry-SupportedUsers OLD
+- SitRepEntry-SupportedUsers
+- SitRepEntry-z-subform-HQStaff wAvailable
+- SitRepEntry-z-subform-Has Staff Entry wAvailable
+- SitRepEntry
+- Staff-LodgingAssignment
+- Staff-VehicleAssignment
+- StaffAssignment_Dialog
+- StaffEvaluation_Dialog-Chapter
+- StaffEvaluation_Dialog-Region
+- StaffEvaluation_Dialog
+- StaffInput
+- StaffInput_subform-Assignments
+- StaffInput_subform-Lodging
+- StaffInput_subform-OJT
+- StaffInput_subform-Qualifications
+- StaffInput_subform-Vehicle
+- StaffQualification_Dialog
+- StaffTraining_Dialog
+- Startup-Dialog
+- Startup-Splash Screen
+- Startup
+- Vehicles Dialog
+- Vendor Entry
+- WhoIsIn
+- WhoIsIn_Multi-user
+- rtv_Picker - Comm Box
+- rtv_Picker - Date
+- rtv_Picker - Transfer
+- rtv_ReturnDialog
+- rtv_ShipmentDialog
+- rtv_ShipmentLabelDialog
+- rtv_TransferDialog
+
+## Reports (49)
+- $Return Label Request
+- $itRep4DOCC-NarativeAR
+- $itRep4DOCC-NarativeCS
+- $itRep4DOCC-NarativeSA
+- $itRep4DOCC-Sites
+- $itRep4DOCC
+- 4611C Blanks
+- 4611C$
+- COB Hit List
+- Case Delivery subreport
+- Case Delivery$
+- Case Listing by DST Activity
+- Case Listing
+- Cellphone Users List
+- DST Staff Day Off Schedule
+- DST Staff Hotel List
+- DST Staff List for DOCC$
+- DST Staff List
+- DST Staff Phone List subform
+- DST Staff Phone List
+- DST Staff Qualifications
+- DST Staff Training Record
+- DST Staff Vehicle List
+- DST Staff Work History
+- DST Staff Work Locations
+- Daily Inventory Activity
+- Equipment Delivery subreport
+- Equipment Delivery
+- FAX Cover Sheet
+- History By Individual
+- History By Item
+- In Inventory
+- In Stock Report
+- Inventory Sheet
+- Issued - by Individual
+- Issued - by Location
+- Location List
+- Physical Inventory - by Type
+- Physical Inventory
+- Relocated Report subform
+- Relocated Report
+- Returned To Vendor - FedEx Online$
+- Returned To Vendor
+- SitRep Equipment Report subform Sites
+- SitRep Equipment Report
+- Staffing Outprocessing Check Sheet
+- Location Inventory
+- Type List
+- Vendor List
+
+## Modules (20)
+- lib_ACCESS_OBJECTS
+- lib_DB_PRIMATIVES
+- lib_FILES
+- lib_FORMS
+- lib_GENERAL
+- lib_KEYTRAPPING
+- lib_REGISTRY
+- lib_SENDKEYS
+- lib_STRINGS
+- lib_TEXT_FILES
+- lib_VALIDATION
+- lib_WIN_API
+- mdlFedEx Integration (FXI) - Public
+- mdlImportFile - Add Import Wizard
+- mdlImportFile - DSMC Import
+- mdlImportFile - Public
+- mdlPUBLIC
+- mdlRelocateEquipment
+- mdlReturnToVendor (RTV) - Public
+- mdlSitRep
+
+## Queries
+282 saved queries.

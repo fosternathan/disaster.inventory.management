@@ -1,0 +1,24 @@
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Required fields get a tinted input so they stand out from optional ones. Fluent marks a required label with
+   .fui-Label__required, so this covers every form without per-field styling. */
+.fui-Field:has(.fui-Label__required) .fui-Input,
+.fui-Field:has(.fui-Label__required) .fui-Combobox,
+.fui-Field:has(.fui-Label__required) .fui-Textarea {
+  background-color: var(--colorRequiredFieldBackground, var(--colorPaletteYellowBackground1));
+}
+
+/* Every dialog scrolls inside Fluent's DialogContent. Reserve the scrollbar's width and keep a gap so
+   right-hand controls are never drawn under the scrollbar. Doubled class for specificity over Fluent's atomic styles. */
+.fui-DialogContent.fui-DialogContent {
+  scrollbar-gutter: stable;
+  padding-right: 12px;
+}

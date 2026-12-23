@@ -1,0 +1,40 @@
+# .NET
+api/**/bin/
+api/**/obj/
+.nuget-restore-home/
+.gh-config/
+results/
+*.user
+
+# Node / React
+web/node_modules/
+web/dist/
+web/.vite/
+results/
+
+# Env / secrets
+**/appsettings.Development.json
+**/.env
+**/.env.local
+
+# Editor / OS
+.vs/
+.vscode/
+*.swp
+.DS_Store
+
+# Data Protection key ring and local documents (development)
+**/App_Data/
+
+# Test coverage output
+web/coverage/
+
+
+# Exported Access forms and reports (large, regenerate with tools/Export-AccessSource.ps1)
+access-export/
+*.accdb
+*.accde
+*.mdb
+
+# Kept private
+docs/discovery/access-source/

@@ -1,0 +1,122 @@
+import { expect, test } from '@playwright/test';
+import { actAs, api, API_URL, authHeaders, type Role } from './helpers';
+
+// Scenarios 21 to 41 in docs/test-scenarios.md, through the real API on SQL Server (the unit tests use an in-memory database, which
+// cannot show SQL translation, collation or constraint behaviour), plus the screens a user reaches.
+interface Dr { id: number; drNumber: string }
+interface Item { id: number; itemNumber: string; status: string; locationId: number | null; childCount: number; parentCaseNumber: string | null }
+interface Loc { id: number; code: string }
+
+async function drId(request: Parameters<typeof api>[0], number: string, role: Role = 'Admin') {
+  const all = (await (await api(request, role).get('/disaster-responses')).json()) as Dr[];
+  return all.find((d) => d.drNumber === number)!.id;
+}
+
+test.describe('Equipment', () => {
+  test('inventory filters by status, text and location on SQL Server', async ({ request }) => {
+    const dr = await drId(request, '466-22');
+    const issued = (await (await api(request).get(`/disaster-responses/${dr}/inventory?status=Issued`)).json()) as Item[];
+    expect(issued).toHaveLength(3);
+    const found = (await (await api(request).get(`/disaster-responses/${dr}/inventory?q=SN-E547-0001`)).json()) as Item[];
+    expect(found.map((i) => i.itemNumber)).toEqual(['E547-0001']);
+    const lookup = await api(request).get(`/disaster-responses/${dr}/inventory/lookup?number=083002`);
+    expect(((await lookup.json()) as Item).itemNumber).toBe('E547-0002');
+  });
+
+  test('the same item number is allowed in another DR but not twice in one', async ({ request }) => {
+    const tornado = await drId(request, '466-22');
+    const wildfire = await drId(request, '512-27');
+    const types = (await (await api(request).get('/item-types')).json()) as { id: number; name: string }[];
+    const laptop = types.find((t) => t.name === 'LT-E5470')!.id;
+    const locations = (await (await api(request).get(`/disaster-responses/${tornado}/locations`)).json()) as Loc[];
+    const hq = locations.find((l) => l.code === 'DROHQ')!.id;
+
+    const dup = await api(request).post(`/disaster-responses/${tornado}/inventory`, { itemNumber: 'E547-0001', itemTypeId: laptop, locationId: hq });
+    expect(dup.status()).toBe(409);
+    const wildLocations = (await (await api(request).get(`/disaster-responses/${wildfire}/locations`)).json()) as Loc[];
+    const ok = await api(request).post(`/disaster-responses/${wildfire}/inventory`, { itemNumber: 'E547-0001-E2E', itemTypeId: laptop, locationId: wildLocations.find((l) => l.code === 'DROHQ')!.id });
+    expect(ok.status()).toBe(201);
+    const cross = await api(request).post(`/disaster-responses/${tornado}/inventory`, { itemNumber: 'E2E-X', itemTypeId: laptop, locationId: wildLocations[0].id });
+    expect(cross.status()).toBe(400);
+  });
+
+  test('a count marks unscanned items missing and takes them off the shelf', async ({ request }) => {
+    const dr = await drId(request, '466-22');
+    const locations = (await (await api(request).get(`/disaster-responses/${dr}/locations`)).json()) as Loc[];
+    const closet = locations.find((l) => l.code === 'CLOSET')!.id;
+    const started = await api(request).post(`/disaster-responses/${dr}/counts`, { locationId: closet, name: 'E2E closet count' });
+    expect(started.status()).toBe(201);
+    const session = ((await started.json()) as { session: { id: number } }).session;
+
+    const scanned = await api(request).post(`/disaster-responses/${dr}/counts/${session.id}/scan`, { number: 'SN-VHS-0001' });
+    expect(((await scanned.json()) as { outcome: string }).outcome).toBe('Found');
+    const again = await api(request).post(`/disaster-responses/${dr}/counts/${session.id}/scan`, { number: 'VHS-0001' });
+    expect(((await again.json()) as { outcome: string }).outcome).toBe('Found');
+    const unknown = await api(request).post(`/disaster-responses/${dr}/counts/${session.id}/scan`, { number: 'E2E-NOT-A-THING' });
+    expect(((await unknown.json()) as { outcome: string }).outcome).toBe('Unexpected');
+
+    const done = await api(request).post(`/disaster-responses/${dr}/counts/${session.id}/complete`, {});
+    const detail = (await done.json()) as { session: { foundCount: number; notFoundCount: number; unexpectedCount: number } };
+    expect(detail.session.foundCount).toBe(1);
+    expect(detail.session.notFoundCount).toBe(4); // the closet holds a case and four hotspots; one was scanned
+    expect(detail.session.unexpectedCount).toBe(1);
+    const missing = (await (await api(request).get(`/disaster-responses/${dr}/inventory?status=Missing`)).json()) as Item[];
+    expect(missing.map((i) => i.itemNumber)).toContain('VHS-0002');
+  });
+
+  test('a DR user reaches the assigned DR only, and a viewer cannot write', async ({ request }) => {
+    const tornado = await drId(request, '466-22');
+    const wildfire = await drId(request, '512-27');
+    expect((await api(request, 'DrUser').get(`/disaster-responses/${tornado}/inventory`)).status()).toBe(200);
+    expect((await api(request, 'DrUser').get(`/disaster-responses/${wildfire}/inventory`)).status()).toBe(404);
+    const viewerWrite = await request.post(`${API_URL}/disaster-responses/${tornado}/locations`, { headers: await authHeaders(request, 'Viewer'), data: { code: 'NOPE', name: 'Nope' } });
+    expect(viewerWrite.status()).toBe(403);
+    const drUserWrite = await request.post(`${API_URL}/disaster-responses/${tornado}/locations`, { headers: await authHeaders(request, 'DrUser'), data: { code: 'E2EDR', name: 'E2E DR user location' } });
+    expect(drUserWrite.status()).toBe(201);
+  });
+
+  test('the inventory screen lists the sample items and finds one by serial number', async ({ page }) => {
+    await actAs(page, 'Admin');
+    await page.goto('/inventory');
+    await expect(page.getByText('E547-0001').first()).toBeVisible();
+    await page.getByPlaceholder(/Item, serial/).fill('SN-VZN-0110');
+    await expect(page.getByText('VZN-0110').first()).toBeVisible();
+    await expect(page.getByText('E547-0001')).toHaveCount(0);
+  });
+
+  test('a DR user sees the locations screen for their DR', async ({ page }) => {
+    await actAs(page, 'DrUser');
+    await page.goto('/locations');
+    await expect(page.getByText('Mayfield Area Chapter').first()).toBeVisible();
+    await expect(page.getByText('Logistics Fulfillment Center').first()).toBeVisible();
+  });
+
+  for (const width of [375, 768, 1280]) {
+    test(`barcode labels print for ticked items at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(() => { window.print = () => { document.body.dataset.printed = 'yes'; }; });
+      await actAs(page, 'DrUser');
+      await page.goto('/inventory');
+      await page.getByRole('checkbox', { name: 'Select VZN-0001', exact: true }).click();
+      await page.getByPlaceholder('Item, serial, asset or description').fill('E548-C01');
+      await page.getByRole('checkbox', { name: 'Select E548-C01', exact: true }).click();
+      await expect(page.getByText('2 ticked')).toBeVisible();
+      await page.getByRole('button', { name: 'Print labels' }).click();
+      await expect(page.getByRole('dialog').getByRole('img', { name: 'Barcode VZN-0001' })).toBeVisible();
+      await page.screenshot({ path: `test-results/labels-preview-${width}.png` });
+      await page.getByRole('button', { name: 'Print', exact: true }).click();
+      await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
+
+      // What comes out of the printer: the labels only.
+      await page.emulateMedia({ media: 'print' });
+      await expect(page.locator('.label-print .label')).toHaveCount(2);
+      await expect(page.locator('#root')).toBeHidden();
+      if (width === 1280) {
+        await page.setViewportSize({ width: 816, height: 1056 });
+        await page.screenshot({ path: 'test-results/labels-printed.png' });
+        const pdf = await page.pdf({ preferCSSPageSize: true });
+        expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+      }
+    });
+  }
+});

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DIMS web app plan</title>
+<meta name="claude:search" content="A replanning document for moving the legacy Access inventory database to a web app. It compares the Access schema with the cloud prototype reference code, proposes a data model, ship/receive and issue/return workflows, a phased roadmap, and includes UI mockups. Also known as a migration plan or modernization plan.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* layout: single readable column, wide mockup frames inside it */
+:root{--bg:#fafaf8;--fg:#1d2024;--mut:#5d646d;--line:#dcdcd6;--card:#fff;--red:#b3262e;--blue:#1f5f99;--ok:#2d7a46;--warn:#a96a00;
+--disp:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
+:root:not([data-theme="light"]){}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17191c;--fg:#e7e8ea;--mut:#9aa1aa;--line:#33373d;--card:#1f2226;--red:#ef6b72;--blue:#6fb0ee;--ok:#5cc07c;--warn:#e0a23b}}
+:root[data-theme="dark"]{--bg:#17191c;--fg:#e7e8ea;--mut:#9aa1aa;--line:#33373d;--card:#1f2226;--red:#ef6b72;--blue:#6fb0ee;--ok:#5cc07c;--warn:#e0a23b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 var(--disp)}
+main{max-width:920px;margin:0 auto;padding:32px 16px 80px;display:flex;flex-direction:column;gap:20px}
+h1{font-size:30px;margin:0;text-wrap:balance}h2{font-size:21px;margin:28px 0 0;padding-top:16px;border-top:2px solid var(--fg);text-wrap:balance}h3{font-size:16px;margin:0}
+p{margin:0;max-width:68ch}.mut{color:var(--mut)}.sm{font-size:14px}
+ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;max-width:72ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;background:var(--card)}
+code,.mono{font-family:var(--mono);font-size:13px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--red)}.blue{color:var(--blue)}
+.note{border-left:4px solid var(--warn);padding:8px 12px;background:var(--card);max-width:72ch}
+/* mockups */
+.mock{border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+.mock figcaption{padding:8px 14px;font-size:13px;color:var(--mut);border-top:1px solid var(--line)}
+.bar{display:flex;gap:10px;align-items:center;padding:8px 14px;background:var(--fg);color:var(--bg);font-size:13px}
+.bar b{letter-spacing:.04em}.bar span{opacity:.75}
+.steps{display:flex;gap:0;border-bottom:1px solid var(--line);overflow-x:auto}
+.steps div{padding:10px 16px;font-size:13px;white-space:nowrap;color:var(--mut);border-bottom:3px solid transparent}
+.steps .on{color:var(--fg);font-weight:600;border-bottom-color:var(--red)}.steps .done{color:var(--ok)}
+.body{padding:16px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.fld{border:1px solid var(--line);border-radius:4px;padding:6px 10px;font-size:14px;min-width:150px;background:var(--bg)}
+.fld small{display:block;color:var(--mut);font-size:11px}
+.btn{border:1px solid var(--fg);border-radius:4px;padding:6px 14px;font-size:14px;font-weight:500}.btn.p{background:var(--red);border-color:var(--red);color:#fff}
+.mock table{min-width:520px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--bg)}.tile b{font-size:24px;display:block;font-variant-numeric:tabular-nums}
+.phone{width:300px;max-width:100%}.cam{height:130px;border-radius:6px;background:#222;color:#9fd0ff;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:12px}
+.scan{border:2px dashed var(--blue);border-radius:6px;padding:14px;font-size:15px;color:var(--blue);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<header style="display:flex;flex-direction:column;gap:8px">
+<span class="mono mut">Access &rarr; web app &middot; replanned against the cloud prototype</span>
+<h1>Plan to rebuild the Access app as a web app</h1>
+<p class="mut">Based on a read of the Access schema (the empty legacy <code>.accdb</code>) and the code in <code>cloudtims.webapi</code> and <code>cloudtimsui</code>. Screens below are mockups of the proposed app, not screenshots.</p>
+</header>
+
+<div class="note sm"><b>What this is based on.</b> I read every table and column in the Access file and the cloud prototype entities, controllers, routes and wizard steps. I did not open the Access forms, macros or VBA, and I did not run the cloud prototype UI, so Access workflow details are inferred from the schema and need a walkthrough with someone who uses the Access app.</div>
+
+<h2>1. What the Access database is</h2>
+<p>The legacy tool is a Disaster Services Technology inventory tool. It tracks communications equipment (phones, radios, laptops) that is packed into <b>cases</b> ("Comm Boxes"), shipped to disaster response (DR) sites, issued to staff, returned, and sent back to vendors. It also carries staffing, vehicles, hotels and situation reports.</p>
+<p><b>Your copy is a template: 52 tables, but the transactional ones hold no rows</b> (Inventory, History, Personnel, Vehicles, StaffAssignments all 0). Only reference data is filled in.</p>
+<div class="tw"><table>
+<thead><tr><th>Area</th><th>Tables</th><th>Rows</th></tr></thead><tbody>
+<tr><td>Equipment catalog</td><td>Type (item types, box labels, dimensions, weight), IF_Items, IF_PelicanModels, IF_DoNotImport</td><td>182 / 504 / 59 / 81</td></tr>
+<tr><td>Organization</td><td>Chapters, ChapterRegions, State, Carriers, Vendor, Location, Hotels</td><td>236 / 52 / 58 / 7 / 3 / 1 / 1</td></tr>
+<tr><td>Staffing</td><td>Personnel, Position, Function, Credentials, SpecialtyTracks, TrainingTasks, StaffAssignments, StaffTraining, StaffQualifications</td><td>15 positions, 56 functions, 60 tasks</td></tr>
+<tr><td>Fleet</td><td>Vehicles, VehicleMakes, VehicleModels, LogColors, LogFuels</td><td>129 makes, 391 models</td></tr>
+<tr><td>Transactions (empty)</td><td>Inventory, History, ReLocated, Returned To Vendor, DR Information, SitRep-*, EventLog</td><td>0</td></tr>
+<tr><td>Import / shipping</td><td>_ImportFile, fxi_* (FedEx countries, package types, service types, signature types, bill-to)</td><td>FedEx lookups only</td></tr>
+</tbody></table></div>
+<h3>Weaknesses to design out</h3>
+<ul>
+<li><code>Inventory</code> is one 33-column flat table. Purchase, donation, loan and rental details are inline flags and dates, so a row can say "Purchased" and "Loan" at once.</li>
+<li>Location is a text value, and the parent case is a text <code>Comm Box</code> field. Moves are logged separately in <code>ReLocated</code>, so current location and history can disagree.</li>
+<li>Issue history stores names, initials and a DSHR number as text rather than linking to a person.</li>
+<li>Status is a pair of flags (<code>In Stock</code>, <code>Returned to Vendor</code>) instead of one lifecycle state.</li>
+</ul>
+
+<h2>2. What the cloud prototype already gets right</h2>
+<div class="grid">
+<div class="card"><h3>Normalized inventory</h3><p class="sm">InventoryItem with ItemType, ParentCase, and separate Purchase, Donation, Loan and Rental detail records. Location is its own history table (InventoryItemLocation). Vendors link through InventoryItemVendor.</p></div>
+<div class="card"><h3>Shipping and receiving</h3><p class="sm">Shipment &rarr; ShipmentCase &rarr; ShipmentCaseItem, with Shipped and Received flags per case, from/to location, shipped/received dates, and a file import (ImportedFile) that builds a shipment from a ShipManager export.</p></div>
+<div class="card"><h3>Wizards</h3><p class="sm">Ship/Receive: select function, add cases, add items, verify, tracking numbers, summary. Issue/Return: select function, choose responsible person, add equipment, confirm.</p></div>
+<div class="card"><h3>Dashboards and scoping</h3><p class="sm">Inventory counts by DR and location, DR/LFC/CS-SA dashboards, DR-scoped staff, vendors and locations, role-based guards.</p></div>
+</div>
+<h3>Gaps in the cloud prototype compared to Access</h3>
+<ul>
+<li>No equivalents found for: Return To Vendor, Relocate/orphaned-case handling, physical inventory check, SitRep, training/qualifications, vehicles-to-staff assignment screens. Entities exist for Vehicle, Hotel and Staff, but the UI pages are limited to inventory, shipping, issue/return, staff, vendors, locations and reports.</li>
+<li>Tests exist on the API but the UI repo is Angular with a TODO about layout in the shipping screen, so treat it as a workflow reference, not a finished product.</li>
+<li>Ship/Receive stores tracking only at shipment level in the entities I read. Access has Carriers and FedEx lookups, so per-case tracking and carrier needs a decision.</li>
+</ul>
+
+<h2>3. Proposed data model</h2>
+<div class="tw"><table>
+<thead><tr><th>Access</th><th>Web app entity</th><th>Change</th></tr></thead><tbody>
+<tr><td>Inventory</td><td><code>InventoryItem</code></td><td>Add one <code>Status</code> (InStock, Issued, InTransit, Maintenance, ReturnedToVendor, Retired). Parent case becomes <code>ParentCaseId</code>. Keep serial/ESN/asset number as unique-checked fields. Keep maintenance comment as notes.</td></tr>
+<tr><td>Inventory flags + dates</td><td><code>Acquisition</code> (Purchase / Donation / Loan / Rental)</td><td>One acquisition per item with a type and type-specific fields (price, authority, fee, period).</td></tr>
+<tr><td>Type</td><td><code>ItemType</code></td><td>Keep box label, data format, dimensions, weight, container and "orphanable". Add valid-case rules (the cloud prototype ItemTypeValidCase).</td></tr>
+<tr><td>Location, ReLocated</td><td><code>Location</code>, <code>ItemLocationHistory</code></td><td>Current location derived from the latest history row. Every move writes one row.</td></tr>
+<tr><td>History</td><td><code>IssueHistory</code></td><td>Link to staff and DR location by id. Add accessories and activity. Returned date null means still out.</td></tr>
+<tr><td>Returned To Vendor</td><td><code>VendorReturn</code> + lines</td><td>Method, carrier, tracking, ship date, source (manual or ShipManager).</td></tr>
+<tr><td>(none; prototype Shipment)</td><td><code>Shipment</code>, <code>ShipmentCase</code>, <code>ShipmentCaseItem</code></td><td>Add carrier, tracking per case, and discrepancy notes at receive.</td></tr>
+<tr><td>_ImportFile, IF_*</td><td><code>ImportFileDefinition</code> and mapping</td><td>Keep as configurable mappings; seed from IF_Items and IF_DoNotImport.</td></tr>
+<tr><td>Personnel + Staff*</td><td><code>Staff</code>, <code>Assignment</code>, <code>Qualification</code></td><td>Phase 3. Seed Position, Function, Credentials, TrainingTasks.</td></tr>
+<tr><td>Vehicles, Hotels</td><td><code>Vehicle</code>, <code>Hotel</code></td><td>Phase 3. Seed makes and models.</td></tr>
+<tr><td>EventLog, zObjectLog</td><td><code>AuditLog</code></td><td>Automatic on every write: who, when, before/after.</td></tr>
+</tbody></table></div>
+
+<h2>4. Workflows and mockups</h2>
+
+<h3>4a. Receive a shipment</h3>
+<p class="sm mut">Scan-first. The case list is the checklist, and anything missing or unexpected is flagged before the receive is confirmed.</p>
+<figure class="mock" style="margin:0">
+<div class="bar"><b>DIMS</b><span>Shipping &amp; Receiving &middot; DR 4834-LA</span></div>
+<div class="steps"><div class="done">1 Function</div><div class="done">2 Shipment</div><div class="on">3 Scan cases</div><div>4 Verify items</div><div>5 Summary</div></div>
+<div class="body">
+<div class="row"><div class="fld"><small>From</small>Warehouse - Memphis</div><div class="fld"><small>To</small>DR 4834 Baton Rouge</div><div class="fld"><small>Carrier / tracking</small>FedEx 7712 3390 4418</div><div class="fld"><small>Shipped</small>12/14/2026</div></div>
+<div class="scan"><span>Scan or type a case number</span><span class="mono">CB-0412 &#9208;</span></div>
+<div class="tw"><table><thead><tr><th>Case</th><th>Type</th><th>Items expected</th><th>Status</th></tr></thead><tbody>
+<tr><td class="mono">CB-0408</td><td>Comm box, large</td><td>14</td><td><span class="pill ok">Received</span></td></tr>
+<tr><td class="mono">CB-0409</td><td>Comm box, large</td><td>12</td><td><span class="pill ok">Received</span></td></tr>
+<tr><td class="mono">CB-0412</td><td>Pelican 1650</td><td>6</td><td><span class="pill warn">Scanned, verify items</span></td></tr>
+<tr><td class="mono">CB-0415</td><td>Comm box, small</td><td>8</td><td><span class="pill bad">Not yet scanned</span></td></tr>
+<tr><td class="mono">CB-0999</td><td>Not on this shipment</td><td>-</td><td><span class="pill bad">Unexpected</span></td></tr>
+</tbody></table></div>
+<div class="row" style="justify-content:space-between"><span class="sm mut">3 of 4 expected cases scanned &middot; 1 unexpected</span><span class="row"><span class="btn">Back</span><span class="btn p">Continue to item check</span></span></div>
+</div>
+<figcaption>Mockup. Carries over the cloud prototype steps addCases, addItems, shipmentVerification, receiveSummary; adds an "unexpected" state and per-shipment carrier/tracking.</figcaption>
+</figure>
+
+<h3>4b. Ship cases</h3>
+<ul>
+<li>Create a shipment from scratch, or from a ShipManager export (the cloud prototype upload step). The importer maps rows to cases using the stored file definition and flags items on the DoNotImport list.</li>
+<li>Scan or pick cases; the app lists contents, total weight and box dimensions from ItemType so a packing list and label can be printed.</li>
+<li>Enter carrier and tracking per case. Confirming sets cases and contents to <code>InTransit</code>; receiving sets them <code>InStock</code> at the destination and writes location history.</li>
+<li>Receiving with a discrepancy (missing item, extra item, damage) records a discrepancy note and leaves the shipment <i>Received with issues</i> instead of silently closing.</li>
+</ul>
+
+<h3>4c. Issue and return equipment</h3>
+<figure class="mock" style="margin:0">
+<div class="bar"><b>DIMS</b><span>Issue / Return &middot; DR 4834-LA</span></div>
+<div class="steps"><div class="done">1 Issue</div><div class="done">2 Person</div><div class="on">3 Equipment</div><div>4 Confirm</div></div>
+<div class="body">
+<div class="row"><div class="fld"><small>Issuing to</small>Dana Whitfield &middot; Logistics</div><div class="fld"><small>Activity</small>Field deployment</div><div class="fld"><small>Issued by</small>You</div></div>
+<div class="scan"><span>Scan an item or case</span><span class="mono">ESN 0xA41F7C22</span></div>
+<div class="tw"><table><thead><tr><th>Item</th><th>Type</th><th>Case</th><th>Condition</th><th></th></tr></thead><tbody>
+<tr><td class="mono">LT-2231</td><td>Laptop</td><td class="mono">CB-0408</td><td><span class="pill ok">Good</span></td><td class="blue">Remove</td></tr>
+<tr><td class="mono">PH-0877</td><td>Smartphone</td><td class="mono">CB-0408</td><td><span class="pill ok">Good</span></td><td class="blue">Remove</td></tr>
+<tr><td class="mono">RD-0310</td><td>Radio</td><td class="mono">CB-0409</td><td><span class="pill warn">Antenna worn</span></td><td class="blue">Remove</td></tr>
+</tbody></table></div>
+<div class="row"><div class="fld" style="flex:1"><small>Accessories</small>2 chargers, 1 earpiece</div></div>
+<div class="row" style="justify-content:flex-end"><span class="btn">Back</span><span class="btn p">Review and issue</span></div>
+</div>
+<figcaption>Mockup. Replaces the Access History table's free-text initials with a real person and a timestamped record; items left out of their case are flagged so the case can be re-packed on return.</figcaption>
+</figure>
+
+<h3>4d. Inventory list and updates</h3>
+<figure class="mock" style="margin:0">
+<div class="bar"><b>DIMS</b><span>Inventory</span></div>
+<div class="body">
+<div class="tiles"><div class="tile"><b>412</b><span class="sm mut">In stock</span></div><div class="tile"><b>96</b><span class="sm mut">Issued</span></div><div class="tile"><b>38</b><span class="sm mut">In transit</span></div><div class="tile"><b>7</b><span class="sm mut">Maintenance</span></div><div class="tile"><b>3</b><span class="sm mut">Not counted</span></div></div>
+<div class="row"><div class="fld" style="flex:1"><small>Search</small>serial, ESN, case, description</div><div class="fld"><small>Location</small>All</div><div class="fld"><small>Status</small>All</div><span class="btn">Columns</span><span class="btn">Export</span><span class="btn p">Bulk actions &#9662;</span></div>
+<div class="tw"><table><thead><tr><th>&#9744;</th><th>Item</th><th>Type</th><th>Status</th><th>Location</th><th>Case</th><th>Last counted</th></tr></thead><tbody>
+<tr><td>&#9745;</td><td class="mono">LT-2231</td><td>Laptop</td><td><span class="pill blue">Issued</span></td><td>DR 4834 Baton Rouge</td><td class="mono">CB-0408</td><td>12/16</td></tr>
+<tr><td>&#9745;</td><td class="mono">PH-0877</td><td>Smartphone</td><td><span class="pill ok">In stock</span></td><td>DR 4834 Baton Rouge</td><td class="mono">CB-0408</td><td>12/16</td></tr>
+<tr><td>&#9744;</td><td class="mono">RD-0310</td><td>Radio</td><td><span class="pill warn">Maintenance</span></td><td>Warehouse - Memphis</td><td class="mono">-</td><td>11/02</td></tr>
+</tbody></table></div>
+<span class="sm mut">Bulk actions: transfer location, mark counted, send to maintenance, return to vendor, move into case, retire.</span>
+</div>
+<figcaption>Mockup. The Access "physical inventory" flag becomes a last-counted date; bulk actions replace one-at-a-time edits and each writes location and audit history.</figcaption>
+</figure>
+<ul>
+<li><b>Inventory updates:</b> bulk transfer, move into or out of a case, mark counted (scan a case to count its contents), send to maintenance and back, return to vendor with a shipment record, retire.</li>
+<li>Every action is one transaction that updates status, writes history and the audit log together.</li>
+<li>CSV import for the initial load and for vendor lists, with a preview and row-level errors before anything is saved.</li>
+</ul>
+
+<h2>5. Mobile</h2>
+<p>Receiving, issuing, counting and transfers happen on warehouse floors and DR sites, so these flows are designed phone-first and the desktop view is the wider version of the same screens. This is a responsive web app installed to the home screen (PWA), not a separate native app.</p>
+<div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+<figure class="mock phone" style="margin:0">
+<div class="bar"><b>DIMS</b><span>Receive &middot; DR 4834</span></div>
+<div class="body">
+<div class="cam"><span class="mono">camera view &middot; point at case barcode</span></div>
+<div class="row" style="justify-content:space-between"><span class="sm"><b>3 of 4</b> cases</span><span class="pill warn">1 unexpected</span></div>
+<div class="fld"><small>Or type a case number</small>CB-0412</div>
+<div class="row" style="justify-content:space-between"><span class="sm"><span class="ok">&#10003;</span> CB-0408</span><span class="sm mut">14 items</span></div>
+<div class="row" style="justify-content:space-between"><span class="sm"><span class="ok">&#10003;</span> CB-0409</span><span class="sm mut">12 items</span></div>
+<div class="row" style="justify-content:space-between"><span class="sm"><span class="warn">&#9679;</span> CB-0412</span><span class="sm mut">verify</span></div>
+<span class="btn p" style="text-align:center">Continue</span>
+</div>
+<figcaption>Mockup, phone width. Large scan target, one action per screen, bottom-aligned primary button.</figcaption>
+</figure>
+<ul style="flex:1;min-width:240px">
+<li><b>Camera scanning</b> for barcodes and QR codes, with manual entry always available, and a keyboard-wedge scanner on desktop.</li>
+<li><b>Touch targets</b> at least 44px, one column on phones, grids collapse to cards with the key fields (item, status, location) and a detail drawer.</li>
+<li><b>Works on weak connections.</b> Scans made offline queue on the device and sync when the connection returns; the app shows what is waiting and flags conflicts (an item moved by someone else) instead of overwriting.</li>
+<li><b>Installable</b> to the home screen with the same Entra ID or email-code sign-in; sessions on shared devices sign out after inactivity.</li>
+<li><b>Phone-first flows:</b> receive, ship, issue/return, count a case, transfer, and item lookup by scan. Admin screens (types, vendors, import mappings, users) stay desktop-friendly but still usable on a tablet.</li>
+<li><b>Testing:</b> every screen is checked at phone, tablet and desktop widths, and the scan flows on real iOS and Android devices.</li>
+</ul>
+</div>
+
+<h2>6. Technology</h2>
+<p><b>Recommendation:</b> a .NET API with EF Core and SQL Server (or Azure SQL), and a React + Fluent UI front end, the same stack as the current <code>arc_lodging_ops_nf</code> repo, so grids, auth, audit and test standards can be reused. The cloud prototype is .NET + Angular; its entities and business rules port directly, but its Angular UI would be rewritten.</p>
+<ul>
+<li><b>Sign-in works as in Lodging Ops:</b> Entra ID, or an emailed six-digit code (10-minute expiry, single use, 5 tries, rate-limited per address). Each user has a sign-in method set by an admin: email code, Microsoft, or either. New users default to email code; the bootstrap admin gets either. Reuse the Lodging Ops auth code and its security log rather than rewriting it.</li>
+<li>Roles (Admin, DST Staff, Logistics, Read-only) scoped by DR. Users are invited by an admin; a code is only emailed to someone who has been given access.</li>
+<li>Barcode scanning through a keyboard-wedge scanner on desktop and the phone camera on mobile, both from the first Ship/Receive release (see section 5).</li>
+<li>Azure Static Web Apps + App Service, matching the existing pipeline.</li>
+</ul>
+
+<h2>7. Phases</h2>
+<div class="tw"><table>
+<thead><tr><th>Phase</th><th>Scope</th><th>Done when</th></tr></thead><tbody>
+<tr><td>0 Discovery</td><td>Walk through Access forms and VBA with a user; confirm reference data; decide open questions below.</td><td>Signed-off workflow list</td></tr>
+<tr><td>1 Foundation</td><td>Schema, migrations, seed lookups (Type, Chapters, Vendors, Carriers), auth, audit log, locations, vendors.</td><td>Reference data loads from Access</td></tr>
+<tr><td>2 Inventory</td><td>Item and case CRUD, acquisition details, responsive grid with export, bulk actions, counts (including scan-to-count on phones), CSV import, installable PWA shell.</td><td>Full inventory manageable in the app</td></tr>
+<tr><td>3 Ship/Receive</td><td>Shipments, scan flow (camera and wedge scanner), phone layout, offline scan queue, ShipManager import, discrepancy handling, packing list.</td><td>One live DR shipped and received end to end, on a phone</td></tr>
+<tr><td>4 Issue/Return + vendor return</td><td>Issue/return wizard, history, return to vendor, maintenance.</td><td>Access History and Returned To Vendor retired</td></tr>
+<tr><td>5 Dashboards + reports</td><td>DR and location dashboards, reports replacing Access queries.</td><td>Reports match Access output</td></tr>
+<tr><td>6 Staff, fleet, SitRep</td><td>Personnel, qualifications, vehicles, hotels, situation reports, if still wanted.</td><td>Access retired</td></tr>
+</tbody></table></div>
+
+<h2>8. Open questions</h2>
+<ul>
+<li>Populated databases exist in the same folder (for example DR 466-22, 655 items); see the discovery doc. Original question: is the production Access data somewhere other than this empty copy? (<code>DIMS v15.accdb</code> and the <code>(1)</code> copy are the same size and date.) Migration of real inventory needs that file.</li>
+<li><b>Decided:</b> staffing, vehicles, hotels and SitReps are in scope (phase 6).</li>
+<li>Is ShipManager still the shipping source, and what does its export look like today?</li>
+<li><b>Decided:</b> tracking numbers are per case.</li>
+<li><b>Decided:</b> reuse the Lodging Ops stack, in <code>C:\source\disaster.inventory.management</code>.</li>
+<li><b>Decided:</b> iPhone and Android, and offline use is required.</li>
+</ul>
+</main>
+</body>
+</html>

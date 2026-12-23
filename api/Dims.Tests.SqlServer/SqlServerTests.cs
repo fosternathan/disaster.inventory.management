@@ -1,0 +1,211 @@
+using Dims.Api.Controllers;
+using Dims.Application.Dtos;
+using Dims.Domain.Enums;
+using Dims.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using static Dims.Tests.Results;
+
+namespace Dims.Tests.SqlServer;
+
+/// <summary>
+/// What the in-memory provider cannot show: the migrations apply to an empty server and match the model, row versions are generated and
+/// enforced, and the SQL the queries translate to actually runs.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+public class SqlServerTests(SqlServerFixture sql)
+{
+    [Fact]
+    public async Task The_migrations_build_the_database_the_model_describes()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.False(db.Database.HasPendingModelChanges(), "The model has changes no migration covers; add a migration.");
+    }
+
+    [Fact]
+    public async Task The_built_in_lookup_values_are_seeded()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+
+        Assert.NotEmpty(await db.Set<Dims.Domain.Entities.LookupValue>().ToListAsync());
+    }
+
+    [Fact]
+    public async Task A_row_version_is_generated_and_changes_on_every_save()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        var dr = Seed.DisasterResponse(db);
+        var first = (byte[])db.Entry(dr).Property("RowVersion").CurrentValue!;
+
+        dr.Name = "Changed";
+        await db.SaveChangesAsync();
+        var second = (byte[])db.Entry(dr).Property("RowVersion").CurrentValue!;
+
+        Assert.NotEmpty(first);
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public async Task Saving_with_a_stale_row_version_is_refused_by_the_database()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        var dr = Seed.DisasterResponse(db);
+        var staleToken = Convert.ToBase64String((byte[])db.Entry(dr).Property("RowVersion").CurrentValue!);
+
+        // Someone else saves first.
+        await using (var other = SqlServerFixture.Another(db))
+        {
+            var theirs = await other.Set<Dims.Domain.Entities.DisasterResponse>().SingleAsync(d => d.Id == dr.Id);
+            theirs.Name = "Theirs";
+            await other.SaveChangesAsync();
+        }
+
+        // My edit arrives on a fresh request (its own context) carrying the token I read earlier.
+        await using var mine = SqlServerFixture.Another(db);
+        var user = new TestCurrentUser();
+        var controller = new DisasterResponsesController(mine, user, new Dims.Infrastructure.Services.DrAccessScope(mine, user));
+        var result = await controller.Update(dr.Id, new UpsertDisasterResponseDto(dr.DrNumber, "Mine", DisasterResponseStatus.Open, null, null) { RowVersion = staleToken }, default);
+
+        Assert.Equal(409, StatusOf(result));
+    }
+
+    [Fact]
+    public async Task The_scoped_user_list_query_runs_in_sql()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        var mine = Seed.DisasterResponse(db, "100-26");
+        Seed.DisasterResponse(db, "200-26");
+        db.Set<Dims.Domain.Entities.DisasterResponseUser>().Add(new() { DisasterResponseId = mine.Id, UserEmail = "dana@example.org" });
+        await db.SaveChangesAsync();
+        var user = new TestCurrentUser(AppRole.DrUser, "dana@example.org");
+
+        var list = ValueOf(await new DisasterResponsesController(db, user, new Dims.Infrastructure.Services.DrAccessScope(db, user)).GetAll(default));
+
+        Assert.Equal(["100-26"], list.Select(d => d.DrNumber));
+    }
+
+    [Fact]
+    public async Task The_sample_data_loads_on_SQL_Server_and_can_be_reloaded()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+
+        await Dims.Infrastructure.Persistence.DatabaseSeeder.SeedAsync(db);
+        var first = (await db.InventoryItems.CountAsync(), await db.ShipmentCases.CountAsync(), await db.CountLines.CountAsync());
+        await Dims.Infrastructure.Persistence.DatabaseSeeder.SeedAsync(db);
+
+        Assert.True(first.Item1 > 40);
+        Assert.Equal(first, (await db.InventoryItems.CountAsync(), await db.ShipmentCases.CountAsync(), await db.CountLines.CountAsync()));
+        Assert.Equal(CatalogCount(), await db.ItemTypes.CountAsync());
+    }
+
+    [Fact]
+    public async Task The_training_data_loads_on_SQL_Server_after_the_sample_data()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await Dims.Infrastructure.Persistence.DatabaseSeeder.SeedAsync(db);
+
+        await Dims.Infrastructure.Persistence.DatabaseSeeder.SeedTrainingAsync(db, 2, new DateOnly(2026, 11, 1));
+
+        Assert.Equal(["991-27", "992-27"], await db.DisasterResponses.OrderBy(d => d.DrNumber).Select(d => d.DrNumber).ToListAsync());
+        Assert.Equal(0, await db.InventoryItems.CountAsync());
+    }
+
+    [Fact]
+    public async Task The_database_refuses_a_duplicate_item_number_in_one_DR_but_allows_it_in_another()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await Dims.Infrastructure.Persistence.CatalogSeeder.EnsureDefaultsAsync(db);
+        var type = await db.ItemTypes.FirstAsync(t => !t.IsCase);
+        var a = Seed.DisasterResponse(db, "100-26");
+        var b = Seed.DisasterResponse(db, "200-26");
+        db.InventoryItems.AddRange(
+            new Dims.Domain.Entities.InventoryItem { DisasterResponseId = a.Id, ItemTypeId = type.Id, ItemNumber = "X-1", Description = "one" },
+            new Dims.Domain.Entities.InventoryItem { DisasterResponseId = b.Id, ItemTypeId = type.Id, ItemNumber = "X-1", Description = "other DR" });
+        await db.SaveChangesAsync();
+
+        db.InventoryItems.Add(new Dims.Domain.Entities.InventoryItem { DisasterResponseId = a.Id, ItemTypeId = type.Id, ItemNumber = "X-1", Description = "dup" });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task A_disaster_response_with_records_cannot_be_deleted_by_the_database()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await Dims.Infrastructure.Persistence.DatabaseSeeder.SeedAsync(db);
+        // A fresh context, so nothing related is tracked and the database itself has to say no.
+        await using var other = SqlServerFixture.Another(db);
+        var tornado = await other.DisasterResponses.SingleAsync(d => d.DrNumber == Dims.Infrastructure.Persistence.SeedScenarios.TornadoDr);
+
+        other.DisasterResponses.Remove(tornado);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task The_equipment_endpoints_translate_to_SQL_and_a_count_runs_end_to_end()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await DatabaseSeeder.SeedAsync(db);
+        var current = new TestCurrentUser(AppRole.Admin);
+        var scope = new Dims.Infrastructure.Services.DrAccessScope(db, current);
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryController>.Instance;
+        var tornado = await db.DisasterResponses.Where(d => d.DrNumber == SeedScenarios.TornadoDr).Select(d => d.Id).SingleAsync();
+        var hq = await db.Locations.Where(l => l.DisasterResponseId == tornado && l.Code == SeedScenarios.HqCode).Select(l => l.Id).SingleAsync();
+
+        var inventory = new InventoryController(db, scope, current, logger);
+        var all = ValueOf(await inventory.GetAll(tornado, null, null, null, null, null, false, default));
+        var issued = ValueOf(await inventory.GetAll(tornado, ItemStatus.Issued, null, null, null, "VZN", false, default));
+        var locations = ValueOf(await new LocationsController(db, scope, current, Microsoft.Extensions.Logging.Abstractions.NullLogger<LocationsController>.Instance).GetAll(tornado, default));
+        var vendors = ValueOf(await new VendorsController(db, scope, current, Microsoft.Extensions.Logging.Abstractions.NullLogger<VendorsController>.Instance).GetAll(tornado, default));
+        Assert.True(all.Count > 40);
+        Assert.Equal(3, issued.Count);
+        Assert.True(locations.Single(l => l.Id == hq).ItemCount > 10);
+        Assert.Contains(vendors, v => v.Code == "NHQ");
+        Assert.Equal(SeedScenarios.LaptopWithSerial, ValueOf(await inventory.Lookup(tornado, "SN-E547-0001", default)).ItemNumber);
+
+        var counts = new CountsController(db, scope, current, Microsoft.Extensions.Logging.Abstractions.NullLogger<CountsController>.Instance);
+        Assert.Equal(2, ValueOf(await counts.GetAll(tornado, default)).Count);
+        var closet = await db.Locations.Where(l => l.DisasterResponseId == tornado && l.Code == SeedScenarios.ClosetCode).Select(l => l.Id).SingleAsync();
+        var started = ValueOf(await counts.Start(tornado, new StartCountDto(closet), default));
+        Assert.Equal(CountOutcome.Found, ValueOf(await counts.Scan(tornado, started.Session.Id, new ScanDto("SN-VHS-0001"), default)).Outcome);
+        var done = ValueOf(await counts.Complete(tornado, started.Session.Id, default));
+        Assert.Equal(1, done.Session.FoundCount);
+        Assert.Equal(4, done.Session.NotFoundCount); // the closet holds a case and four hotspots; one was scanned
+    }
+
+
+    [Fact]
+    public async Task The_shipment_endpoints_translate_to_SQL_and_a_case_ships_and_is_received_end_to_end()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await DatabaseSeeder.SeedAsync(db);
+        var current = new TestCurrentUser(AppRole.Admin);
+        var scope = new Dims.Infrastructure.Services.DrAccessScope(db, current);
+        var shipments = new ShipmentsController(db, scope, current, Microsoft.Extensions.Logging.Abstractions.NullLogger<ShipmentsController>.Instance);
+        var tornado = await db.DisasterResponses.Where(d => d.DrNumber == SeedScenarios.TornadoDr).Select(d => d.Id).SingleAsync();
+        var hq = await db.Locations.Where(l => l.DisasterResponseId == tornado && l.Code == SeedScenarios.HqCode).Select(l => l.Id).SingleAsync();
+        var lfc = await db.Locations.Where(l => l.IsLogisticsCenter).Select(l => l.Id).SingleAsync();
+
+        var list = ValueOf(await shipments.GetAll(tornado, null, null, default));
+        Assert.Equal(4, list.Count);
+        Assert.Single(ValueOf(await shipments.GetAll(tornado, SeedScenarios.ReceivedLaptopTracking, ShipmentStatus.Received, default)));
+        var found = ValueOf(await shipments.ByTracking(tornado, SeedScenarios.PartialOnTruckTracking, default));
+        Assert.Equal(2, ValueOf(await shipments.GetById(tornado, found.ShipmentId, default)).Cases.Count);
+
+        // Ship a case that is on the shelf, then receive it at the other end.
+        var phoneCase = await db.InventoryItems.Where(i => i.DisasterResponseId == tornado && i.ItemNumber == SeedScenarios.PhoneCase).Select(i => i.Id).SingleAsync();
+        var draft = ValueOf(await shipments.Create(tornado, new CreateShipmentDto(hq, lfc, [new ShipCaseDto(phoneCase, "794600009901", "FedEx")]), default));
+        var checkedContents = new ShipShipmentDto(null, draft.Cases.Select(c => new ShipCaseContentsDto(c.Id, c.Items.Select(i => i.ItemId).ToList())).ToList());
+        var shipped = ValueOf(await shipments.Ship(tornado, draft.Shipment.Id, checkedContents, default));
+        Assert.Equal(ShipmentStatus.InTransit, shipped.Shipment.Status);
+        var received = ValueOf(await shipments.Receive(tornado, draft.Shipment.Id, draft.Cases.Single().Id,
+            new ReceiveCaseDto(shipped.Cases.Single().Items.Select(i => i.ItemId).ToList()), default));
+        Assert.Equal(ShipmentStatus.Received, received.Shipment.Status);
+        Assert.Equal(lfc, (await db.InventoryItems.SingleAsync(i => i.Id == phoneCase)).LocationId);
+    }
+
+    private static int CatalogCount() => Dims.Domain.Entities.CatalogDefaults.ItemTypes.Count;
+}
+

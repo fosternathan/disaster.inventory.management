@@ -1,0 +1,142 @@
+# Test scenarios
+
+Every scenario the app has to handle, the sample data that represents it, and the test that proves it. The sample data is **test only**: it is loaded by `DatabaseSeeder.SeedAsync` ("Reset to test data", `dotnet run -- seed`, or automatically in the Test environment when `Database:SeedSampleData` is true) and is never loaded in production. Names such as `E547-0001` are constants in `api/Dims.Infrastructure/Persistence/SeedScenarios.cs`, so a test, a doc and a screen all point at the same record.
+
+All people, phone numbers and item numbers are made up. Only reference data (item groups, containers, item types, valid cases, lookup values) came from the cloud prototype seed scripts; see [seed-data.md](seed-data.md).
+
+A new feature adds its scenarios here **and** to the seed, in the same change, with a test per row.
+
+## Disaster Responses used by the scenarios
+
+| DR | Status | Purpose |
+|---|---|---|
+| `466-22` Tornado | Open | The full equipment lifecycle. The sample DR user (`dr.user@example.org`) is assigned only to this one. The sample Logistics Fulfillment user (`logistics@example.org`) sees every DR. |
+| `512-27` Wildfire | Open | Minimal equipment; proves the same item number can exist in two DRs, receives a transferred item, has hotel, vehicle and SitRep. Nobody is assigned. |
+| `301-26` Flood | Closed | Finished history: everything issued, returned and sent back to the vendor. |
+| `991-27`, `992-27`... | Open | Training DRs (see scenario 18). |
+
+## Scenarios
+
+| # | Scenario | Sample data (tornado DR unless noted) | API test (`ScenarioSeedTests`) | Screen (phase) |
+|---|---|---|---|---|
+| 0 | The catalog comes from the cloud prototype and re-seeding adds nothing | 15 item groups, 23 containers, 150 item types, 40 valid cases, extra lookup values | `The_catalog_comes_from_the_cloud_prototype...`, `Seeding_the_catalog_again_adds_nothing` | Item types (2) |
+| 1 | Loose items in stock: with a serial number, with only an asset number, retired | `E547-0001`, `E547-0002`, `E547-0009` | `Scenario_1_...` | Inventory (2) |
+| 2 | A case holds items; issued items leave the case | Case `VZN-0001` with 7 phones left, `VZN-0101..0103` issued | `Scenario_2_...` | Inventory (2) |
+| 3 | Issue to staff, return later | 3 open issue records; `E547-0004` issued then returned | `Scenario_3_...` | Issue and return (4) |
+| 4 | Shipment received complete, tracked per case | LFC to HQ, cases `E547-C01` (`794600000011`) and `AIHS-C01` (`794600000012`) | `Scenario_4_...` | Shipping and receiving (3, built) |
+| 5 | Shipment partly received | `GALT-C01` on the shelf; `CPK-C01` (`794600000022`) still in transit | `Scenario_5_...` | Shipping and receiving (3, built) |
+| 6 | Received with a discrepancy | `VZH5-C01` arrived with 4 of 5 hotspots; `VHS-0005` is Missing, with a receiving note | `Scenario_6_...` | Shipping and receiving (3, built) |
+| 7 | Return shipment DR to LFC in transit | `E548-C01`, UPS `1Z999AA10123456784` | `Scenario_7_...` | Shipping and receiving (3, built) |
+| 8 | Vendor returns by each method | `OKI-0001` FedEx Ship Manager, `OKI-0002` Manual, `OKI-0003` Transferred | `Scenario_8_...` | Vendor returns (4) |
+| 8b | Transferred item arrives in another DR under the same number | `OKI-0003` in the wildfire DR, "Transfer from DR 466-22" | `Scenario_8b_...` | Vendor returns (4) |
+| 9 | Counts: found, not found, unexpected, and an unfinished count | Completed count (3 found, 1 not found so Missing, 2 unexpected) and an open one | `Scenario_9_...` | Counts (2) |
+| 10 | Staff, including someone who has left | Four active staff and `jordan.ellis@example.org` departed | `Scenario_10_...` | Staff (6) |
+| 11 | Locations: parent and child, storage spot (not a site), closed site, national center | `DROHQ` > `SHELTER`, `CLOSET`, `OLDSITE` closed, `LFC` with no DR | `Scenario_11_...` | Locations (2) |
+| 12 | Item numbers are unique within a DR, not across DRs | `E547-0001` in the tornado and wildfire DRs | `Scenario_12_...`, SQL Server `The_database_refuses_a_duplicate...` | Inventory (2) |
+| 13 | A closed DR keeps its history | Flood DR | `Scenario_13_...` | Disaster Responses (1) |
+| 14 | Hotels, vehicles and SitReps | Two hotels, an organization van with a gas card and a rental car, three SitReps | `Scenario_14_...` | Hotels, vehicles, SitReps (6) |
+| 15 | A DR user sees only the DRs they are assigned to; others return 404 | Sample DR user and `466-22` | `DisasterResponsesControllerTests`; e2e `a DR user only reaches...` | Disaster Responses (1) |
+| 16 | A DR that holds records cannot be deleted | Tornado DR | `DisasterResponsesControllerTests`; SQL Server `A_disaster_response_with_records...`; e2e `...cannot be deleted` | Disaster Responses (1) |
+| 17 | An administrator adds a DR; a duplicate number is refused (409); a stale edit is refused (409) | e2e adds `888-26` | `DisasterResponsesControllerTests`, `RowVersionTests`; e2e `an administrator can add...` | Disaster Responses (1) |
+| 18 | Training: empty numbered DRs for trainees | `99{n}-{fiscal year}` named "Training Disaster Response {n}", each with only a headquarters | `Training_data_is_the_same_scenario...`; SQL Server `The_training_data_loads...` | Test and Training Data (1) |
+| 19 | Sample data is consistent: status matches location, issues match status, case children share the case's DR | every item | `Every_item_is_in_exactly_the_state_its_status_says` | n/a |
+| 20 | Resetting replaces the sample data without duplicating it | n/a | `Reseeding_replaces...`, SQL Server `The_sample_data_loads...` | Test and Training Data (1) |
+
+## Phase 2 scenarios (inventory, locations, vendors, counts)
+
+Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screens), `SqlServerTests` and `e2e/equipment.spec.ts` (real SQL Server).
+
+| # | Scenario | Test |
+|---|---|---|
+| 21 | The catalog lists every type with its group, container and valid cases | `Scenario_21_...` |
+| 22 | Locations list the DR's own plus the national center, with item counts | `Scenario_22_...` |
+| 23 | A location code is unique in the DR (case-insensitive); a parent cannot loop | `Scenario_23_...` |
+| 24 | A location holding equipment cannot be closed or deleted; an unused one can; the national center cannot be edited from a DR | `Scenario_24_...`, `An_unused_location...` |
+| 25 | Vendors: national plus the DR's own; only the DR's own are editable; codes are unique across both | `Scenario_25_...` |
+| 26 | Inventory filters by status, location, type, text and retired | `Scenario_26_...`; e2e `inventory filters...` |
+| 27 | A case lists its children and counts them | `Scenario_27_...` |
+| 28 | Lookup by item, serial or asset number (what a scanner reads) | `Scenario_28_...` |
+| 29 | A DR user works only in assigned DRs; a viewer reads every DR but cannot write; every write action needs `CanEditEquipment` | `Scenario_29_...`; e2e `a DR user reaches...` |
+| 30 | A new loose item is in stock at its location and takes its type's description | `Scenario_30_...` |
+| 31 | Item numbers are unique within a DR only; a location from another DR is refused | `Scenario_31_...`; e2e `the same item number...` |
+| 32 | Packing into a case takes the case's location, checks the type's valid-case list, and refuses a case inside a case | `Scenario_32_...` |
+| 33 | Unpacking keeps the location; a non-case cannot hold items | `Scenario_33_...` |
+| 34 | An issued or in-transit item cannot be repacked, moved or retired | `Scenario_34_...` |
+| 35 | Moving a case moves its contents; a packed item cannot move alone; a closed location is refused | `Scenario_35_...` |
+| 36 | Retire and reactivate; a case that holds items cannot retire | `Scenario_36_...` |
+| 37 | A count finds items on the shelf and flags unknown and misplaced numbers | `Scenario_37_...` |
+| 38 | Scanning the same number twice adds one line (safe to replay offline) | `Scenario_38_...` |
+| 39 | Completing a count marks unscanned items Missing and takes them off the shelf | `Scenario_39_...`; e2e `a count marks...` |
+| 40 | A finished count refuses scans and a second completion; one open count per location | `Scenario_40_...` |
+| 41 | Counts are scoped to the DR | `Scenario_41_...` |
+| 42 | The queries translate to SQL and a count runs end to end | `The_equipment_endpoints_translate_to_SQL...` |
+| 43 | The shipment list shows status, direction and tracking numbers; filters by status and tracking or case number | `ShipmentControllerTests.Scenario_43_...`; e2e `the shipment list...` |
+| 44 | A scanned tracking number opens its case; unknown and other-DR numbers find nothing | `Scenario_44_...` |
+| 45 | Sending a case out needs tracking per case, then puts the case and its contents in transit (shipping twice is harmless) | `Scenario_45_...`; e2e `a case in stock ships...` |
+| 46 | A draft can be cancelled, a shipped shipment cannot | `Scenario_46_...` |
+| 47 | Receiving puts the case and ticked items in stock at the destination | `Scenario_47_...` |
+| 48 | An item that did not arrive becomes Missing and the case keeps a note | `Scenario_48_...`; e2e `an expected case is received...`, screen test |
+| 49 | Receiving is idempotent; items from another case and unshipped cases are refused | `Scenario_49_...`; e2e (replay) |
+| 50 | A return to the LFC lands the cases at the national center | `Scenario_50_...` |
+| 51 | Expected cases from the LFC arrive in transit with their contents and can then be received | `Scenario_51_...` |
+| 52 | A shipment is refused when the rules are broken (same place, closed site, not a case, not in stock, already shipping, duplicate numbers, duplicate tracking) | `Scenario_52_...` |
+| 53 | A DR user ships in assigned DRs only; a viewer reads but cannot write; every write needs `CanEditEquipment` | `Scenario_53_...`; e2e `a DR user ships...` |
+| 54 | The shipment queries translate to SQL and a case ships and is received end to end | `The_shipment_endpoints_translate_to_SQL...` |
+| 55 | A receiver scans the tracking number on the screen and receives the case with an item left out | e2e `a receiver scans...`; `ShippingPage.test.tsx` |
+| 56 | Tracking-number scans: a label's extra digits (USPS 420 + ZIP, long FedEx) are tried down to the tracking number | `trackingCandidates.test.ts`, `shipping.api.test.ts` |
+| 57 | Offline: a shipment on its way is saved on the device and a tracking number is found with no network | `offlineStore.test.ts`, `shipping.api.test.ts` |
+| 58 | Offline: a receipt is queued, shows as waiting, and replaces an unsent one for the same case | `offlineStore.test.ts`, `ShippingPage.test.tsx` |
+| 59 | Sync: oldest first; stops on no network, server error or expired sign-in; a refused receipt becomes a conflict with its reason; never two runs at once | `offlineStore.test.ts`, `OfflineStatus.test.tsx` |
+| 60 | Camera: asks for the back camera, reports the first barcode, releases the camera, explains a blocked or broken camera | `BarcodeScanner.test.tsx` |
+| 61 | A receipt taken with the network off is sent when it returns and the case ends up received | e2e `a receipt taken offline...` |
+| 62 | A DR user cannot receive a shipment going to the Logistics Fulfillment Center (403, case stays unreceived) | `ReceivingByRoleTests`, `ShippingPage.test.tsx` |
+| 63 | Logistics Fulfillment staff receive a shipment going to the center | `ReceivingByRoleTests` |
+| 64 | Logistics Fulfillment staff cannot receive at a DR location | `ReceivingByRoleTests` |
+| 65 | A DR user still receives at their own DR location; Admin and Full Access receive at either | `ReceivingByRoleTests` |
+| 66 | Each shipment says whether the signed-in role can receive it (`canReceive`), and the screen hides Receive and says why | `ReceivingByRoleTests`, `ShippingPage.test.tsx` |
+| 67 | Logistics Fulfillment staff see every DR unassigned, get the equipment screens only, and are a seeded role with a sample user | `ReceivingByRoleTests`, `AppRoutes.test.tsx`, `RolesControllerTests` |
+| 68 | Header logo: an admin uploads a PNG, JPEG or WebP, replaces it or goes back to the default; SVG, wrong types and over 256 KB are refused; the audit log never holds the image | `BrandingControllerTests`, `HeaderLogoCard.test.tsx` |
+| 69 | An Admin acting as a DR user reaches every DR without being assigned; a real DR user is still limited to assigned DRs | `AdminActingAsDrUserTests` |
+| 70 | A DR user can edit, retire and bring back any item at the DR's locations | `InventoryWarehouseAccessTests` |
+| 71 | A DR user cannot edit, retire or bring back an item in a warehouse (403) | `InventoryWarehouseAccessTests`, `equipmentPages.test.tsx` |
+| 72 | Logistics Fulfillment staff, Full Access and Admin can change items in a warehouse; everyone who reaches the DR can view inventory | `InventoryWarehouseAccessTests` |
+| 73 | Only Admins and Logistics Fulfillment have warehouse access | `WarehouseAccessTests` |
+| 74 | An Admin switches warehouse access off and on for the Logistics role; no other role can have it | `WarehouseAccessTests`, `RolesManager.test.tsx` |
+| 75 | Logistics manages the warehouse only while the role has it switched on; it never deletes a national location | `WarehouseAccessTests`, `equipmentPages.test.tsx` |
+| 76 | The locations grid shows each location's DR; an Admin can list every DR's locations; others cannot | `WarehouseAccessTests`, `equipmentPages.test.tsx` |
+| 77 | An Admin edits and deletes the warehouse and other DRs' locations; other roles cannot | `WarehouseAccessTests`, `EquipmentControllerTests`, `equipmentPages.test.tsx` |
+| 78 | Without the Inventory permission a DR user can view but not add, edit, move or retire items (403) | `DrPermissionsTests`, `equipmentPages.test.tsx` |
+| 79 | Shipping and Receiving are separate permissions | `DrPermissionsTests` |
+| 80 | The DR Lead has every permission; other roles are not limited by the flags | `DrPermissionsTests` |
+| 81 | The DR Lead adds and removes users and sets permissions on their own DR only | `DrPermissionsTests`, `DisasterResponseUsersPanel.test.tsx` |
+| 82 | A non-Lead cannot manage users; a Lead cannot remove their own lead; an Admin can replace the Lead | `DrPermissionsTests` |
+| 83 | The All DRs inventory lists every DR for Admin, Logistics and Viewer | `AllDrsTests` |
+| 84 | A DR user sees only their own DRs in the All DRs lists | `AllDrsTests` |
+| 85 | All DRs shipments carry their DR and filter by status; All DRs inventory filters by text | `AllDrsTests` |
+| 86 | The location details set a national location and the warehouse mark; a DR's own location cannot be a warehouse; only warehouse access sets either | `WarehouseAccessTests`, `equipmentPages.test.tsx` |
+| 87 | Issuing a case issues its contents, and orphanable items leave the case | `IssueControllerTests` |
+| 88 | Items that are not orphanable stay in the case and come back in it | `IssueControllerTests` |
+| 89 | A type that needs a name cannot be issued to a function alone | `IssueControllerTests`, `IssueReturnPage.test.tsx` |
+| 90 | Only items in stock can be issued; if one cannot, nothing is issued | `IssueControllerTests` |
+| 91 | Returning twice changes nothing; return comments are kept | `IssueControllerTests` |
+| 92 | A replayed issue does not issue twice | `IssueControllerTests`, `e2e/issue.spec.ts` |
+| 93 | Another DR's items, people and records cannot be seen or used | `IssueControllerTests` |
+| 94 | Without the Issuing permission a DR user can view but not issue, return or add people | `IssueControllerTests`, `IssueReturnPage.test.tsx` |
+| 95 | A DR user cannot issue out of a warehouse | `IssueControllerTests` |
+| 96 | A person is added once per member number; departed staff are not offered | `IssueControllerTests` |
+| 97 | Issue and return work on the screen at phone, tablet and desktop widths, and offline with a queue | `e2e/issue.spec.ts`, `IssueReturnPage.test.tsx`, `OfflineStatus.test.tsx` |
+| 98 | Group, activity and position must go together (e.g. Technology, Communications, Service Associate) and are kept on the record | `IssueControllerTests`, `OfflineStatus.test.tsx` |
+| 99 | Each number entered is looked up: already assigned (who, where, when), in transit or unknown shows a message; a free item is confirmed | `IssueReturnPage.test.tsx`, `e2e/issue.spec.ts` |
+| 100 | Choosing a person fills in group, activity and position; activity and position offer only what fits the group | `IssueReturnPage.test.tsx` |
+| 101 | The issue document (Form 4611C) lists everything issued together, downloads as a PDF and is emailed to the person's address, also after an offline issue | `IssueControllerTests`, `IssueReturnPage.test.tsx`, `OfflineStatus.test.tsx`, `e2e/issue.spec.ts` |
+| 103 | Accessories are defined on the inventory item, ticked per item when issuing, and kept on the record and document | `EquipmentControllerTests`, `IssueControllerTests`, `IssueReturnPage.test.tsx`, `e2e/issue.spec.ts` |
+| 104 | Shipping needs each case's contents confirmed; an item not in the case is unpacked and stays in stock | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
+| 105 | The actual ship date is recorded at shipping and can be corrected | `ShipmentControllerTests`, `ShippingPage.test.tsx` |
+| 106 | The center sends from its stock; the DR sees it inbound and the equipment becomes the DR's when it ships | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
+| 107 | A DR user cannot list or send the center's stock, or change a shipment it is packing | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
+| 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
+| 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |
+
+## Not covered yet
+
+These need behaviour that is not built, so they are added with it: import a shipper file; the conflict case end to end (item already received elsewhere); a real phone camera; mobile layouts of the screens other than issue and return; a transfer shipment between two DRs.

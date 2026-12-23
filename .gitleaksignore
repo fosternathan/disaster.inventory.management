@@ -1,0 +1,3 @@
+# A development-only ASP.NET Data Protection key that was committed by mistake in 8d547a0 and removed in the next commit.
+# It was generated on a developer machine for local runs and has never been used by a deployed environment.
+8d547a043386bac6f4bc45427482a3e43e84feac:web/App_Data/keys/key-5e397ab1-8478-40ee-ba4c-5b0a014635dd.xml:generic-api-key:2

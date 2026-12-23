@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Dims.Api/Dims.Api.csproj" />
+  <Project Path="Dims.Application/Dims.Application.csproj" />
+  <Project Path="Dims.Domain/Dims.Domain.csproj" />
+  <Project Path="Dims.Infrastructure/Dims.Infrastructure.csproj" />
+  <Project Path="Dims.Tests/Dims.Tests.csproj" />
+  <Project Path="Dims.Tests.SqlServer/Dims.Tests.SqlServer.csproj" />
+</Solution>

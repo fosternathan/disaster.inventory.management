@@ -6,6 +6,7 @@ import type {
   CountSession,
   CountSessionDetail,
   InventoryItem,
+  ItemEvent,
   ItemStatus,
   ItemType,
   Location,
@@ -102,10 +103,19 @@ export function useAllDrsInventory(enabled: boolean, filter: InventoryFilter = {
   });
 }
 
+/** An item's history (Admin and Logistics Fulfillment). */
+export function useItemHistory(drId: number, id: number) {
+  return useQuery({
+    queryKey: ['inventory', drId, 'history', id],
+    queryFn: async () => (await apiClient.get<ItemEvent[]>(`${base(drId)}/inventory/${id}/history`)).data,
+  });
+}
+
 /** Counts and locations show item numbers too, so any change to an item refreshes them all. */
 function useInvalidateEquipment(drId: number) {
   const queryClient = useQueryClient();
-  return () => Promise.all(['inventory', 'locations', 'counts'].map((key) => queryClient.invalidateQueries({ queryKey: [key, drId] })));
+  // The All DRs list holds every DR's items, so it is refreshed too.
+  return () => Promise.all([...['inventory', 'locations', 'counts'].map((key) => [key, drId]), ['inventory', 'all']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
 export function useSaveInventoryItem(drId: number) {
@@ -128,12 +138,13 @@ export function useMoveInventoryItem(drId: number) {
   });
 }
 
-export function useSetInventoryItemActive(drId: number) {
-  const invalidate = useInvalidateEquipment(drId);
+/** The DR is given per call: in the All DRs view each row may belong to a different one. */
+export function useSetInventoryItemActive() {
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, active }: { id: number; active: boolean }) =>
+    mutationFn: async ({ drId, id, active }: { drId: number; id: number; active: boolean }) =>
       (await apiClient.post<InventoryItem>(`${base(drId)}/inventory/${id}/${active ? 'reactivate' : 'retire'}`)).data,
-    onSuccess: invalidate,
+    onSuccess: () => Promise.all(['inventory', 'locations', 'counts'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
 }
 

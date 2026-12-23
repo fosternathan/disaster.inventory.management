@@ -135,6 +135,9 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 106 | The center sends from its stock; the DR sees it inbound and the equipment becomes the DR's when it ships | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
 | 107 | A DR user cannot list or send the center's stock, or change a shipment it is packing | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
+| 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
+| 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |
+| 111 | History is refused to other roles, and an item is not found under another DR | `ItemHistoryTests`, `equipmentPages.test.tsx` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |
 
 ## Not covered yet

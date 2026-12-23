@@ -120,3 +120,16 @@ test.describe('Equipment', () => {
     });
   }
 });
+
+test('an admin edits from the All DRs list and reads the item history', async ({ page }) => {
+  await actAs(page, 'Admin');
+  await page.goto('/inventory');
+  await expect(page.getByText('Showing every Disaster Response.')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit E547-0002', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Model', { exact: true }).fill('E2E model');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'History of E547-0002' }).click();
+  await expect(page.getByRole('dialog').getByText(/→ E2E model/)).toBeVisible();
+  await page.getByRole('dialog').screenshot({ path: 'test-results/history.png' });
+});

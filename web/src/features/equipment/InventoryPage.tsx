@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Tooltip,
 } from '@fluentui/react-components';
-import { AddRegular, ArchiveRegular, ArrowRedoRegular, BoxRegular, EditRegular, ArrowUndoRegular, LockClosedRegular, PrintRegular } from '@fluentui/react-icons';
+import { AddRegular, ArchiveRegular, ArrowRedoRegular, BoxRegular, EditRegular, ArrowUndoRegular, HistoryRegular, LockClosedRegular, PrintRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
 import { Dropdown } from '../../components/Dropdown';
@@ -14,6 +14,7 @@ import { getErrorMessage } from '../../api/errors';
 import { ITEM_STATUS_LABELS } from '../../api/labels';
 import type { InventoryItem, ItemStatus, UpsertInventoryItem } from '../../api/types';
 import { InventoryItemDialog } from './InventoryItemDialog';
+import { ItemHistoryDialog } from './ItemHistoryDialog';
 import { LabelPrintDialog } from './LabelPrintDialog';
 import { useAllDrsInventory, useInventory, useLocations, useMoveInventoryItem, useSaveInventoryItem, useSetInventoryItemActive } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
@@ -37,22 +38,26 @@ export function InventoryPage() {
   const currentDr = useCurrentDr();
   const all = currentDr?.allSelected ?? false;
   const access = useDrAccess(dr?.id);
-  const canEditEquipment = roleCanEdit && access.data?.inventory !== false && !all;
+  // In the All DRs view a row is changed in its own DR, and a new item asks which DR it is for. The API checks each there.
+  const canChange = roleCanEdit && (all || access.data?.inventory !== false);
   const drId = dr?.id ?? 0;
+  // The roles that can look across every DR (Admin and Logistics Fulfillment) may also read an item's history.
+  const canSeeHistory = !!currentDr?.canViewAll;
+  const [historyOf, setHistoryOf] = useState<InventoryItem | null>(null);
   const [status, setStatus] = useState<ItemStatus | ''>('');
   const [search, setSearch] = useState('');
   const [showRetired, setShowRetired] = useState(false);
   const filter = useMemo(() => ({ status: status || undefined, q: search.trim() || undefined, includeInactive: showRetired || undefined }), [status, search, showRetired]);
-  // All DRs (Admin and Logistics Fulfillment): every DR's items in one read-only list; choose a DR in the header to change them.
+  // All DRs (Admin and Logistics Fulfillment): every DR's items in one list.
   const one = useInventory(all ? undefined : dr?.id, filter);
   const everyDr = useAllDrsInventory(all, filter);
   const { data, isLoading, isError, dataUpdatedAt, isFetching } = all ? everyDr : one;
-  const locations = useLocations(dr?.id);
-  const save = useSaveInventoryItem(drId);
-  const move = useMoveInventoryItem(drId);
-  const setActive = useSetInventoryItemActive(drId);
-  const [editing, setEditing] = useState<{ id?: number; form?: UpsertInventoryItem } | null>(null);
+  const [editing, setEditing] = useState<{ drId: number; id?: number; form?: UpsertInventoryItem } | null>(null);
   const [moving, setMoving] = useState<InventoryItem | null>(null);
+  const locations = useLocations(moving?.disasterResponseId ?? dr?.id);
+  const save = useSaveInventoryItem(editing?.drId ?? drId);
+  const move = useMoveInventoryItem(moving?.disasterResponseId ?? drId);
+  const setActive = useSetInventoryItemActive();
   const [moveTo, setMoveTo] = useState<number | null>(null);
 
   // Ticked items are kept while the search changes, so labels can be gathered from several searches. Changing DR starts over.
@@ -81,22 +86,25 @@ export function InventoryPage() {
     { id: 'case', accessorFn: (i) => i.parentCaseNumber ?? (i.isCase ? `holds ${i.childCount}` : ''), header: 'In case' },
     { id: 'vendor', accessorFn: (i) => i.vendorName ?? '', header: 'Vendor' },
     { id: 'accessories', accessorFn: (i) => i.accessories ?? '', header: 'Accessories' },
-    ...(canEditEquipment
+    ...(canChange || canSeeHistory
       ? [{
-          id: 'actions', size: 136, header: '', enableSorting: false, enableColumnFilter: false,
+          id: 'actions', size: 176, header: '', enableSorting: false, enableColumnFilter: false,
           cell: ({ row }) => {
             const i = row.original;
             return (
               <div style={{ display: 'flex', gap: 4 }}>
-                {i.canModify !== false && (
-                  <Tooltip content={`Edit ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); setEditing({ id: i.id, form: toForm(i) }); }} /></Tooltip>
+                {canSeeHistory && (
+                  <Tooltip content={`History of ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<HistoryRegular />} onClick={() => setHistoryOf(i)} /></Tooltip>
                 )}
-                {i.status === 'InStock' && !i.parentCaseId && (
+                {canChange && i.canModify !== false && (
+                  <Tooltip content={`Edit ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); setEditing({ drId: i.disasterResponseId, id: i.id, form: toForm(i) }); }} /></Tooltip>
+                )}
+                {canChange && i.status === 'InStock' && !i.parentCaseId && (
                   <Tooltip content={`Move ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<ArrowRedoRegular />} onClick={() => { move.reset(); setMoveTo(null); setMoving(i); }} /></Tooltip>
                 )}
-                {i.canModify !== false ? (
+                {!canChange ? null : i.canModify !== false ? (
                   <Tooltip content={i.isActive ? `Retire ${i.itemNumber}` : `Bring back ${i.itemNumber}`} relationship="label">
-                    <Button appearance="subtle" icon={i.isActive ? <ArchiveRegular /> : <ArrowUndoRegular />} disabled={setActive.isPending} onClick={() => setActive.mutate({ id: i.id, active: !i.isActive })} />
+                    <Button appearance="subtle" icon={i.isActive ? <ArchiveRegular /> : <ArrowUndoRegular />} disabled={setActive.isPending} onClick={() => setActive.mutate({ drId: i.disasterResponseId, id: i.id, active: !i.isActive })} />
                   </Tooltip>
                 ) : (
                   <Tooltip content="This item is in a warehouse: only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it." relationship="label">
@@ -115,10 +123,10 @@ export function InventoryPage() {
       <PageHeader
         title="Inventory"
         icon={<BoxRegular />}
-        actions={canEditEquipment && dr && <Button appearance="primary" icon={<AddRegular />} onClick={() => { save.reset(); setEditing({}); }}>New item</Button>}
+        actions={canChange && dr && <Button appearance="primary" icon={<AddRegular />} onClick={() => { save.reset(); setEditing({ drId: dr.id }); }}>New item</Button>}
       />
       {notice}
-      {all && <MessageBar intent="info"><MessageBarBody>Showing every Disaster Response. Choose a DR in the header to add or change items.</MessageBarBody></MessageBar>}
+      {all && <MessageBar intent="info"><MessageBarBody>Showing every Disaster Response.</MessageBarBody></MessageBar>}
       {setActive.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(setActive.error)}</MessageBarBody></MessageBar>}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end', margin: '0 0 16px' }}>
         <Field label="Search" style={{ minWidth: 220 }}><Input value={search} placeholder="Item, serial, asset or description" onChange={(_, d) => setSearch(d.value)} /></Field>
@@ -139,12 +147,15 @@ export function InventoryPage() {
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load the inventory. Is the API running?</MessageBarBody></MessageBar>}
       {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={data} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" fitToColumnSizes exportFileName="inventory.csv"
         selection={{ isSelected: (id) => picked.has(id), set: tick, label: (i) => i.itemNumber }} />}
+      {historyOf && <ItemHistoryDialog item={historyOf} onClose={() => setHistoryOf(null)} />}
       {printing && <LabelPrintDialog items={labels} onClose={() => setPrinting(false)} />}
 
-      {editing && dr && (
+      {editing && (
         <InventoryItemDialog
           key={editing.id ?? 'new'}
-          drId={dr.id}
+          drId={editing.drId}
+          drChoices={all && editing.id === undefined ? currentDr?.options : undefined}
+          onDrChange={(id) => { save.reset(); setEditing({ drId: id }); }}
           open
           onOpenChange={(open) => !open && setEditing(null)}
           itemId={editing.id}

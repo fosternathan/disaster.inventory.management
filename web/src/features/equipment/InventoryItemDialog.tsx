@@ -4,7 +4,7 @@ import {
 } from '@fluentui/react-components';
 import { Dropdown } from '../../components/Dropdown';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
-import type { UpsertInventoryItem } from '../../api/types';
+import type { DisasterResponse, UpsertInventoryItem } from '../../api/types';
 import { COMMON_ACCESSORIES, splitAccessories } from './accessories';
 import { useInventory, useItemTypes, useLocations, useVendors } from './equipment.api';
 
@@ -12,6 +12,9 @@ const EMPTY: UpsertInventoryItem = { itemNumber: '', itemTypeId: 0, assetNumber:
 
 interface Props {
   drId: number;
+  /** Given when a new item must say which Disaster Response it is for (the All DRs view). */
+  drChoices?: DisasterResponse[];
+  onDrChange?: (drId: number) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Present when editing; absent when adding. */
@@ -26,7 +29,7 @@ interface Props {
  * Add or edit an item. The case list offers only cases the chosen type may be packed in (the type's valid cases; any case when it has none),
  * and an item packed in a case takes the case's location, so the location picker is hidden then.
  */
-export function InventoryItemDialog({ drId, open, onOpenChange, itemId, initialValue, isSubmitting, errorMessage, onSubmit }: Props) {
+export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenChange, itemId, initialValue, isSubmitting, errorMessage, onSubmit }: Props) {
   const [form, setForm] = useState<UpsertInventoryItem>(initialValue ?? EMPTY);
   const types = useItemTypes();
   const locations = useLocations(drId);
@@ -46,6 +49,12 @@ export function InventoryItemDialog({ drId, open, onOpenChange, itemId, initialV
   );
   const canSave = form.itemNumber.trim().length > 0 && form.itemTypeId > 0 && !isSubmitting
     && (form.parentCaseId !== null || itemId !== undefined || form.locationId !== null);
+  const chosenDr = drChoices?.find((d) => d.id === drId);
+  // Cases, locations and vendors belong to one DR, so picks from the previous one are dropped.
+  const changeDr = (id: number) => {
+    setForm((f) => ({ ...f, parentCaseId: null, locationId: null, vendorId: null }));
+    onDrChange?.(id);
+  };
   const price = form.purchasePrice === null || form.purchasePrice === undefined ? '' : String(form.purchasePrice);
 
   return (
@@ -56,6 +65,17 @@ export function InventoryItemDialog({ drId, open, onOpenChange, itemId, initialV
             <ThemedDialogTitle>{itemId === undefined ? 'New item' : 'Edit item'}</ThemedDialogTitle>
             <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {errorMessage && <MessageBar intent="error"><MessageBarBody>{errorMessage}</MessageBarBody></MessageBar>}
+              {drChoices && (
+                <Field label="Disaster Response" required>
+                  <Dropdown
+                    value={chosenDr ? `${chosenDr.drNumber} ${chosenDr.name}` : ''}
+                    selectedOptions={[String(drId)]}
+                    onOptionSelect={(_, d) => d.optionValue && changeDr(Number(d.optionValue))}
+                  >
+                    {drChoices.map((d) => <Option key={d.id} value={String(d.id)} text={`${d.drNumber} ${d.name}`}>{d.drNumber} {d.name}</Option>)}
+                  </Dropdown>
+                </Field>
+              )}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
                 <Field label="Item number" required hint="Unique in this Disaster Response."><Input value={form.itemNumber} maxLength={50} onChange={(_, d) => set('itemNumber', d.value)} /></Field>
                 <Field label="Type" required>

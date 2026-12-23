@@ -37,6 +37,7 @@ vi.mock('./equipment.api', () => ({
   useWarehouseAccess: () => query({ allowed: mocks.warehouse }),
   useVendors: () => query(mocks.vendors),
   useAllDrsInventory: () => query(mocks.inventory),
+  useItemHistory: () => query([{ atUtc: '2026-12-01T10:00:00Z', by: 'lead@example.org', what: 'Issued', details: 'To Alex Rivera at HQ', drNumber: '466-22' }]),
   useInventory: (_: unknown, filter: unknown) => { mocks.lastInventoryFilter = filter; return query(mocks.inventory) },
   useSaveInventoryItem: () => mutation(mocks.save),
   useMoveInventoryItem: () => mutation(mocks.move),
@@ -122,7 +123,7 @@ describe('InventoryPage', () => {
     const user = userEvent.setup()
     wrap(<InventoryPage />)
     await user.click(screen.getByRole('button', { name: 'Retire E547-0001' }))
-    expect(mocks.setActive).toHaveBeenCalledWith({ id: 1, active: false })
+    expect(mocks.setActive).toHaveBeenCalledWith({ drId: 7, id: 1, active: false })
   })
 
   it('shows a lock instead of Edit and Retire for an item in a warehouse the role may not change', () => {
@@ -141,12 +142,51 @@ describe('InventoryPage', () => {
     expect(screen.getByText('All DRs')).toBeInTheDocument()
   })
 
-  it('lists every DR with a DR column and no change buttons in the All DRs view', () => {
+  it('lets an admin change rows from the All DRs view, each in its own DR', async () => {
+    const user = userEvent.setup()
     mocks.all = true
+    mocks.access = { inventory: false }
+    mocks.inventory = [item({ disasterResponseId: 8 })]
     wrap(<InventoryPage />)
     expect(screen.getByText(/Showing every Disaster Response/)).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /^DR/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit E547-0001' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retire E547-0001' }))
+    expect(mocks.setActive).toHaveBeenCalledWith({ drId: 8, id: 1, active: false })
+    mocks.all = false
+    mocks.access = undefined
+  })
+
+  it('asks which DR a new item is for in the All DRs view', async () => {
+    const user = userEvent.setup()
+    mocks.all = true
+    wrap(<InventoryPage />)
+    await user.click(screen.getByRole('button', { name: 'New item' }))
+    const dialog = await screen.findByRole('dialog', { hidden: true })
+    expect(within(dialog).getByLabelText(/^Disaster Response/)).toBeInTheDocument()
+    mocks.all = false
+  })
+
+  it('shows an item\'s history to the roles that see every DR', async () => {
+    const user = userEvent.setup()
+    mocks.all = true
+    wrap(<InventoryPage />)
+    await user.click(screen.getByRole('button', { name: 'History of E547-0001' }))
+    expect(await screen.findByText('To Alex Rivera at HQ')).toBeInTheDocument()
+    mocks.all = false
+  })
+
+  it('offers no history to other roles', () => {
+    wrap(<InventoryPage />)
+    expect(screen.queryByRole('button', { name: 'History of E547-0001' })).not.toBeInTheDocument()
+  })
+
+  it('stays read only for a viewer in the All DRs view', () => {
+    mocks.all = true
+    mocks.canEditEquipment = false
+    wrap(<InventoryPage />)
     expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit E547-0001' })).not.toBeInTheDocument()
     mocks.all = false
   })
 

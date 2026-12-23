@@ -375,7 +375,7 @@ jobs:
 
   publish-api:
     name: Publish API image
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')
     needs: [iac]
     # Pushing the image to ghcr.io needs packages: write; the workflow default is read-only on purpose.
     permissions:
@@ -407,7 +407,7 @@ jobs:
   deploy:
     name: Deploy to Azure
     needs: [backend, backend-sql, frontend, e2e, iac, security, publish-api]
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     # Serialize deploys per environment: overlapping ARM deployments to the same resource group
     # fail with "Workspace cannot be updated while current provisioning state is not Succeeded".

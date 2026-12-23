@@ -15,6 +15,10 @@ DIMS deploys to Azure from GitHub Actions, using the same approach as Lodging Op
 
 Not carried over from Lodging Ops: Azure Maps, the Power BI reader SQL user, and the mailbox import and document signing secrets. Add them back if DIMS needs them.
 
+## Turning deploys on
+
+Deploys are off until the repository variable `DEPLOY_ENABLED` is `true` (**Settings → Secrets and variables → Actions → Variables**). It must be a repository variable, not an environment one. Without it, the publish and deploy jobs are skipped, including on a manual run, and only the checks run. Before turning it on, set up the secrets and variables below and let this repository publish to its GitHub container package.
+
 ## Pipeline: `.github/workflows/deploy.yml`
 
 | Job | Runs on | What it does |

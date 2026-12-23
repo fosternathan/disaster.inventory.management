@@ -86,9 +86,15 @@ tasks:
     cmds:
       - node scripts/setup-email-from.mjs
 
+  setup:docker-email:
+    desc: Copy the local Email:* user secrets into .env.docker so the API container can send mail
+    cmds:
+      - node scripts/setup-docker-email.mjs
+
   stack:start:
     desc: Start SQL Server, the API and the frontend (Docker) — web http://localhost:5273, API http://localhost:8180/swagger
     cmds:
+      - task: setup:docker-email
       - docker compose up -d --build --wait
       - 'echo Frontend: http://localhost:5273'
       - 'echo API:      http://localhost:8180/swagger'

@@ -16,6 +16,7 @@ results/
 **/appsettings.Development.json
 **/.env
 **/.env.local
+.env.docker
 
 # Editor / OS
 .vs/

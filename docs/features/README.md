@@ -20,4 +20,4 @@ One file per user-visible feature. Add the file, and its scenarios in [../test-s
 | Outside places | Built (phase 4) | [outside-places.md](outside-places.md) |
 | Staff, hotels, vehicles, SitReps | Built (phase 6) | [staffing.md](staffing.md) |
 | Missing stock | Built | [missing-stock.md](missing-stock.md) |
-| Reports | Planned, phase 5 | [planned-equipment.md](planned-equipment.md) |
+| Reports and dashboard | Built (phase 5) | [reports.md](reports.md) |

@@ -174,6 +174,9 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 159 | Another DR's hotel is refused; deleting a hotel clears it from staff | `StaffingTests`, `staffing.test.tsx` |
 | 160 | A situation report is written, changed and listed newest first | `StaffingTests`, `staffing.test.tsx`, `staffing.spec.ts` |
 | 161 | DR users and Logistics have no staffing screens | `StaffingTests`, `staffing.spec.ts` |
+| 162 | The dashboard counts the DR's own inventory | `ReportTests`, `reports.test.tsx`, `reports.spec.ts` |
+| 163 | Every report has rows that match its columns | `ReportTests`, `reports.spec.ts` |
+| 164 | Reports are closed to DR users and Logistics | `ReportTests`, `reports.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

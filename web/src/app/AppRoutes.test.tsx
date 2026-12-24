@@ -21,6 +21,7 @@ vi.mock('../features/equipment/LocationsPage', () => ({ LocationsPage: () => <di
 vi.mock('../features/equipment/VendorsPage', () => ({ VendorsPage: () => <div>Vendors screen</div> }))
 vi.mock('../features/equipment/CountsPage', () => ({ CountsPage: () => <div>Counts screen</div> }))
 vi.mock('../features/shipping/ShippingPage', () => ({ ShippingPage: () => <div>Shipping screen</div> }))
+vi.mock('../features/reports/ReportsPage', () => ({ ReportsPage: () => <div>Reports screen</div> }))
 vi.mock('../features/outside/OutsidePlacesPage', () => ({ OutsidePlacesPage: () => <div>Returns screen</div> }))
 vi.mock('../features/issue/IssueReturnPage', () => ({ IssueReturnPage: () => <div>Issue screen</div> }))
 vi.mock('../features/home/HomePage', () => ({ HomePage: () => <div>Home screen</div> }))
@@ -102,7 +103,7 @@ describe('AppRoutes for an administrator', () => {
     expect(screen.getByRole('link', { name: 'Disaster Responses' })).toBeInTheDocument()
   })
 
-  it('opens the built and the planned screens', () => {
+  it('opens each built screen', () => {
     mocks.role = 'Admin'
     renderAt('/vendors')
     expect(screen.getByText('Vendors screen')).toBeInTheDocument()
@@ -111,6 +112,6 @@ describe('AppRoutes for an administrator', () => {
     expect(screen.getByText('Returns screen')).toBeInTheDocument()
     cleanup()
     renderAt('/reports')
-    expect(screen.getByText('Planned for phase 5')).toBeInTheDocument()
+    expect(screen.getByText('Reports screen')).toBeInTheDocument()
   })
 })

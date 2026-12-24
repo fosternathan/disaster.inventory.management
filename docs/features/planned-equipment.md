@@ -5,4 +5,3 @@ Phase 2 (inventory, locations, vendors, counts) and the shipping and receiving p
 | Phase | Screens | Key rules |
 |---|---|---|
 | 3 (rest) | Shipper file import, installable PWA, camera scanning, offline queue with idempotent sync and conflicts | Shipping and receiving itself is built: see [shipping-and-receiving.md](shipping-and-receiving.md) |
-| 5 | Reports | Dashboards and the Access reports worth keeping |

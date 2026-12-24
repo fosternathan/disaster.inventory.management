@@ -1,20 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Logo">
-  <!-- A generic inventory mark: a shipping crate with a barcode label. Replaceable in Settings (Header logo). -->
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2B4C7E"/>
-      <stop offset="1" stop-color="#162B4A"/>
-    </linearGradient>
-  </defs>
-  <rect width="32" height="32" rx="7" fill="url(#bg)"/>
-  <polygon points="16,5.5 25.5,11 16,16.5 6.5,11" fill="#9BE3F5"/>
-  <polygon points="6.5,11 16,16.5 16,27.5 6.5,22" fill="#38A8D8"/>
-  <polygon points="16,16.5 25.5,11 25.5,22 16,27.5" fill="#1C7DB0"/>
-  <polyline points="6.5,11 16,16.5 25.5,11" fill="none" stroke="#FFFFFF" stroke-opacity=".55" stroke-width=".7" stroke-linejoin="round"/>
-  <polygon points="9.0,14.71 9.9,15.21 9.9,19.41 9.0,18.91" fill="#FFFFFF"/>
-  <polygon points="10.6,15.60 12.1,16.43 12.1,20.63 10.6,19.80" fill="#FFFFFF"/>
-  <polygon points="12.8,16.82 13.700000000000001,17.32 13.700000000000001,21.52 12.8,21.02" fill="#FFFFFF"/>
-  <polygon points="14.2,17.60 14.899999999999999,17.99 14.899999999999999,22.19 14.2,21.80" fill="#FFFFFF"/>
-  <circle cx="21" cy="19" r="2.6" fill="#F5B93A"/>
-  <path d="M19.9 19.1l.8.9 1.6-1.9" fill="none" stroke="#162B4A" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="32" height="32" rx="7" fill="#ED1C2E"/>
+  <!-- Stocked shelving with a barcode label: equipment held in inventory. --> <!-- Replaceable in Settings (Header logo). -->
+  <g fill="#FFFFFF">
+    <rect x="4.5" y="5" width="2" height="22" rx="1"/>
+    <rect x="25.5" y="5" width="2" height="22" rx="1"/>
+    <rect x="4.5" y="14.5" width="23" height="2"/>
+    <rect x="4.5" y="24" width="23" height="2"/>
+    <rect x="8" y="7.5" width="7" height="7" rx=".6"/>
+    <rect x="16.5" y="9.5" width="7.5" height="5" rx=".6"/>
+    <rect x="8" y="18.5" width="5" height="5.5" rx=".6"/>
+    <rect x="14.5" y="17.5" width="9.5" height="6.5" rx=".6"/>
+  </g>
+  <g fill="#242B3D">
+    <rect x="16.5" y="19.2" width="1" height="3.2"/>
+    <rect x="18.3" y="19.2" width="1.8" height="3.2"/>
+    <rect x="20.9" y="19.2" width=".8" height="3.2"/>
+  </g>
 </svg>

@@ -451,3 +451,11 @@ export interface CreateShipment {
   cases?: ShipCase[];
   expectedCases?: ExpectedCase[];
 }
+
+export interface VendorReturn {
+  id: number; itemId: number; itemNumber: string; description: string; itemType: string; serialNumber: string; vendorId: number; vendorName: string;
+  returnedAtUtc: string; methodCode: string; trackingNumber: string; reason: string; caseNumber: string;
+}
+export interface Returnable { id: number; itemNumber: string; description: string; serialNumber: string; vendorId: number | null; isCase: boolean; contentCount: number; blocker: string }
+export interface VendorReturnOptions { methods: { code: string; name: string }[]; items: Returnable[] }
+export interface CreateVendorReturn { vendorId: number; methodCode: string; lines: { itemId: number; trackingNumber?: string }[]; shipDate?: string; reason?: string }

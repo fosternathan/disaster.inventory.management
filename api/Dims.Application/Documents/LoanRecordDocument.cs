@@ -9,7 +9,7 @@ public record LoanRecord(
 
 /// <summary>
 /// The issue document: the Access report `4611C$`, Form 4611C "Technology Equipment Loan Record". Dates are already in
-/// the reader's time zone. The policy extract printed on the form's second page is not included.
+/// the reader's time zone. The form number, revision and the policy extract printed on the form's second page are not included.
 /// </summary>
 public static class LoanRecordDocument
 {
@@ -106,7 +106,6 @@ public static class LoanRecordDocument
 
         for (var page = 0; page < pdf.PageCount; page++)
         {
-            pdf.Text(Left, PdfDocument.Height - 32, "Form 4611C (Rev.1/2016)", 8, page: page);
             pdf.Text(Right - 50, PdfDocument.Height - 32, $"Page {page + 1} of {pdf.PageCount}", 8, page: page);
         }
         return pdf.ToBytes();

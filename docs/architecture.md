@@ -50,4 +50,4 @@ Queries must order the entity before projecting to a DTO that contains a correla
 
 ## Planned (see the plan)
 
-Built: phase 2 inventory, locations, vendors, counts; phase 3 shipping and receiving, the PWA, offline queue and camera scanning (the shipper-file import is not); phase 4 issue and return. Planned: vendor returns; phase 5 dashboards and reports; phase 6 staff, vehicles, hotels, SitReps.
+Built: phase 2 inventory, locations, vendors, counts; phase 3 shipping and receiving, the PWA, offline queue and camera scanning (the shipper-file import is not); phase 4 issue and return and vendor returns. Planned: phase 5 dashboards and reports; phase 6 staff, vehicles, hotels, SitReps.

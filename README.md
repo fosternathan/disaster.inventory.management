@@ -11,12 +11,13 @@ back, on a desktop or on a phone at the loading dock, with or without a connecti
 - **Inventory:** items and the cases that hold them, locations, vendors and physical counts, with printable barcode labels.
 - **Shipping and receiving:** send and receive cases with a tracking number on each, and record anything missing or unexpected.
 - **Issue and return:** issue equipment to a person, print or email a loan record for signature, and take items back.
+- **Vendor returns:** send cases and items back to their vendor with tracking numbers, and undo a mistake.
 - **On the go:** installable on iPhone and Android, scans barcodes with the camera, and queues receiving, issues and returns
   while offline.
 - **Access and accountability:** sign in with Microsoft or an emailed code, permissions for each Disaster Response, and audit
   and security logs.
 
-Vendor returns, shipper-file import, reports, staffing, vehicles, hotels and situation reports are planned. The
+Shipper-file import, reports, staffing, vehicles, hotels and situation reports are planned. The
 [feature guides](docs/features/README.md) show what is built.
 
 ## Built with

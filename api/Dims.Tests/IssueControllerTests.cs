@@ -261,6 +261,8 @@ public class IssueControllerTests
         var text = Encoding.Latin1.GetString(file.FileContents);
         Assert.StartsWith("%PDF-1.4", text);
         Assert.Contains("TECHNOLOGY EQUIPMENT LOAN RECORD", text);
+        Assert.DoesNotContain("4611C", text);
+        Assert.DoesNotContain("Rev.", text);
         Assert.Contains("Alex Rivera", text);
         Assert.Contains("Disaster Services Technology / Communications", text);
         Assert.All(issued, r => Assert.Contains(r.ItemNumber, text));

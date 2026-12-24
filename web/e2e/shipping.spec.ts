@@ -67,6 +67,23 @@ test.describe('Shipping and receiving', () => {
     expect(items[0].locationId).toBeNull();
   });
 
+  // Scenario 112: the sample data leaves cases on the center's shelf.
+  test('the center has the sample cases ready to send', async ({ request }) => {
+    const s = await setup(request);
+    const cases = (await (await api(request, 'Logistics').get(`/disaster-responses/${s.dr}/shipments/warehouse-cases`)).json()) as { itemNumber: string; itemCount: number }[];
+    expect(cases).toEqual(expect.arrayContaining([
+      expect.objectContaining({ itemNumber: 'LFC-C01', itemCount: 3 }),
+      expect.objectContaining({ itemNumber: 'LFC-C02', itemCount: 5 }),
+    ]));
+  });
+
+  // The seeded vendor's name, as the vendor list shows it.
+  test('the national vendor is Logistics National Headquarters', async ({ request }) => {
+    const s = await setup(request);
+    const vendors = (await (await api(request).get(`/disaster-responses/${s.dr}/vendors`)).json()) as { code: string; companyName: string }[];
+    expect(vendors.find((v) => v.code === 'NHQ')?.companyName).toBe('Logistics National Headquarters');
+  });
+
   test('a case in stock ships and then is received at the other end', async ({ request }) => {
     const s = await setup(request);
     const tag = `B${Date.now()}`;

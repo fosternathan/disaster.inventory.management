@@ -39,7 +39,11 @@ Open <http://localhost:5273>.
 |---|---|
 | [Running and testing](docs/running.md) | Run modes, sample data, ports, email setup and tests |
 | [Architecture](docs/architecture.md) | Project layout and data model |
-| [Deployment](docs/deployment.md) | CI/CD pipeline and Azure resources |
+| [Deployment](docs/deployment.md) | Step-by-step setup, CI/CD pipeline and Azure resources |
+
+## Deployment
+
+To run your own copy in Azure, follow the [step-by-step deployment instructions](docs/deployment.md#deploy-it-step-by-step).
 
 ## License
 

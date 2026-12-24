@@ -44,10 +44,15 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 | `.../counts` | List, get, start, `scan`, `complete` |
 | `.../issues` | History, `gap`, issue, `return`, `{id}/document` (PDF) and `{id}/document/email` |
 | `.../staff` | People equipment can be issued to: list, add |
+| `.../issues/national` | Move issued equipment to national control (center staff) |
+| `api/missing-stock`, `.../confirmations` | Record where missing stock was found; the DR confirms it |
+| `api/outside-places` | List, add, list on a DR, bring equipment back |
+| `.../shipper-import` | `preview`, `mappings` |
+| `.../roster`, `.../hotels`, `.../vehicles`, `.../sitreps`, `.../reports` | Staffing screens and reports (not DR users or Logistics) |
 | `.../shipments` | List, get, `by-tracking`, create (send cases or expected cases), `warehouse-cases` (center staff), `ship-date`, `cases/{id}/tracking`, `ship`, `cases/{id}/receive`, `packing-list`, cancel; `.../cases`: list, get, new box, `lookup`, `candidates`, `contents`; `item-types/{id}/cases` and `/size` (Admin); `accessories` |
 
 Queries must order the entity before projecting to a DTO that contains a correlated count; ordering the DTO does not translate to SQL (the in-memory tests do not show this, the SQL Server tests and e2e do).
 
-## Planned (see the plan)
+## Built and not built
 
-Built: phase 2 inventory, locations, vendors, counts; phase 3 shipping and receiving, the PWA, offline queue and camera scanning (the shipper-file import is not); phase 4 issue and return and vendor returns. Planned: phase 5 dashboards and reports; phase 6 staff, vehicles, hotels, SitReps.
+Phases 2 to 6 are built: inventory, locations, vendors and counts; shipping and receiving with the PWA, offline queue, camera scanning and shipper-file import; issue and return; outside places; dashboards and reports; staff, hotels, vehicles and SitReps. Not built: a carrier API, staff qualifications, a transfer between two DRs, and migration of the legacy data.

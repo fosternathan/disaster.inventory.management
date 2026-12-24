@@ -94,6 +94,6 @@ Everyone signed in reads the shipments of the DRs they can reach. Writing (creat
 
 `api/disaster-responses/{drId}/cases`: `GET`, `GET lookup?number=`, `GET {id}/candidates`, `PUT {id}/contents`.
 
-Not yet built: the shipper-file import. A shipment between two DRs (transfer) is not built; the sample data's transferred printer is a vendor-return method (phase 4).
+A shipper's file can be imported: see [shipper-import.md](shipper-import.md). A shipment between two DRs (transfer) is not built; the sample data's transferred printer is a past vendor return.
 
 Scenarios 4 to 7, 43 to 53, 104 to 107 and 122 to 128.

@@ -36,4 +36,4 @@ Same as Lodging Ops. `SeedTrainingAsync(count)` clears the feature data, ensures
 
 ## Reset order
 
-`DatabaseSeeder.ClearAsync` deletes children before parents: count lines, counts, vendor returns, issue records, shipment case items, shipment cases, shipments, case items before their cases, items, staff, hotels, vehicles, SitReps, child locations before parents, locations, vendors, DRs, audit log. The catalog and lookups stay.
+`DatabaseSeeder.ClearAsync` deletes children before parents: import mappings, outside-place lists, count lines, counts, vendor returns, issue records, shipment case items, shipment cases, shipments, case items before their cases, items, staff, hotels, vehicles, SitReps, child locations before parents, locations, vendors, DRs, audit log. The catalog and lookups stay.

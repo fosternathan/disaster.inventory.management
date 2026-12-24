@@ -48,7 +48,7 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
       )}
       {!intact && <ScanField label={packing ? 'Scan each item in the case' : 'Scan or type an item to add it'} onScan={scan} />}
       {message && <MessageBar intent="info" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{message}</MessageBarBody></MessageBar>}
-      {!intact && suggested.length > 0 && (
+      {packing && !intact && suggested.length > 0 && (
         <span>Small enough to go in: {suggested.slice(0, 8).map((c) => c.itemNumber).join(', ')}{suggested.length > 8 ? ` and ${suggested.length - 8} more` : ''}.</span>
       )}
       {candidates.isLoading && <Spinner size="tiny" label="Loading..." />}

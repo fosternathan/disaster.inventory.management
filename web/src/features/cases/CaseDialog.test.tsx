@@ -6,7 +6,7 @@ import type { CaseDetail } from '../../api/types'
 
 const mocks = vi.hoisted(() => ({ setContents: vi.fn() }))
 vi.mock('./cases.api', () => ({
-  useCandidates: () => ({ data: [], isLoading: false }),
+  useCandidates: () => ({ data: [{ id: 103, itemNumber: 'P-3', description: 'Phone', serialNumber: '', assetNumber: '', status: 'InStock', maintenanceNote: '', sizeFits: true }], isLoading: false }),
   useSetContents: () => ({ mutate: mocks.setContents, isPending: false, isError: false, error: null }),
 }))
 
@@ -25,6 +25,8 @@ describe('CaseDialog', () => {
     wrap(true)
     expect(screen.getByText('Cracked', { exact: false })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Open this case', hidden: true }))
+    // Suggestions are for packing; opening is only about what is there.
+    expect(screen.queryByText(/Small enough to go in/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: /P-2/, hidden: true }))
     expect(screen.getByText('1 item(s) will be marked missing.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Open case VZN-C01', hidden: true }))

@@ -261,6 +261,15 @@ export interface ItemType {
   validCaseTypeIds: number[];
 }
 
+/** One thing that happened to an item: a change, an issue or return, a shipment or a count. */
+export interface ItemEvent {
+  atUtc: string;
+  by: string;
+  what: string;
+  details: string;
+  drNumber: string;
+}
+
 export interface InventoryItem {
   id: number;
   disasterResponseId: number;

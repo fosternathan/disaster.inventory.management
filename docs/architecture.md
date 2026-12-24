@@ -40,7 +40,7 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 | `GET api/item-types` | The shared catalog |
 | `.../locations` | List (the DR's plus the national center), create, update, delete |
 | `.../vendors` | List (national plus the DR's), create, update |
-| `.../inventory` | List with filters, `lookup?number=`, get, create, update, `move`, `retire`, `reactivate` |
+| `.../inventory` | List with filters, `lookup?number=`, get, create, update, `move`, `retire`, `reactivate`, `{id}/history` (Admin, Logistics Fulfillment) |
 | `.../counts` | List, get, start, `scan`, `complete` |
 | `.../issues` | History, `gap`, issue, `return`, `{id}/document` (PDF) and `{id}/document/email` |
 | `.../staff` | People equipment can be issued to: list, add |

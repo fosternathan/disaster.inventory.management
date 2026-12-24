@@ -70,7 +70,7 @@ public class IssueControllerTests
     }
 
     [Fact]
-    public async Task Scenario_88_items_that_are_not_orphanable_stay_in_the_case_and_come_back_in_it()
+    public async Task Scenario_88_anything_issued_leaves_its_case_and_comes_back_loose()
     {
         var w = await SeededAsync();
         var phoneCase = await w.Item(PhoneCase);
@@ -79,11 +79,11 @@ public class IssueControllerTests
         await w.Db.SaveChangesAsync();
 
         var issued = ValueOf(await w.Issues().Issue(w.Dr, w.Issue([phoneCase.Id], w.Person), default));
-        Assert.Equal(phoneCase.Id, (await w.Item("VZN-0104")).ParentCaseId);
+        Assert.Null((await w.Item("VZN-0104")).ParentCaseId);
 
         ValueOf(await w.Issues().Return(w.Dr, new ReturnItemsDto([.. issued.Select(r => r.Id)], w.Shelter), default));
         var back = await w.Item("VZN-0104");
-        Assert.Equal((ItemStatus.InStock, w.Shelter, phoneCase.Id), (back.Status, back.LocationId!.Value, back.ParentCaseId!.Value));
+        Assert.Equal((ItemStatus.InStock, w.Shelter, (int?)null), (back.Status, back.LocationId!.Value, back.ParentCaseId));
     }
 
     [Fact]

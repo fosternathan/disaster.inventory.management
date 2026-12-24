@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Tooltip,
 } from '@fluentui/react-components';
-import { AddRegular, ArchiveRegular, ArrowRedoRegular, BoxRegular, EditRegular, ArrowUndoRegular, HistoryRegular, LockClosedRegular, PrintRegular } from '@fluentui/react-icons';
+import { AddRegular, ArchiveRegular, ArrowRedoRegular, BoxRegular, ChevronDownRegular, ChevronRightRegular, EditRegular, ArrowUndoRegular, HistoryRegular, LockClosedRegular, PrintRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
 import { Dropdown } from '../../components/Dropdown';
@@ -73,10 +73,29 @@ export function InventoryPage() {
   // The latest copy of each ticked item when it is in the list, in item number order.
   const labels = [...picked.values()].map((p) => data?.find((i) => i.id === p.id) ?? p).sort((a, b) => a.itemNumber.localeCompare(b.itemNumber, undefined, { numeric: true }));
 
+  // Items in a case sit under it. One whose case is filtered out of the list stays at the top, with "In case" saying where it is.
+  const tree = useMemo(() => {
+    const listed = new Set((data ?? []).map((i) => i.id));
+    const inside = new Map<number, InventoryItem[]>();
+    for (const i of data ?? []) if (i.parentCaseId && listed.has(i.parentCaseId)) inside.set(i.parentCaseId, [...(inside.get(i.parentCaseId) ?? []), i]);
+    return { top: (data ?? []).filter((i) => !i.parentCaseId || !listed.has(i.parentCaseId)), inside };
+  }, [data]);
+
   const drNumberOf = (id: number) => currentDr?.options.find((o) => o.id === id)?.drNumber ?? '';
   const columns: ColumnDef<InventoryItem>[] = [
     ...(all ? [{ id: 'dr', accessorFn: (i: InventoryItem) => drNumberOf(i.disasterResponseId), header: 'DR' } satisfies ColumnDef<InventoryItem>] : []),
-    { id: 'itemNumber', accessorFn: (i) => i.itemNumber, header: 'Item number' },
+    {
+      id: 'itemNumber', accessorFn: (i) => i.itemNumber, header: 'Item number',
+      cell: ({ row }) => (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, paddingLeft: row.depth * 24 }}>
+          {row.getCanExpand() && (
+            <Button appearance="subtle" size="small" aria-expanded={row.getIsExpanded()} icon={row.getIsExpanded() ? <ChevronDownRegular /> : <ChevronRightRegular />}
+              aria-label={`${row.getIsExpanded() ? 'Hide' : 'Show'} the items in ${row.original.itemNumber}`} onClick={row.getToggleExpandedHandler()} />
+          )}
+          {row.original.itemNumber}
+        </span>
+      ),
+    },
     { id: 'type', accessorFn: (i) => i.itemTypeName, header: 'Type' },
     { id: 'description', accessorFn: (i) => i.description, header: 'Description' },
     { id: 'serial', accessorFn: (i) => i.serialNumber, header: 'Serial' },
@@ -145,7 +164,7 @@ export function InventoryPage() {
       </div>
       {isLoading && <Spinner label="Loading inventory..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load the inventory. Is the API running?</MessageBarBody></MessageBar>}
-      {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={data} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" fitToColumnSizes exportFileName="inventory.csv"
+      {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={tree.top} getSubRows={(i) => tree.inside.get(i.id)} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" fitToColumnSizes exportFileName="inventory.csv"
         selection={{ isSelected: (id) => picked.has(id), set: tick, label: (i) => i.itemNumber }} />}
       {historyOf && <ItemHistoryDialog item={historyOf} onClose={() => setHistoryOf(null)} />}
       {printing && <LabelPrintDialog items={labels} onClose={() => setPrinting(false)} />}

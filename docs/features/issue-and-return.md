@@ -15,12 +15,12 @@ Taken from the Access `Property Issue` and `Property Return` forms and the `#frm
 
 - Only an active item that is **in stock** can be issued. If any item in a request cannot be, nothing is issued (409).
 - **A case brings its contents.** Each gets its own record, noted "Issued as contents of <case>".
-- **Orphanable** item types (cell phones, hotspots, laptops, GPS, tracker, two tablet types; legacy `Type.Orphanable`) leave their case when issued. Everything else stays packed in it.
+- **Anything issued leaves its case**, including the contents of an issued case, and the case it came from is marked open. It is packed again when it next goes into a case.
 - Types marked **name required** can only be issued to a named person. Others can go to a group and activity alone.
 - **Group, Activity and Position** describe who the equipment is for; they do not limit the location. Each narrows the next, using the combinations from the cloud prototype `GAP` table (`GapDefaults`). Group is required, activity is required unless the position belongs to the group itself (a chief, say) or the group has no activities, and position is optional. A combination the table does not allow is refused (400). A value an administrator adds is not held to the table. Choosing a person fills in what they last had.
 - The location must be an open location of this DR.
 - An issued item has status `Issued` and no location; the record holds where it was issued.
-- A returned item goes in stock at the chosen location. It stays in its case only if the case is coming back with it or is on the shelf there.
+- A returned item goes in stock at the chosen location, loose.
 - Returning a record that is already returned changes nothing.
 - A DR user cannot issue an item out of a warehouse (403).
 

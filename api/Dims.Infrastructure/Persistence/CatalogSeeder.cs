@@ -50,7 +50,7 @@ public static class CatalogSeeder
             .Select(v => (v.Item, v.Case)).ToHashSet();
         foreach (var (item, caseType) in CatalogDefaults.ValidCases.Where(v => !existingPairs.Contains((v.ItemType, v.CaseType))))
         {
-            if (!types.TryGetValue(item, out var itemType) || !types.TryGetValue(caseType, out var caseItemType)) continue;
+            if (!types.TryGetValue(item, out var itemType) || !types.TryGetValue(caseType, out var caseItemType) || itemType.ValidCasesCustomized) continue;
             db.ItemTypeValidCases.Add(new ItemTypeValidCase { ItemType = itemType, CaseItemType = caseItemType });
         }
 

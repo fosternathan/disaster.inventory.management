@@ -105,7 +105,8 @@ export function findSnapshotByTracking(drId: number, number: string): ShipmentCa
   const wanted = number.trim().toLowerCase();
   for (const [key, detail] of Object.entries(read<Snapshots>(SNAPSHOT_KEY, {}))) {
     if (!key.startsWith(`${drId}:`)) continue;
-    const hit = detail.cases.find((c) => c.trackingNumber.toLowerCase() === wanted);
+    const hit = detail.cases.find((c) => c.trackingNumber.toLowerCase() === wanted)
+      ?? detail.cases.find((c) => c.caseItemNumber?.toLowerCase() === wanted && !c.isReceived);
     if (hit) return { shipmentId: detail.shipment.id, shipmentCaseId: hit.id, isReceived: hit.isReceived };
   }
   return null;

@@ -86,7 +86,7 @@ public class ShipmentControllerTests
     }
 
     [Fact]
-    public async Task Scenario_45_sending_a_case_out_needs_a_tracking_number_per_case_and_then_puts_it_and_its_contents_in_transit()
+    public async Task Scenario_45_sending_a_case_out_needs_its_contents_checked_and_puts_it_and_them_in_transit()
     {
         var (db, tornado, _) = await SeededAsync();
         var draft = await DraftOutboundAsync(db, tornado, PhoneCase);
@@ -94,7 +94,7 @@ public class ShipmentControllerTests
 
         Assert.Equal(ShipmentStatus.Draft, draft.Shipment.Status);
         Assert.Equal(7, draft.Cases.Single().Items.Count); // the seven phones still in the case
-        Assert.Equal(400, StatusOf(await Shipments(db).Ship(tornado, draft.Shipment.Id, Checked(draft), default)));
+        Assert.Equal(400, StatusOf(await Shipments(db).Ship(tornado, draft.Shipment.Id, null, default)));
 
         ValueOf(await Shipments(db).SetTracking(tornado, draft.Shipment.Id, caseId, new CaseTrackingDto("794600009001", "FedEx"), default));
         var shipped = ValueOf(await Shipments(db).Ship(tornado, draft.Shipment.Id, Checked(draft), default));
@@ -270,8 +270,8 @@ public class ShipmentControllerTests
         Assert.Equal(409, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [Expected("X-C7", tracking: "794600009203")]), default)));
         var other = ValueOf(await Shipments(db).ByTracking(tornado, ReceivedLaptopTracking, default));
         Assert.Equal(409, StatusOf(await Shipments(db).SetTracking(tornado, other.ShipmentId, other.ShipmentCaseId, new CaseTrackingDto("794600009203", "FedEx"), default)));
-        // A received case's tracking is history.
-        Assert.Equal(409, StatusOf(await Shipments(db).SetTracking(tornado, other.ShipmentId, other.ShipmentCaseId, new CaseTrackingDto("794600009299", "FedEx"), default)));
+        // A tracking number can still be corrected after the case arrives.
+        ValueOf(await Shipments(db).SetTracking(tornado, other.ShipmentId, other.ShipmentCaseId, new CaseTrackingDto("794600009299", "FedEx"), default));
         Assert.Equal(400, StatusOf(await Shipments(db).SetTracking(tornado, other.ShipmentId, other.ShipmentCaseId, new CaseTrackingDto(" ", "FedEx"), default)));
     }
 

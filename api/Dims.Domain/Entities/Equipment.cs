@@ -46,6 +46,8 @@ public class ItemType : AuditableEntity
     public bool IsActive { get; set; } = true;
     /// <summary>The case types an item of this type may be packed in. Empty: any case.</summary>
     public List<ItemTypeValidCase> ValidCases { get; set; } = [];
+    /// <summary>An admin has set this type's valid cases, so the catalog's defaults are no longer added to it.</summary>
+    public bool ValidCasesCustomized { get; set; }
 }
 
 /// <summary>An item type may be packed in this case type.</summary>
@@ -120,6 +122,10 @@ public class Staff : AuditableEntity
 /// <summary>One physical thing: a phone, a laptop, or a case holding other things. Legacy: `Inventory`.</summary>
 public class InventoryItem : AuditableEntity
 {
+    /// <summary>A case only: its seal has not been broken since it was packed, so its contents have not been looked at.</summary>
+    public bool IsSealed { get; set; }
+    /// <summary>What is wrong with it and needs maintenance; empty when nothing is.</summary>
+    public string MaintenanceNote { get; set; } = string.Empty;
     public byte[] RowVersion { get; set; } = [];
     public int DisasterResponseId { get; set; }
     public DisasterResponse? DisasterResponse { get; set; }

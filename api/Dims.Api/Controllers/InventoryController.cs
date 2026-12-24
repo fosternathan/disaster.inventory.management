@@ -233,7 +233,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
             if (parent.Status != ItemStatus.InStock || !parent.IsActive) return "The case must be in stock.";
             // A type with a list of valid cases only fits those cases (legacy: the case validation in the Inventory form).
             var valid = await Db.ItemTypeValidCases.AsNoTracking().Where(v => v.ItemTypeId == type.Id).Select(v => v.CaseItemTypeId).ToListAsync(ct);
-            if (valid.Count > 0 && !valid.Contains(parent.ItemTypeId)) return $"A {type.Name} does not fit in a {parent.ItemType.Name}.";
+            if (!CaseFit.Fits(parent.ItemType.Name, parent.ItemTypeId, valid)) return $"A {type.Name} does not fit in a {parent.ItemType.Name}.";
         }
 
         int? locationId;

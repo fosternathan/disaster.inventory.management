@@ -39,6 +39,7 @@ export const LOOKUP_CATEGORY_LABELS: Record<LookupCategory, string> = {
   PersonnelClass: 'Personnel Class',
   StaffPosition: 'Staff Position',
   StaffingCategory: 'Staffing Category',
+  Accessory: 'Accessory',
   VehicleColor: 'Vehicle Color',
   DocumentType: 'Document Type',
 };

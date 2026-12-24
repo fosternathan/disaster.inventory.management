@@ -74,10 +74,10 @@ export function useSetTracking(drId: number, shipmentId: number) {
   });
 }
 
-export function useShip(drId: number, shipmentId: number) {
+export function useShip(drId: number) {
   const invalidate = useInvalidateShipping(drId);
   return useMutation({
-    mutationFn: async (dto: ShipShipment) => (await apiClient.post<ShipmentDetail>(`${base(drId)}/${shipmentId}/ship`, dto)).data,
+    mutationFn: async ({ shipmentId, ...dto }: ShipShipment & { shipmentId: number }) => (await apiClient.post<ShipmentDetail>(`${base(drId)}/${shipmentId}/ship`, dto)).data,
     onSuccess: invalidate,
   });
 }
@@ -88,6 +88,10 @@ export function useSetShipDate(drId: number, shipmentId: number) {
     mutationFn: async (shipDate: string) => (await apiClient.put<ShipmentDetail>(`${base(drId)}/${shipmentId}/ship-date`, { shipDate })).data,
     onSuccess: invalidate,
   });
+}
+
+export async function receiveCase(drId: number, shipmentId: number, { caseId, ...body }: { caseId: number; receivedItemIds: number[]; note?: string }) {
+  return (await apiClient.post<ShipmentDetail>(`${base(drId)}/${shipmentId}/cases/${caseId}/receive`, body)).data;
 }
 
 export function useReceiveCase(drId: number, shipmentId: number) {
@@ -132,4 +136,15 @@ export async function findByTracking(drId: number, number: string): Promise<Ship
     }
     return null;
   }
+}
+
+/** Saves the list of what is in a shipment as a PDF, to print and put in the box. */
+export async function downloadPackingList(drId: number, shipmentId: number) {
+  const response = await apiClient.get<Blob>(`${base(drId)}/${shipmentId}/packing-list`, { responseType: 'blob' });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = /filename="?([^";]+)/.exec(String(response.headers['content-disposition'] ?? ''))?.[1] ?? 'packing-list.pdf';
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

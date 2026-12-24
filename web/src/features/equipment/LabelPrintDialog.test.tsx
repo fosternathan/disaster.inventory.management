@@ -31,6 +31,19 @@ describe('LabelPrintDialog', () => {
     expect(localStorage.getItem('dims.labelLayout')).toBe('single')
   })
 
+  it('leaves blank places so a part-used sheet starts at the chosen label', async () => {
+    const user = userEvent.setup()
+    show(Array.from({ length: 29 }, (_, i) => item(i + 1, `VZN-${i + 1}`)))
+    expect(screen.getByText(/29 labels on 1 sheet\./)).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('Start at label'))
+    await user.type(screen.getByLabelText('Start at label'), '4')
+
+    expect(screen.getByText(/29 labels on 2 sheets/)).toBeInTheDocument()
+    const first = document.querySelectorAll('.label-print .label-page')[0]
+    expect(first.querySelectorAll('.label-blank')).toHaveLength(3)
+    expect(first.children[3]).toHaveTextContent('VZN-1')
+  })
+
   it('says when a number cannot be drawn as a barcode', () => {
     show([item(1, 'CAFÉ-1')])
     expect(screen.getByText(/holds characters a barcode cannot/)).toBeInTheDocument()

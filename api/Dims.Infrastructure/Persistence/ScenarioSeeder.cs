@@ -261,6 +261,13 @@ public static class ScenarioSeeder
         // 8, continued: things still on the shelf that can be returned
         var rtvCase = c.Item("CASE-LE547", SeedScenarios.ReadyToReturnCase, "Dell E5470 Laptop - 6PK", hq, vendor: nhq, manufacturer: "Pelican", model: "1620");
         for (var i = 1; i <= 2; i++) c.Item("LT-E5470", $"RTV-{i:0000}", "Laptop: Dell E5470", hq, parent: rtvCase, serial: $"SN-RTV-{i:0000}", vendor: nhq);
+        // 12. A received case nobody has opened yet, and an item with a maintenance issue waiting to go back
+        laptopCase.IsSealed = true;
+        c.Db.InventoryItems.Local.Single(i => i.DisasterResponse == c.Dr && i.ItemNumber == "RTV-0001").MaintenanceNote = SeedScenarios.MaintenanceIssue;
+        // 13. A box holding things that have no case of their own
+        var box = c.Item("CASE-BOX", SeedScenarios.MixedBox, "Cardboard box", hq);
+        c.Item("BAR", "BAR-0001", "Barcode scanner", hq, parent: box, serial: "SN-BAR-0001", vendor: nhq);
+        c.Item("CAM-WEB", "WEB-0001", "USB webcam", hq, parent: box, serial: "SN-WEB-0001", vendor: nhq);
         c.Item("PRN-OKI", SeedScenarios.PrinterFromVendorWithNoAddress, "Okidata Laser Printer", hq, vendor: misc, serial: "SN-OKI-0004");
 
         // 9. A finished count (found, not found, scanned but unknown, scanned but recorded elsewhere) and one still open
@@ -319,6 +326,7 @@ public static class ScenarioSeeder
         for (var i = 1; i <= 3; i++) c.Item("LT-E5480", $"LFC-LT-{i:000}", "Laptop: Dell E5480", c.Lfc, parent: laptops, serial: $"SN-LFC-LT-{i:000}", vendor: nhq);
         var hotspots = c.Item("CASE-VZH5", SeedScenarios.WarehouseHotspotCase, "Verizon Hot Spot - 5PK", c.Lfc, vendor: nhq);
         for (var i = 1; i <= 5; i++) c.Item("HS-V", $"LFC-HS-{i:000}", "Mobile Hotspot: Verizon", c.Lfc, parent: hotspots, serial: $"SN-LFC-HS-{i:000}", vendor: nhq);
+        laptops.IsSealed = hotspots.IsSealed = true;
         c.Db.SitReps.Add(new SitRep { DisasterResponse = c.Dr, ReportDate = new DateOnly(2025, 12, 15), Summary = "Closing report: all equipment returned." });
     }
 }

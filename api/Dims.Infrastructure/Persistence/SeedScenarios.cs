@@ -62,6 +62,12 @@ public static class SeedScenarios
     public const string ReadyToReturnCase = "RTV-C01";
     public const string PrinterFromVendorWithNoAddress = "OKI-0004";
 
+    // 12. Sealed cases and a maintenance issue
+    public const string MaintenanceIssue = "Screen is cracked";
+
+    // 13. A cardboard box of mixed items
+    public const string MixedBox = "BOX-0001";
+
     // 9. Counts
     public const string CompletedCountName = "Weekly count: Area Chapter HQ";
     public const string OpenCountName = "Shelter spot check";

@@ -55,7 +55,7 @@ public class OutsidePlacesController(IApplicationDbContext db, ICurrentUserServi
         string Text(string? value) => value?.Trim() ?? string.Empty;
         var code = Text(dto.Code).ToUpperInvariant();
         var name = Text(dto.Name);
-        if (code.Length is 0 or > 20 || name.Length is 0 or > 100) return BadRequest("Enter a code (up to 20 characters) and a name (up to 100).");
+        if (code.Length is 0 or > 8 || name.Length is 0 or > 100) return BadRequest("Enter a code (up to 8 characters) and a name (up to 100).");
         if (new[] { Text(dto.AddressLine1), Text(dto.City) }.Any(v => v.Length > 100) || Text(dto.State).Length > 2 || Text(dto.ZipCode).Length > 10)
             return BadRequest("Check the length of the address: two letters for the state, up to 10 for the ZIP code.");
         if (await db.Locations.AnyAsync(l => l.DisasterResponseId == null && l.Code == code, ct)) return Conflict($"{code} is already used by another location.");

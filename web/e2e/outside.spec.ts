@@ -9,7 +9,7 @@ test.describe('Outside places', () => {
     const dr = drs.find((d) => d.drNumber === '466-22')!.id;
     expect((await api(request, 'DrUser').get('/outside-places')).status()).toBe(403);
 
-    const code = `E2E${Date.now() % 1_000_000}`;
+    const code = `E${Date.now() % 1_000_000}`;
     const created = await api(request, 'Logistics').post('/outside-places', { code, name: `E2E ${code}` });
     expect(created.status()).toBe(201);
     const place = ((await created.json()) as { id: number }).id;

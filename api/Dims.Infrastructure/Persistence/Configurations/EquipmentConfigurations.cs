@@ -115,6 +115,7 @@ public class StaffConfiguration : IEntityTypeConfiguration<Staff>
         b.Property(e => e.Phone).HasMaxLength(30);
         b.Property(e => e.PositionCode).HasMaxLength(50);
         b.Property(e => e.PersonnelClassCode).HasMaxLength(50);
+        b.Property(e => e.ActivityCode).HasMaxLength(50);
         b.Property(e => e.StaffingCategoryCode).HasMaxLength(50);
         b.Property(e => e.FunctionalGroupCode).HasMaxLength(50);
         b.HasOne(e => e.DisasterResponse).WithMany().HasForeignKey(e => e.DisasterResponseId).OnDelete(DeleteBehavior.Restrict);

@@ -189,6 +189,20 @@ public static class ScenarioSeeder
                 type.Capacity = int.Parse(pack.Groups[1].Value, CultureInfo.InvariantCulture);
         }
         await db.SaveChangesAsync(ct);
+        await LodgeStaffAsync(db, ct);
+    }
+
+    /// <summary>Gives one person a full GAP assignment with a hotel and a vehicle, once those have their ids.</summary>
+    private static async Task LodgeStaffAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        var alex = await db.Staff.Include(s => s.DisasterResponse)
+            .FirstOrDefaultAsync(s => s.FirstName == "Alex" && s.LastName == "Rivera" && s.DisasterResponse!.DrNumber == SeedScenarios.TornadoDr, ct);
+        if (alex is null) return;
+        alex.ActivityCode = "Communications";
+        alex.ArrivedOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-9));
+        alex.HotelId = await db.Hotels.Where(h => h.DisasterResponseId == alex.DisasterResponseId).OrderBy(h => h.Name).Select(h => (int?)h.Id).FirstOrDefaultAsync(ct);
+        alex.VehicleId = await db.Vehicles.Where(v => v.DisasterResponseId == alex.DisasterResponseId).OrderBy(v => v.Make).Select(v => (int?)v.Id).FirstOrDefaultAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>Training DRs get only a headquarters location, like a freshly opened DR; trainees add the rest. The national center is shared.</summary>

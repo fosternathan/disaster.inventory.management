@@ -10,7 +10,7 @@ import { useRequiredDr } from '../equipment/NoCurrentDr';
 import { useAddPlace, usePlaces, useReturnToDr, useSetListed, type CreatePlace, type OutsidePlace, type PlaceItem } from './outside.api';
 
 const EMPTY: CreatePlace = { code: '', name: '', addressLine1: '', city: '', state: '', zipCode: '' };
-const FIELDS: [keyof CreatePlace, string, number][] = [['code', 'Code', 20], ['name', 'Name', 100], ['addressLine1', 'Street', 100], ['city', 'City', 100], ['state', 'State', 2], ['zipCode', 'ZIP code', 10]];
+const FIELDS: [keyof CreatePlace, string, number][] = [['code', 'Code', 8], ['name', 'Name', 100], ['addressLine1', 'Street', 100], ['city', 'City', 100], ['state', 'State', 2], ['zipCode', 'ZIP code', 10]];
 const column = { display: 'flex', flexDirection: 'column', gap: 8 } as const;
 
 function NewPlaceDialog({ onClose }: { onClose: () => void }) {

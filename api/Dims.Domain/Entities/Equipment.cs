@@ -126,6 +126,11 @@ public class Staff : AuditableEntity
     public string FunctionalGroupCode { get; set; } = string.Empty;
     public DateOnly? ArrivedOn { get; set; }
     public DateOnly? DepartedOn { get; set; }
+    /// <summary>The Activity part of their GAP (group, activity, position) assignment.</summary>
+    public string ActivityCode { get; set; } = string.Empty;
+    /// <summary>Where they are lodged and what they drive. No foreign key: deleting a hotel or vehicle clears these.</summary>
+    public int? HotelId { get; set; }
+    public int? VehicleId { get; set; }
     public bool IsActive { get; set; } = true;
 }
 

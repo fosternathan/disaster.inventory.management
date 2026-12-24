@@ -12,6 +12,7 @@ import { IssueReturnPage } from '../features/issue/IssueReturnPage';
 import { DrTeamPage } from '../features/disaster-responses/DrTeamPage';
 import { MissingStockPage } from '../features/missing/MissingStockPage';
 import { OutsidePlacesPage } from '../features/outside/OutsidePlacesPage';
+import { HotelsPage, SitRepsPage, StaffPage, VehiclesPage } from '../features/staffing/StaffingPages';
 import { PlannedScreen } from '../features/planned/PlannedScreen';
 import { CurrentDrProvider } from '../features/disaster-responses/CurrentDrContext';
 import { DisasterResponsesListPage } from '../features/disaster-responses/DisasterResponsesListPage';
@@ -29,10 +30,6 @@ import { AuditLogsPage } from '../features/audit-logs/AuditLogsPage';
  * each is replaced by its real page in the phase named here (see docs/web-app-plan.html).
  */
 const PLANNED: { path: string; title: string; phase: number; summary: string }[] = [
-  { path: 'staff', title: 'Staff', phase: 6, summary: 'Disaster staff, their assignments and qualifications.' },
-  { path: 'vehicles', title: 'Vehicles', phase: 6, summary: 'Vehicles assigned to the Disaster Response.' },
-  { path: 'hotels', title: 'Hotels', phase: 6, summary: 'Hotels used by the Disaster Response.' },
-  { path: 'sitreps', title: 'SitReps', phase: 6, summary: 'Situation reports for the Disaster Response.' },
   { path: 'reports', title: 'Reports', phase: 5, summary: 'Dashboards and the printed reports of the legacy Access app.' },
 ];
 
@@ -84,6 +81,10 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
           {equipmentRoutes(true)}
+          <Route path="staff" element={<StaffPage />} />
+          <Route path="vehicles" element={<VehiclesPage />} />
+          <Route path="hotels" element={<HotelsPage />} />
+          <Route path="sitreps" element={<SitRepsPage />} />
           {plannedRoutes()}
           <Route path="disaster-responses" element={<DisasterResponsesListPage />} />
           <Route path="settings" element={<SettingsPage />} />

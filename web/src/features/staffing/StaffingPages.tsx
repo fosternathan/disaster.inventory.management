@@ -1,0 +1,126 @@
+import { Spinner } from '@fluentui/react-components';
+import { useQuery } from '@tanstack/react-query';
+import { BuildingRegular, DocumentTextRegular, PeopleRegular, VehicleCarRegular } from '@fluentui/react-icons';
+import type { ColumnDef } from '@tanstack/react-table';
+import { apiClient } from '../../api/client';
+import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
+import { RecordPage, type Row } from './RecordPage';
+
+interface Named { code: string; name: string }
+interface Options { groups: Named[]; activities: Named[]; positions: Named[]; classes: Named[]; categories: Named[] }
+
+const column = (key: string, header: string): ColumnDef<Row> => ({ id: key, accessorFn: (r) => r[key] ?? '', header });
+const yesNo = (key: string, header: string): ColumnDef<Row> => ({ id: key, accessorFn: (r) => (r[key] ? 'Yes' : 'No'), header });
+const today = () => new Date().toISOString().slice(0, 10);
+const choices = (list: Named[] = []) => list.map((v) => ({ value: v.code, label: v.name }));
+
+/** A list the staff form chooses from, shared with that list's own page. */
+function useLookup<T>(drId: number | undefined, path: string) {
+  return useQuery({ queryKey: ['staffing', drId, path], enabled: drId !== undefined, queryFn: async () => (await apiClient.get<T>(`/disaster-responses/${drId}/${path}`)).data });
+}
+
+export function StaffPage() {
+  const drId = useCurrentDr()?.current?.id;
+  const lookups = [useLookup<Options>(drId, 'roster/options'), useLookup<Row[]>(drId, 'hotels'), useLookup<Row[]>(drId, 'vehicles')] as const;
+  const options = lookups[0].data;
+  const hotels = lookups[1].data ?? [];
+  const vehicles = lookups[2].data ?? [];
+  const hotelChoices = hotels.map((h) => ({ value: String(h.id), label: String(h.name) }));
+  const vehicleChoices = vehicles.map((v) => ({ value: String(v.id), label: `${v.make} ${v.model} (${v.plateNumber})` }));
+  const nameOf = (list: Named[] | undefined, code: unknown) => list?.find((v) => v.code === code)?.name ?? String(code ?? '');
+  const labelOf = (list: { value: string; label: string }[], id: unknown) => list.find((c) => c.value === String(id))?.label ?? '';
+  // The grid keeps each row's values as first worked out, so wait for the names they are made from.
+  if (drId !== undefined && lookups.some((l) => l.isLoading)) return <Spinner label="Loading staff..." />;
+  return (
+    <RecordPage
+      title="Staff" noun="person" path="roster" icon={<PeopleRegular />}
+      name={(r) => `${r.firstName} ${r.lastName}`}
+      blank={() => ({ firstName: '', lastName: '', memberNumber: '', email: '', phone: '', groupCode: '', activityCode: '', positionCode: '', personnelClassCode: '', staffingCategoryCode: '', arrivedOn: today(), departedOn: null, hotelId: null, vehicleId: null })}
+      fields={[
+        { key: 'firstName', label: 'First name', required: true, max: 100 },
+        { key: 'lastName', label: 'Last name', required: true, max: 100 },
+        { key: 'memberNumber', label: 'Member number', max: 20 },
+        { key: 'email', label: 'Email', max: 256 },
+        { key: 'phone', label: 'Phone', max: 30 },
+        { key: 'groupCode', label: 'Group', type: 'choice', choices: choices(options?.groups) },
+        { key: 'activityCode', label: 'Activity', type: 'choice', choices: choices(options?.activities) },
+        { key: 'positionCode', label: 'Position', type: 'choice', choices: choices(options?.positions) },
+        { key: 'personnelClassCode', label: 'Personnel class', type: 'choice', choices: choices(options?.classes) },
+        { key: 'staffingCategoryCode', label: 'Staffing category', type: 'choice', choices: choices(options?.categories) },
+        { key: 'arrivedOn', label: 'Arrived', type: 'date' },
+        { key: 'departedOn', label: 'Departed', type: 'date' },
+        { key: 'hotelId', label: 'Hotel', type: 'choice', numeric: true, choices: hotelChoices },
+        { key: 'vehicleId', label: 'Vehicle', type: 'choice', numeric: true, choices: vehicleChoices },
+      ]}
+      columns={[
+        { id: 'name', accessorFn: (r) => `${r.lastName}, ${r.firstName}`, header: 'Name' },
+        column('memberNumber', 'Member number'),
+        { id: 'group', accessorFn: (r) => nameOf(options?.groups, r.groupCode), header: 'Group' },
+        { id: 'activity', accessorFn: (r) => nameOf(options?.activities, r.activityCode), header: 'Activity' },
+        { id: 'position', accessorFn: (r) => nameOf(options?.positions, r.positionCode), header: 'Position' },
+        { id: 'hotel', accessorFn: (r) => labelOf(hotelChoices, r.hotelId), header: 'Hotel' },
+        { id: 'vehicle', accessorFn: (r) => labelOf(vehicleChoices, r.vehicleId), header: 'Vehicle' },
+        column('phone', 'Phone'),
+        column('email', 'Email'),
+        column('arrivedOn', 'Arrived'),
+        column('departedOn', 'Departed'),
+        column('itemsOut', 'Items out'),
+      ]}
+    />
+  );
+}
+
+export function HotelsPage() {
+  return (
+    <RecordPage
+      title="Hotels" noun="hotel" path="hotels" icon={<BuildingRegular />} canDelete
+      name={(r) => String(r.name)}
+      blank={() => ({ name: '', addressLine1: '', city: '', state: '', phone: '' })}
+      fields={[
+        { key: 'name', label: 'Name', required: true, max: 100 },
+        { key: 'addressLine1', label: 'Street', max: 100 },
+        { key: 'city', label: 'City', max: 100 },
+        { key: 'state', label: 'State', max: 2 },
+        { key: 'phone', label: 'Phone', max: 30 },
+      ]}
+      columns={[column('name', 'Name'), column('addressLine1', 'Street'), column('city', 'City'), column('state', 'State'), column('phone', 'Phone'), column('guests', 'Staff lodged')]}
+    />
+  );
+}
+
+export function VehiclesPage() {
+  return (
+    <RecordPage
+      title="Vehicles" noun="vehicle" path="vehicles" icon={<VehicleCarRegular />} canDelete
+      name={(r) => `${r.make} ${r.plateNumber}`}
+      blank={() => ({ make: '', model: '', colorCode: '', plateNumber: '', plateState: '', keyNumber: '', hasGasCard: false, isRedCross: false, rentalLocation: '' })}
+      fields={[
+        { key: 'make', label: 'Make', required: true, max: 50 },
+        { key: 'model', label: 'Model', max: 50 },
+        { key: 'colorCode', label: 'Color', max: 50 },
+        { key: 'plateNumber', label: 'Plate number', required: true, max: 20 },
+        { key: 'plateState', label: 'Plate state', max: 2 },
+        { key: 'keyNumber', label: 'Key number', max: 20 },
+        { key: 'hasGasCard', label: 'Has a gas card', type: 'check' },
+        { key: 'isRedCross', label: 'Organization vehicle', type: 'check' },
+        { key: 'rentalLocation', label: 'Rented from', max: 100 },
+      ]}
+      columns={[column('make', 'Make'), column('model', 'Model'), column('plateNumber', 'Plate'), column('plateState', 'State'), column('keyNumber', 'Key'), yesNo('hasGasCard', 'Gas card'), yesNo('isRedCross', 'Organization'), column('rentalLocation', 'Rented from'), column('drivers', 'Assigned to')]}
+    />
+  );
+}
+
+export function SitRepsPage() {
+  return (
+    <RecordPage
+      title="SitReps" noun="report" path="sitreps" icon={<DocumentTextRegular />} canDelete
+      name={(r) => `report of ${r.reportDate}`}
+      blank={() => ({ reportDate: today(), summary: '' })}
+      fields={[
+        { key: 'reportDate', label: 'Date', type: 'date', required: true },
+        { key: 'summary', label: 'Report', type: 'long', required: true, max: 4000 },
+      ]}
+      columns={[column('reportDate', 'Date'), { ...column('summary', 'Report'), size: 520 }, column('createdBy', 'Written by')]}
+    />
+  );
+}

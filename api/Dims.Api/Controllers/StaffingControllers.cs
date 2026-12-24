@@ -1,0 +1,290 @@
+using Dims.Api.Auth;
+using Dims.Application.Abstractions;
+using Dims.Domain.Entities;
+using Dims.Domain.Enums;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Dims.Api.Controllers;
+
+/// <summary>
+/// The staffing screens of a Disaster Response: staff, hotels, vehicles and situation reports. For Admin and Full Access (who
+/// change them) and Viewer (who reads); not for DR users or Logistics Fulfillment staff, whose work is equipment.
+/// </summary>
+public abstract class StaffingController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser) : DrScopedController(db, scope)
+{
+    protected ICurrentUserService CurrentUser { get; } = currentUser;
+
+    /// <summary>A refusal for a DR that cannot be used or a role that has no staffing screens, or null.</summary>
+    protected async Task<ActionResult?> RefusedAsync(int drId, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        return CurrentUser.Role is AppRole.DrUser or AppRole.Logistics
+            ? StatusCode(StatusCodes.Status403Forbidden, "Staffing is for Admin, Full Access and Viewer.")
+            : null;
+    }
+
+    /// <summary>The first text that is longer than its column, as a message.</summary>
+    protected static string? TooLong(params (string Value, int Max, string Name)[] fields) =>
+        fields.Where(f => f.Value.Length > f.Max).Select(f => $"{f.Name} can be at most {f.Max} characters.").FirstOrDefault();
+}
+
+public record PersonDto(
+    int Id = 0, string? FirstName = null, string? LastName = null, string? MemberNumber = null, string? Email = null, string? Phone = null,
+    string? GroupCode = null, string? ActivityCode = null, string? PositionCode = null, string? PersonnelClassCode = null,
+    string? StaffingCategoryCode = null, DateOnly? ArrivedOn = null, DateOnly? DepartedOn = null, int? HotelId = null, int? VehicleId = null,
+    int ItemsOut = 0);
+
+public record NamedDto(string Code, string Name);
+
+public record RosterOptionsDto(List<NamedDto> Groups, List<NamedDto> Activities, List<NamedDto> Positions, List<NamedDto> Classes, List<NamedDto> Categories);
+
+/// <summary>The full staff record, including who has left. Legacy: `Personnel`.</summary>
+[ApiController]
+[Route("api/disaster-responses/{drId:int}/roster")]
+public class RosterController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser) : StaffingController(db, scope, currentUser)
+{
+    [HttpGet]
+    public async Task<ActionResult<List<PersonDto>>> GetAll(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var out_ = (await Db.IssueRecords.AsNoTracking().Where(r => r.DisasterResponseId == drId && r.ReturnedAtUtc == null && r.StaffId != null)
+            .GroupBy(r => r.StaffId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct)).ToDictionary(x => x.Key, x => x.Count);
+        var people = await Db.Staff.AsNoTracking().Where(s => s.DisasterResponseId == drId).OrderBy(s => s.LastName).ThenBy(s => s.FirstName).ToListAsync(ct);
+        return people.Select(p => ToDto(p, out_.GetValueOrDefault(p.Id))).ToList();
+    }
+
+    [HttpGet("options")]
+    public async Task<ActionResult<RosterOptionsDto>> Options(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var values = await Db.LookupValues.AsNoTracking().Where(v => v.IsActive).OrderBy(v => v.SortOrder).ThenBy(v => v.Name).ToListAsync(ct);
+        List<NamedDto> Of(LookupCategory category) => values.Where(v => v.Category == category).Select(v => new NamedDto(v.Code, v.Name)).ToList();
+        return new RosterOptionsDto(Of(LookupCategory.FunctionalGroup), Of(LookupCategory.Activity), Of(LookupCategory.StaffPosition),
+            Of(LookupCategory.PersonnelClass), Of(LookupCategory.StaffingCategory));
+    }
+
+    [HttpPost]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public Task<IActionResult> Create(int drId, PersonDto dto, CancellationToken ct) => SaveAsync(drId, null, dto, ct);
+
+    [HttpPut("{id:int}")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public Task<IActionResult> Update(int drId, int id, PersonDto dto, CancellationToken ct) => SaveAsync(drId, id, dto, ct);
+
+    private async Task<IActionResult> SaveAsync(int drId, int? id, PersonDto dto, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var first = Clean(dto.FirstName);
+        var last = Clean(dto.LastName);
+        var number = Clean(dto.MemberNumber);
+        var email = Clean(dto.Email);
+        var phone = Clean(dto.Phone);
+        var group = Clean(dto.GroupCode);
+        var activity = Clean(dto.ActivityCode);
+        var position = Clean(dto.PositionCode);
+        var personnelClass = Clean(dto.PersonnelClassCode);
+        var category = Clean(dto.StaffingCategoryCode);
+        if (first.Length == 0 || last.Length == 0) return BadRequest("Enter a first and last name.");
+        if (TooLong((first, 100, "First name"), (last, 100, "Last name"), (number, 20, "Member number"), (email, 256, "Email"), (phone, 30, "Phone"),
+            (group, 50, "Group"), (activity, 50, "Activity"), (position, 50, "Position"), (personnelClass, 50, "Personnel class"), (category, 50, "Staffing category")) is { } tooLong)
+            return BadRequest(tooLong);
+        if (dto.DepartedOn < dto.ArrivedOn) return BadRequest("The departure date cannot be before the arrival date.");
+        if (group.Length > 0 && GapDefaults.Problem(group, activity, position) is { } mismatch) return BadRequest(mismatch);
+        if (dto.HotelId is { } hotel && !await Db.Hotels.AnyAsync(h => h.Id == hotel && h.DisasterResponseId == drId, ct)) return BadRequest("Choose a hotel on this Disaster Response.");
+        if (dto.VehicleId is { } vehicle && !await Db.Vehicles.AnyAsync(v => v.Id == vehicle && v.DisasterResponseId == drId, ct)) return BadRequest("Choose a vehicle on this Disaster Response.");
+
+        Staff? person;
+        if (id is null) Db.Staff.Add(person = new Staff { DisasterResponseId = drId });
+        else if ((person = await Db.Staff.FirstOrDefaultAsync(s => s.Id == id && s.DisasterResponseId == drId, ct)) is null) return NotFound();
+        var active = dto.DepartedOn is null || dto.DepartedOn > DateOnly.FromDateTime(DateTime.UtcNow);
+        if (active && number.Length > 0 && await Db.Staff.AnyAsync(s => s.DisasterResponseId == drId && s.MemberNumber == number && s.IsActive && s.Id != person.Id, ct))
+            return Conflict($"Member number {number} is already on this Disaster Response.");
+
+        person.FirstName = first;
+        person.LastName = last;
+        person.MemberNumber = number;
+        person.Email = email;
+        person.Phone = phone;
+        person.FunctionalGroupCode = group;
+        person.ActivityCode = activity;
+        person.PositionCode = position;
+        person.PersonnelClassCode = personnelClass;
+        person.StaffingCategoryCode = category;
+        person.ArrivedOn = dto.ArrivedOn;
+        person.DepartedOn = dto.DepartedOn;
+        person.IsActive = active;
+        // Someone who has left gives up their room and their vehicle.
+        person.HotelId = active ? dto.HotelId : null;
+        person.VehicleId = active ? dto.VehicleId : null;
+        await Db.SaveChangesAsync(ct);
+        return Ok(ToDto(person, 0));
+    }
+
+    private static PersonDto ToDto(Staff p, int itemsOut) => new(p.Id, p.FirstName, p.LastName, p.MemberNumber, p.Email, p.Phone,
+        p.FunctionalGroupCode, p.ActivityCode, p.PositionCode, p.PersonnelClassCode, p.StaffingCategoryCode, p.ArrivedOn, p.DepartedOn,
+        p.HotelId, p.VehicleId, itemsOut);
+}
+
+public record HotelDto(int Id = 0, string? Name = null, string? AddressLine1 = null, string? City = null, string? State = null, string? Phone = null, int Guests = 0);
+
+[ApiController]
+[Route("api/disaster-responses/{drId:int}/hotels")]
+public class HotelsController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser) : StaffingController(db, scope, currentUser)
+{
+    [HttpGet]
+    public async Task<ActionResult<List<HotelDto>>> GetAll(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        return await Db.Hotels.AsNoTracking().Where(h => h.DisasterResponseId == drId).OrderBy(h => h.Name)
+            .Select(h => new HotelDto(h.Id, h.Name, h.AddressLine1, h.City, h.State, h.Phone, Db.Staff.Count(s => s.HotelId == h.Id))).ToListAsync(ct);
+    }
+
+    [HttpPost]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public Task<IActionResult> Create(int drId, HotelDto dto, CancellationToken ct) => SaveAsync(drId, null, dto, ct);
+
+    [HttpPut("{id:int}")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public Task<IActionResult> Update(int drId, int id, HotelDto dto, CancellationToken ct) => SaveAsync(drId, id, dto, ct);
+
+    private async Task<IActionResult> SaveAsync(int drId, int? id, HotelDto dto, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var (name, street, city, state, phone) = (Clean(dto.Name), Clean(dto.AddressLine1), Clean(dto.City), Clean(dto.State).ToUpperInvariant(), Clean(dto.Phone));
+        if (name.Length == 0) return BadRequest("Enter the hotel's name.");
+        if (TooLong((name, 100, "Name"), (street, 100, "Street"), (city, 100, "City"), (state, 2, "State"), (phone, 30, "Phone")) is { } tooLong) return BadRequest(tooLong);
+        Hotel? hotel;
+        if (id is null) Db.Hotels.Add(hotel = new Hotel { DisasterResponseId = drId });
+        else if ((hotel = await Db.Hotels.FirstOrDefaultAsync(h => h.Id == id && h.DisasterResponseId == drId, ct)) is null) return NotFound();
+        (hotel.Name, hotel.AddressLine1, hotel.City, hotel.State, hotel.Phone) = (name, street, city, state, phone);
+        await Db.SaveChangesAsync(ct);
+        return Ok(new HotelDto(hotel.Id, name, street, city, state, phone));
+    }
+
+    [HttpDelete("{id:int}")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<IActionResult> Delete(int drId, int id, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var hotel = await Db.Hotels.FirstOrDefaultAsync(h => h.Id == id && h.DisasterResponseId == drId, ct);
+        if (hotel is null) return NotFound();
+        foreach (var guest in await Db.Staff.Where(s => s.HotelId == id).ToListAsync(ct)) guest.HotelId = null;
+        Db.Hotels.Remove(hotel);
+        await Db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+}
+
+public record VehicleDto(
+    int Id = 0, string? Make = null, string? Model = null, string? ColorCode = null, string? PlateNumber = null, string? PlateState = null,
+    string? KeyNumber = null, bool HasGasCard = false, bool IsRedCross = false, string? RentalLocation = null, string Drivers = "");
+
+[ApiController]
+[Route("api/disaster-responses/{drId:int}/vehicles")]
+public class VehiclesController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser) : StaffingController(db, scope, currentUser)
+{
+    [HttpGet]
+    public async Task<ActionResult<List<VehicleDto>>> GetAll(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var drivers = (await Db.Staff.AsNoTracking().Where(s => s.DisasterResponseId == drId && s.VehicleId != null)
+            .OrderBy(s => s.LastName).ToListAsync(ct)).ToLookup(s => s.VehicleId!.Value, s => $"{s.FirstName} {s.LastName}");
+        var vehicles = await Db.Vehicles.AsNoTracking().Where(v => v.DisasterResponseId == drId).OrderBy(v => v.Make).ThenBy(v => v.PlateNumber).ToListAsync(ct);
+        return vehicles.Select(v => ToDto(v, string.Join(", ", drivers[v.Id]))).ToList();
+    }
+
+    [HttpPost]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public Task<IActionResult> Create(int drId, VehicleDto dto, CancellationToken ct) => SaveAsync(drId, null, dto, ct);
+
+    [HttpPut("{id:int}")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public Task<IActionResult> Update(int drId, int id, VehicleDto dto, CancellationToken ct) => SaveAsync(drId, id, dto, ct);
+
+    private async Task<IActionResult> SaveAsync(int drId, int? id, VehicleDto dto, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var (make, model, color, plate) = (Clean(dto.Make), Clean(dto.Model), Clean(dto.ColorCode), Clean(dto.PlateNumber).ToUpperInvariant());
+        var (plateState, key, rental) = (Clean(dto.PlateState).ToUpperInvariant(), Clean(dto.KeyNumber), Clean(dto.RentalLocation));
+        if (make.Length == 0 || plate.Length == 0) return BadRequest("Enter the make and plate number.");
+        if (TooLong((make, 50, "Make"), (model, 50, "Model"), (color, 50, "Color"), (plate, 20, "Plate number"), (plateState, 2, "Plate state"), (key, 20, "Key number"), (rental, 100, "Rental location")) is { } tooLong)
+            return BadRequest(tooLong);
+        Vehicle? vehicle;
+        if (id is null) Db.Vehicles.Add(vehicle = new Vehicle { DisasterResponseId = drId });
+        else if ((vehicle = await Db.Vehicles.FirstOrDefaultAsync(v => v.Id == id && v.DisasterResponseId == drId, ct)) is null) return NotFound();
+        (vehicle.Make, vehicle.Model, vehicle.ColorCode, vehicle.PlateNumber) = (make, model, color, plate);
+        (vehicle.PlateState, vehicle.KeyNumber, vehicle.RentalLocation, vehicle.HasGasCard, vehicle.IsRedCross) = (plateState, key, rental, dto.HasGasCard, dto.IsRedCross);
+        await Db.SaveChangesAsync(ct);
+        return Ok(ToDto(vehicle, ""));
+    }
+
+    [HttpDelete("{id:int}")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<IActionResult> Delete(int drId, int id, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var vehicle = await Db.Vehicles.FirstOrDefaultAsync(v => v.Id == id && v.DisasterResponseId == drId, ct);
+        if (vehicle is null) return NotFound();
+        foreach (var driver in await Db.Staff.Where(s => s.VehicleId == id).ToListAsync(ct)) driver.VehicleId = null;
+        Db.Vehicles.Remove(vehicle);
+        await Db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    private static VehicleDto ToDto(Vehicle v, string drivers) => new(v.Id, v.Make, v.Model, v.ColorCode, v.PlateNumber, v.PlateState, v.KeyNumber,
+        v.HasGasCard, v.IsRedCross, v.RentalLocation, drivers);
+}
+
+public record SitRepDto(int Id = 0, DateOnly ReportDate = default, string? Summary = null, string CreatedBy = "");
+
+[ApiController]
+[Route("api/disaster-responses/{drId:int}/sitreps")]
+public class SitRepsController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser) : StaffingController(db, scope, currentUser)
+{
+    [HttpGet]
+    public async Task<ActionResult<List<SitRepDto>>> GetAll(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        return await Db.SitReps.AsNoTracking().Where(s => s.DisasterResponseId == drId).OrderByDescending(s => s.ReportDate).ThenByDescending(s => s.Id)
+            .Select(s => new SitRepDto(s.Id, s.ReportDate, s.Summary, s.CreatedBy)).ToListAsync(ct);
+    }
+
+    [HttpPost]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public Task<IActionResult> Create(int drId, SitRepDto dto, CancellationToken ct) => SaveAsync(drId, null, dto, ct);
+
+    [HttpPut("{id:int}")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public Task<IActionResult> Update(int drId, int id, SitRepDto dto, CancellationToken ct) => SaveAsync(drId, id, dto, ct);
+
+    private async Task<IActionResult> SaveAsync(int drId, int? id, SitRepDto dto, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var summary = Clean(dto.Summary);
+        if (summary.Length == 0) return BadRequest("Write the report.");
+        if (summary.Length > 4000) return BadRequest("A report can be at most 4000 characters.");
+        if (dto.ReportDate == default || dto.ReportDate > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) return BadRequest("Enter the report's date, not in the future.");
+        SitRep? report;
+        if (id is null) Db.SitReps.Add(report = new SitRep { DisasterResponseId = drId });
+        else if ((report = await Db.SitReps.FirstOrDefaultAsync(s => s.Id == id && s.DisasterResponseId == drId, ct)) is null) return NotFound();
+        if (await Db.SitReps.AnyAsync(s => s.DisasterResponseId == drId && s.ReportDate == dto.ReportDate && s.Id != report.Id, ct))
+            return Conflict("There is already a report for that date. Edit that one.");
+        (report.ReportDate, report.Summary) = (dto.ReportDate, summary);
+        await Db.SaveChangesAsync(ct);
+        return Ok(new SitRepDto(report.Id, report.ReportDate, report.Summary, report.CreatedBy));
+    }
+
+    [HttpDelete("{id:int}")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<IActionResult> Delete(int drId, int id, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var report = await Db.SitReps.FirstOrDefaultAsync(s => s.Id == id && s.DisasterResponseId == drId, ct);
+        if (report is null) return NotFound();
+        Db.SitReps.Remove(report);
+        await Db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+}

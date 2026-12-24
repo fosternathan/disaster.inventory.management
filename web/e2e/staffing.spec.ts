@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test';
+import { actAs, api, API_URL, authHeaders } from './helpers';
+
+// Scenarios 158 to 161 in docs/test-scenarios.md, on the seeded tornado DR.
+test.describe('Staffing', () => {
+  test('a person is given a hotel and a vehicle, a report is written, and DR users are kept out', async ({ request }) => {
+    const get = async <T>(path: string) => (await (await api(request).get(path)).json()) as T;
+    const dr = (await get<{ id: number; drNumber: string }[]>('/disaster-responses')).find((d) => d.drNumber === '466-22')!.id;
+    const base = `/disaster-responses/${dr}`;
+    const hotel = (await get<{ id: number }[]>(`${base}/hotels`))[0].id;
+    const vehicle = (await get<{ id: number }[]>(`${base}/vehicles`))[0].id;
+    const added = await api(request).post(`${base}/roster`, { firstName: 'E2E', lastName: `Person ${Date.now()}`, groupCode: 'DisasterServicesTechnology', activityCode: 'Communications', hotelId: hotel, vehicleId: vehicle });
+    expect(added.status()).toBe(200);
+    const person = (await added.json()) as { id: number; hotelId: number };
+    expect(person.hotelId).toBe(hotel);
+    const left = await request.put(`${API_URL}${base}/roster/${person.id}`, { headers: await authHeaders(request), data: { ...person, departedOn: new Date().toISOString().slice(0, 10) } });
+    expect(((await left.json()) as { hotelId: number | null }).hotelId).toBeNull();
+
+    expect((await api(request).post(`${base}/sitreps`, { reportDate: '2026-01-05', summary: 'E2E report.' })).status()).toBe(200);
+    expect((await api(request).post(`${base}/sitreps`, { reportDate: '2026-01-05', summary: 'Again.' })).status()).toBe(409);
+    for (const path of ['roster', 'hotels', 'vehicles', 'sitreps']) {
+      expect((await api(request, 'DrUser').get(`${base}/${path}`)).status()).toBe(403);
+    }
+  });
+
+  for (const width of [375, 768, 1280]) {
+    test(`the staffing screens show the seeded records at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await actAs(page, 'Admin');
+      for (const [path, text] of [['staff', 'Rivera, Alex'], ['hotels', 'Comfort Inn Suites'], ['vehicles', 'ORG-1234'], ['sitreps', 'shipments tracked per case']]) {
+        await page.goto(`/${path}`);
+        await expect(page.getByText(text).first()).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      }
+    });
+  }
+});

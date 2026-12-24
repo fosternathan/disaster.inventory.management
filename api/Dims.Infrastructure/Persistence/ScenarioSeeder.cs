@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Dims.Domain.Entities;
 using Dims.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -156,6 +158,20 @@ public static class ScenarioSeeder
         foreach (var (name, length, width, height) in SeedScenarios.SampleSizes)
             if (types.TryGetValue(name, out var type) && type.LengthInches is null)
                 (type.LengthInches, type.WidthInches, type.HeightInches) = (length, width, height);
+        // Every case type gets a size (its container's, else a middling one) and, where its description says so ("6PK"), how many it holds.
+        var containers = CatalogDefaults.Containers.ToDictionary(c => c.Name);
+        foreach (var (name, _, isCase, _, container, _, _) in CatalogDefaults.ItemTypes)
+        {
+            if (!isCase || !types.TryGetValue(name, out var type)) continue;
+            if (type.LengthInches is null)
+            {
+                var size = container is not null && containers.TryGetValue(container, out var found) && found.Length is not null
+                    ? (found.Length.Value, found.Width!.Value, found.Depth!.Value) : (24d, 18d, 12d);
+                (type.LengthInches, type.WidthInches, type.HeightInches) = ((decimal)size.Item1, (decimal)size.Item2, (decimal)size.Item3);
+            }
+            if (type.Capacity is null && name != CaseFit.BoxTypeName && Regex.Match(type.Description, @"(\d+) ?PK") is { Success: true } pack)
+                type.Capacity = int.Parse(pack.Groups[1].Value, CultureInfo.InvariantCulture);
+        }
         await db.SaveChangesAsync(ct);
     }
 

@@ -44,6 +44,10 @@ A DR user can edit, retire (or bring back) only equipment that belongs to their 
 
 Only the sending side can correct a shipment's ship date: for one sent from the Logistics Fulfillment Center that is Logistics Fulfillment staff, Full Access or an Admin, never the DR receiving it. A cardboard box offers no "seal has not been broken" shortcut, so everything in it is scanned.
 
+## How much goes in a case
+
+A case or box holds at least one item before it can be sealed or shipped; an empty case can still be moved. A case type can say how many items it holds (Case Contents, "How many it holds"). Packing fewer asks for confirmation and says how much matching stock is still on the shelf and how many other empty cases of that kind are there.
+
 ## What fits in a case
 
 Admin > **Case Contents** (`/case-contents`) sets which case types each item type may be packed in. With none ticked it fits any case, and **a cardboard box takes anything**. The defaults come from the catalog; once an admin changes a type, the defaults are no longer added back to it. Items already packed stay. Packing screens, inventory editing and the API all apply the rule.

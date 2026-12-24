@@ -247,7 +247,7 @@ public class CaseControllerTests
     }
 
     [Fact]
-    public async Task Scenario_141_an_emptied_case_still_moves_and_ships()
+    public async Task Scenario_141_an_emptied_case_still_moves_but_does_not_ship()
     {
         var (db, tornado, _) = await SeededAsync();
         var box = await ItemAsync(db, MixedBox);
@@ -258,9 +258,21 @@ public class CaseControllerTests
 
         Assert.Equal(elsewhere, ValueOf(await Inventory(db).Move(tornado, box.Id, new MoveItemDto(elsewhere), default)).LocationId);
         var draft = ValueOf(await Shipments(db).Create(tornado, new CreateShipmentDto(elsewhere, lfc, [new ShipCaseDto(box.Id, "794600009902", "FedEx")]), default));
-        var sent = ValueOf(await Shipments(db).Ship(tornado, draft.Shipment.Id, new ShipShipmentDto(null, [new ShipCaseContentsDto(draft.Cases[0].Id, [])]), default));
-        Assert.Empty(sent.Cases[0].Items);
-        Assert.Equal(ItemStatus.InTransit, box.Status);
+        var refused = await Shipments(db).Ship(tornado, draft.Shipment.Id, new ShipShipmentDto(null, [new ShipCaseContentsDto(draft.Cases[0].Id, [])]), default);
+        Assert.Equal(400, StatusOf(refused));
+        Assert.Equal(ItemStatus.InStock, box.Status);
+        Assert.Equal(400, StatusOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto([], Sealed: true), default)));
+    }
+
+    [Fact]
+    public async Task Scenario_146_every_case_type_in_the_sample_data_has_a_size_and_a_case_says_what_it_holds()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        Assert.False(await db.ItemTypes.AnyAsync(t => t.IsCase && t.LengthInches == null));
+
+        var laptops = ValueOf(await Cases(db).Lookup(tornado, SeedScenarios.ReadyToReturnCase, default));
+        Assert.Equal(6, laptops.Capacity);
+        Assert.All(laptops.Items, i => Assert.NotEmpty(i.TypeName));
     }
 
     [Fact]

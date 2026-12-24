@@ -68,6 +68,16 @@ test.describe('Shipping and receiving', () => {
   });
 
   // Scenario 112: the sample data leaves cases on the center's shelf.
+  // Scenario 146.
+  test('case types have a size and a capacity, and an empty box is not sealed', async ({ request }) => {
+    const s = await setup(request);
+    const types = (await (await api(request).get('/item-types')).json()) as { isCase: boolean; lengthInches: number | null; name: string; capacity: number | null }[];
+    expect(types.filter((t) => t.isCase && t.lengthInches === null)).toEqual([]);
+    expect(types.find((t) => t.name === 'CASE-LE547')!.capacity).toBe(6);
+    const box = (await (await api(request).post(`/disaster-responses/${s.dr}/cases`, { locationId: s.hq })).json()) as { id: number };
+    expect((await api(request).put(`/disaster-responses/${s.dr}/cases/${box.id}/contents`, { itemIds: [], sealed: true })).status()).toBe(400);
+  });
+
   test('the center has the sample cases ready to send', async ({ request }) => {
     const s = await setup(request);
     const cases = (await (await api(request, 'Logistics').get(`/disaster-responses/${s.dr}/shipments/warehouse-cases`)).json()) as { itemNumber: string; itemCount: number }[];
@@ -241,6 +251,7 @@ test.describe('Shipping and receiving', () => {
       await page.getByLabel(`Maintenance issue for E2E-${tag}-1`).fill('Battery swollen');
       await page.screenshot({ path: `test-results/shipping-check-${width}.png` });
       await confirm.click();
+      await page.getByRole('button', { name: 'Pack it anyway' }).click();
       const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
       await page.getByLabel('Ship date').fill(yesterday);
       await page.getByRole('button', { name: 'Ship', exact: true }).click();
@@ -286,6 +297,8 @@ test.describe('Shipping and receiving', () => {
       await expect(page.getByLabel('Scan each item in the case')).toHaveCount(0);
       await page.screenshot({ path: `test-results/shipping-center-${width}.png` });
       await page.getByRole('button', { name: `Confirm contents of E2E-${tag}-C` }).click();
+      // Two phones in a ten-phone case: packing it asks first.
+      await page.getByRole('button', { name: 'Pack it anyway' }).click();
       await page.getByLabel(`Tracking number for E2E-${tag}-C`).fill(`E2E-LFC-${tag}`);
       await page.getByRole('button', { name: 'Ship', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Print inventory list' })).toBeVisible();

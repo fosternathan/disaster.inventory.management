@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Spinner } from '@fluentui/react-components';
+import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Spinner } from '@fluentui/react-components';
+import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { ScanField } from '../../components/ScanField';
 import { getErrorMessage } from '../../api/errors';
 import type { CaseContent, CaseDetail } from '../../api/types';
@@ -24,6 +25,7 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
   const [confirmMissing, setConfirmMissing] = useState(false);
   const [notes, setNotes] = useState<Record<number, string>>(() => Object.fromEntries(recorded.map((i) => [i.id, i.maintenanceNote])));
   const [message, setMessage] = useState<string | null>(null);
+  const [underfilled, setUnderfilled] = useState(false);
 
   const scan = (number: string) => {
     setMessage(null);
@@ -46,6 +48,19 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
   const inCase = packing ? items : items.filter((i) => found.has(i.id));
   const lost = items.length - inCase.length;
   const suggested = (candidates.data ?? []).filter((c) => c.sizeFits && !items.some((i) => i.id === c.id));
+
+  // Loose stock on the same shelf of the same kinds as what is being packed.
+  const kinds = new Set(items.map((i) => i.typeName).filter(Boolean));
+  const left = (candidates.data ?? []).filter((c) => c.loose && kinds.has(c.typeName) && !inCase.some((i) => i.id === c.id)).length;
+  const spare = box.spareCases ?? 0;
+  const send = () => save.mutate(
+    {
+      caseId: box.id, itemIds: inCase.map((i) => i.id), sealed: packing, unfoundAreMissing: !packing,
+      ...(packing ? {} : { unpack: true }),
+      maintenance: showMaintenance ? Object.fromEntries(inCase.map((i) => [i.id, notes[i.id] ?? ''])) : undefined,
+    },
+    { onSuccess: (saved) => onDone(saved, { out: inCase.length, missing: packing ? 0 : lost }) },
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -82,20 +97,33 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
       <div>
         <Button
           appearance="primary"
-          disabled={waiting > 0 || (!packing && lost > 0 && !confirmMissing) || save.isPending}
-          onClick={() => save.mutate(
-            {
-              caseId: box.id, itemIds: inCase.map((i) => i.id), sealed: packing, unfoundAreMissing: !packing,
-              ...(packing ? {} : { unpack: true }),
-              maintenance: showMaintenance ? Object.fromEntries(inCase.map((i) => [i.id, notes[i.id] ?? ''])) : undefined,
-            },
-            { onSuccess: (saved) => onDone(saved, { out: inCase.length, missing: packing ? 0 : lost }) },
-          )}
+          disabled={waiting > 0 || (packing && inCase.length === 0) || (!packing && lost > 0 && !confirmMissing) || save.isPending}
+          onClick={() => (packing && box.capacity && inCase.length < box.capacity ? setUnderfilled(true) : send())}
         >
           {packing ? `Confirm contents of ${box.itemNumber}` : `Open case ${box.itemNumber}`}
         </Button>
         {waiting > 0 && <span style={{ marginLeft: 8 }}>{waiting} still to scan or remove</span>}
+        {packing && inCase.length === 0 && <span style={{ marginLeft: 8 }}>Put at least one item in it.</span>}
       </div>
+      {underfilled && (
+        <Dialog open onOpenChange={(_, d) => !d.open && setUnderfilled(false)}>
+          <DialogSurface>
+            <DialogBody>
+              <ThemedDialogTitle>Fewer than it holds</ThemedDialogTitle>
+              <DialogContent>
+                <p>{`${box.itemNumber} holds ${box.capacity} and has ${inCase.length}.`}</p>
+                {left > 0 && (
+                  <p>{`${left} more that could go in it ${left === 1 ? 'is' : 'are'} still here, with ${spare === 0 ? 'no other empty case of this kind' : `${spare} other empty ${spare === 1 ? 'case' : 'cases'} of this kind`} to send ${left === 1 ? 'it' : 'them'} in.`}</p>
+                )}
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setUnderfilled(false)}>Go back</Button>
+                <Button appearance="primary" onClick={() => { setUnderfilled(false); send(); }}>Pack it anyway</Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
     </div>
   );
 }

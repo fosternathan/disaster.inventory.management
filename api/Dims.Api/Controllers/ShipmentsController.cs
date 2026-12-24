@@ -259,6 +259,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
                 return Conflict($"What is in case {c.CaseItem!.ItemNumber} has changed. Check its contents again.");
         }
         var leftOut = (dto?.Cases ?? []).SelectMany(x => x.LeftOutIds ?? []).ToHashSet();
+        foreach (var c in shipment.Cases.Where(c => !children.Any(x => x.ParentCaseId == c.CaseItemId && !leftOut.Contains(x.Id))))
+            return BadRequest($"Case {c.CaseItem!.ItemNumber} is empty. Put at least one item in it before it ships.");
         foreach (var item in children.Where(x => leftOut.Contains(x.Id))) item.ParentCaseId = null;
         var staying = children.Where(x => !leftOut.Contains(x.Id)).ToList();
         // Cases inside a case travel as they are, with everything in them.
@@ -519,6 +521,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         {
             if (!types.TryGetValue(c.ItemTypeId, out var caseType)) return BadRequest($"Choose an active item type for {Clean(c.ItemNumber)}.");
             if (!caseType.IsCase) return BadRequest($"{Clean(c.ItemNumber)} must be a case type.");
+            if (c.Items is null || c.Items.Count == 0) return BadRequest($"List at least one item in case {Clean(c.ItemNumber)}.");
             var caseItem = NewExpected(drId, Clean(c.ItemNumber), c.ItemTypeId, caseType.Name, serial: null);
             var shipmentCase = new ShipmentCase { CaseItem = caseItem, TrackingNumber = Clean(c.TrackingNumber), CarrierCode = Clean(c.CarrierCode) };
             foreach (var i in c.Items ?? [])

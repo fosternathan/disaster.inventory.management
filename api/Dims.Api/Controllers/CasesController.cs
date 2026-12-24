@@ -34,10 +34,17 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
                 .Where(i => i.ParentCaseId != null && ids.Contains(i.ParentCaseId.Value) && i.IsActive && i.Status != ItemStatus.ReturnedToVendor)
                 .OrderBy(i => i.ItemNumber).ToListAsync(ct))
             .ToLookup(i => i.ParentCaseId!.Value);
+        // Empty cases of the same kind on the same shelf: what else there is to send leftover stock in.
+        var typeIds = cases.Select(c => c.ItemTypeId).Distinct().ToList();
+        var empties = await Db.InventoryItems.AsNoTracking()
+            .Where(i => typeIds.Contains(i.ItemTypeId) && i.IsActive && i.Status == ItemStatus.InStock && i.ParentCaseId == null
+                && !Db.InventoryItems.Any(x => x.ParentCaseId == i.Id && x.IsActive))
+            .Select(i => new { i.Id, i.ItemTypeId, i.LocationId, i.DisasterResponseId }).ToListAsync(ct);
         return cases.Select(c => new CaseDto(c.Id, c.ItemNumber, c.Description, c.SerialNumber, c.Status.ToString(), c.LocationId, c.Location?.Name ?? "",
             c.Location?.IsLogisticsCenter ?? false, c.IsSealed, c.DisasterResponse?.DrNumber ?? "",
             contents[c.Id].Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote,
-                i.ItemType!.IsCase)).ToList(), c.ParentCaseId, c.ParentCase?.ItemNumber, c.ItemType?.Name == CaseFit.BoxTypeName)).ToList();
+                i.ItemType!.IsCase, null, i.ItemType.Name)).ToList(), c.ParentCaseId, c.ParentCase?.ItemNumber, c.ItemType?.Name == CaseFit.BoxTypeName, c.ItemType?.Capacity,
+            empties.Count(e => e.Id != c.Id && e.ItemTypeId == c.ItemTypeId && e.LocationId == c.LocationId && e.DisasterResponseId == c.DisasterResponseId))).ToList();
     }
 
     [HttpGet]
@@ -126,7 +133,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
             .OrderBy(i => i.ItemNumber)
             .ToListAsync(ct);
         return found.Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote,
-            i.ItemType!.IsCase, CaseFit.FitsSize(i.ItemType, box))).ToList();
+            i.ItemType!.IsCase, CaseFit.FitsSize(i.ItemType, box), i.ItemType.Name, i.ParentCaseId == null && i.Status == ItemStatus.InStock)).ToList();
     }
 
     [HttpPut("{id:int}/contents")]
@@ -137,6 +144,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         if (await LackingAsync(drId, dto.Sealed ? DrPermission.Shipping : DrPermission.Inventory, ct) is { } lacking) return lacking;
         if (dto.ItemIds is null || dto.ItemIds.Count > 500) return BadRequest("List what is in the case (500 items at most).");
         if (dto.Unpack && dto.Sealed) return BadRequest("A case cannot be sealed while it is being emptied.");
+        if (dto.Sealed && dto.ItemIds.Count == 0) return BadRequest("Put at least one item in the case before sealing it.");
         if (dto.Maintenance?.Values.Any(v => (v?.Trim().Length ?? 0) > 500) == true) return BadRequest("A maintenance issue can be at most 500 characters.");
         var caseItem = await Cases(drId).Include(i => i.Location).Include(i => i.ItemType).FirstOrDefaultAsync(i => i.Id == id, ct);
         if (caseItem is null) return NotFound();

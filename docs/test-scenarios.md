@@ -158,6 +158,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 143 | Enter or Tab takes the typed match in a dropdown | `Dropdown.test.tsx` |
 | 144 | Only the sending side changes a ship date | `ShipmentControllerTests`, `shipping.spec.ts` |
 | 145 | A cardboard box has no unbroken-seal option | `wizards.test.tsx`, `shipping.spec.ts` |
+| 146 | Case types have a size and a capacity; packing fewer asks first; an empty case is not sealed or shipped | `CaseControllerTests`, `wizards.test.tsx`, `shipping.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

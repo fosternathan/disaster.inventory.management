@@ -53,7 +53,7 @@ describe('CaseContentsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Tick the 1 big enough', hidden: true }))
     await user.click(screen.getByRole('button', { name: 'Save', hidden: true }))
 
-    expect(mocks.size).toHaveBeenCalledWith({ id: 5, lengthInches: 10, widthInches: 6, heightInches: 3 })
+    expect(mocks.size).toHaveBeenCalledWith({ id: 5, lengthInches: 10, widthInches: 6, heightInches: 3, capacity: null })
     expect(mocks.save).toHaveBeenCalledWith({ id: 5, caseTypeIds: [2] })
   })
 })

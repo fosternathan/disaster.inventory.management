@@ -262,6 +262,7 @@ export interface ItemType {
   nameRequiredForIssue: boolean;
   isActive: boolean;
   validCaseTypeIds: number[];
+  capacity?: number | null;
 }
 
 /** One thing that happened to an item: a change, an issue or return, a shipment or a count. */
@@ -476,6 +477,8 @@ export interface CaseContent {
   assetNumber: string;
   status: string;
   maintenanceNote: string;
+  typeName?: string;
+  loose?: boolean;
 }
 
 export interface CaseDetail {
@@ -491,6 +494,8 @@ export interface CaseDetail {
   atLogisticsCenter: boolean;
   isSealed: boolean;
   isBox?: boolean;
+  capacity?: number | null;
+  spareCases?: number;
   drNumber: string;
   items: CaseContent[];
 }

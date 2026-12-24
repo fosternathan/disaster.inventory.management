@@ -82,7 +82,7 @@ function ExpectDialog({ drId, onClose, onCreated }: { drId: number; onClose: () 
             <Button appearance="secondary" onClick={onClose}>Cancel</Button>
             <Button
               appearance="primary"
-              disabled={!lfc || !toId || !caseNumber.trim() || !caseTypeId || (items.length > 0 && !itemTypeId) || create.isPending}
+              disabled={!lfc || !toId || !caseNumber.trim() || !caseTypeId || items.length === 0 || !itemTypeId || create.isPending}
               onClick={() => create.mutate(
                 {
                   fromLocationId: lfc!.id, toLocationId: toId!, shipDate: shipDate || undefined,

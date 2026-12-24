@@ -4,18 +4,18 @@ public record NewBoxDto(int LocationId);
 
 public record NewAccessoryDto(string? Name);
 
-public record ItemTypeSizeDto(decimal? LengthInches, decimal? WidthInches, decimal? HeightInches);
+public record ItemTypeSizeDto(decimal? LengthInches, decimal? WidthInches, decimal? HeightInches, int? Capacity = null);
 
 /// <summary>The case types an item type may ship in; none means any case.</summary>
 public record ItemTypeCasesDto(List<int> CaseTypeIds);
 
 public record CaseContentDto(int Id, string ItemNumber, string Description, string SerialNumber, string AssetNumber, string Status, string MaintenanceNote,
-    bool IsCase = false, bool? SizeFits = null);
+    bool IsCase = false, bool? SizeFits = null, string TypeName = "", bool Loose = false);
 
 /// <summary>A case and what is recorded as being in it.</summary>
 public record CaseDto(int Id, string ItemNumber, string Description, string SerialNumber, string Status, int? LocationId, string LocationName,
     bool AtLogisticsCenter, bool IsSealed, string DrNumber, List<CaseContentDto> Items,
-    int? ParentCaseId = null, string? ParentCaseNumber = null, bool IsBox = false);
+    int? ParentCaseId = null, string? ParentCaseNumber = null, bool IsBox = false, int? Capacity = null, int SpareCases = 0);
 
 /// <summary>
 /// What was found in a case. <c>ItemIds</c> is everything now in it: others are taken out, and any listed that were not in it are

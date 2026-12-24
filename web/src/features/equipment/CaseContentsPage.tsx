@@ -17,6 +17,9 @@ function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemTy
   const save = useSetItemTypeCases();
   const saveSize = useSetItemTypeSize();
   const [size, setSize] = useState(() => [type.lengthInches, type.widthInches, type.heightInches].map((v) => (v ? String(v) : '')));
+  const [holds, setHolds] = useState(type.capacity ? String(type.capacity) : '');
+  const capacity = holds.trim() ? Number(holds) : null;
+  const holdsProblem = capacity !== null && !(Number.isInteger(capacity) && capacity >= 1 && capacity <= 500) ? 'A whole number from 1 to 500.' : '';
   const measured = size.map((v) => (v.trim() ? Number(v) : null));
   const sizeProblem = measured.some((v) => v === null) && measured.some((v) => v !== null) ? 'Give all three measurements, or none.'
     : measured.some((v) => v !== null && !(v > 0 && v <= 500)) ? 'A measurement is more than 0 and at most 500 inches.' : '';
@@ -25,7 +28,7 @@ function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemTy
   const failed = save.error ?? saveSize.error;
   const submit = async () => {
     try {
-      await saveSize.mutateAsync({ id: type.id, ...thing });
+      await saveSize.mutateAsync({ id: type.id, ...thing, capacity: type.isCase ? capacity : null });
       await save.mutateAsync({ id: type.id, caseTypeIds: chosen });
       onClose();
     } catch {
@@ -52,6 +55,11 @@ function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemTy
               ))}
             </div>
             <span>{type.isCase ? 'For a case, the space inside it.' : 'The size of the item.'}{sizeProblem && ` ${sizeProblem}`}</span>
+            {type.isCase && (
+              <Field label="How many items it holds" validationMessage={holdsProblem || undefined}>
+                <Input type="number" min={1} value={holds} onChange={(_, d) => setHolds(d.value)} />
+              </Field>
+            )}
             {bigEnough.length > 0 && (
               <div><Button onClick={() => setChosen(bigEnough.map((c) => c.id))}>{`Tick the ${bigEnough.length} big enough`}</Button></div>
             )}
@@ -65,7 +73,7 @@ function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemTy
           </DialogContent>
           <DialogActions>
             <Button appearance="secondary" onClick={onClose}>Cancel</Button>
-            <Button appearance="primary" disabled={!!sizeProblem || save.isPending || saveSize.isPending} onClick={() => void submit()}>Save</Button>
+            <Button appearance="primary" disabled={!!sizeProblem || !!holdsProblem || save.isPending || saveSize.isPending} onClick={() => void submit()}>Save</Button>
           </DialogActions>
         </DialogBody>
       </DialogSurface>
@@ -83,6 +91,7 @@ export function CaseContentsPage() {
     { id: 'name', accessorFn: (t) => t.name, header: 'Item type' },
     { id: 'description', accessorFn: (t) => t.description, header: 'Description' },
     { id: 'size', accessorFn: sizeText, header: 'Size' },
+    { id: 'holds', accessorFn: (t) => t.capacity ?? '', header: 'Holds' },
     { id: 'shipsIn', accessorFn: shipsIn, header: 'Ships in' },
     { id: 'fits', accessorFn: (t) => cases.filter((c) => c.id !== t.id && fitsSize(t, c)).map((c) => c.name).join(', '), header: 'Big enough' },
     {

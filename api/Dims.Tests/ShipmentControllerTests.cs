@@ -245,13 +245,14 @@ public class ShipmentControllerTests
         var phoneCase = await ItemAsync(db, tornado, PhoneCase);
         var laptop = await ItemAsync(db, tornado, LaptopWithSerial);
         var onTruck = await ItemAsync(db, tornado, PartialOnTruckCase);
-        ExpectedCaseDto Expected(string number, int type = 0, string tracking = "794600009201") => new(number, type == 0 ? caseType : type, tracking, "FedEx");
+        ExpectedCaseDto Expected(string number, int type = 0, string tracking = "794600009201") => new(number, type == 0 ? caseType : type, tracking, "FedEx", [new ExpectedItemDto($"{number}-P", phoneType)]);
 
         // Nothing to ship, the same place twice, a closed destination, somebody else's location.
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, hq, [new ShipCaseDto(phoneCase.Id)]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, closed, ExpectedCases: [Expected("X-C1")]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, wildfireHq, [new ShipCaseDto(phoneCase.Id)]), default)));
+        Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [new ExpectedCaseDto("X-C0", caseType, "794600009200", "FedEx")]), default)));
         // Not a case, not in stock, already on a shipment.
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc, [new ShipCaseDto(laptop.Id)]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc, [new ShipCaseDto(onTruck.Id)]), default)));

@@ -53,6 +53,9 @@ public class ItemType : AuditableEntity
     public decimal? LengthInches { get; set; }
     public decimal? WidthInches { get; set; }
     public decimal? HeightInches { get; set; }
+
+    /// <summary>For a case type, how many items it holds when full. Null: not known, so packing fewer is never questioned.</summary>
+    public int? Capacity { get; set; }
 }
 
 /// <summary>An item type may be packed in this case type.</summary>

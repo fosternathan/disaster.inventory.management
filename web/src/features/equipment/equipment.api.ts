@@ -40,7 +40,7 @@ export function useSetItemTypeCases() {
 export function useSetItemTypeSize() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...size }: { id: number; lengthInches: number | null; widthInches: number | null; heightInches: number | null }) => {
+    mutationFn: async ({ id, ...size }: { id: number; lengthInches: number | null; widthInches: number | null; heightInches: number | null; capacity?: number | null }) => {
       await apiClient.put(`/item-types/${id}/size`, size);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['item-types'] }),

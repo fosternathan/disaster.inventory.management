@@ -15,7 +15,7 @@ public record CaseContentDto(int Id, string ItemNumber, string Description, stri
 /// <summary>A case and what is recorded as being in it.</summary>
 public record CaseDto(int Id, string ItemNumber, string Description, string SerialNumber, string Status, int? LocationId, string LocationName,
     bool AtLogisticsCenter, bool IsSealed, string DrNumber, List<CaseContentDto> Items,
-    int? ParentCaseId = null, string? ParentCaseNumber = null);
+    int? ParentCaseId = null, string? ParentCaseNumber = null, bool IsBox = false);
 
 /// <summary>
 /// What was found in a case. <c>ItemIds</c> is everything now in it: others are taken out, and any listed that were not in it are

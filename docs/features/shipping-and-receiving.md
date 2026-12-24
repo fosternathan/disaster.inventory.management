@@ -36,6 +36,14 @@ Any case can be packed in another, to any depth, but never inside itself. Case C
 
 Admin > **Case Contents** also records each item type's size in inches (for a case, the space inside). The screen shows which cases are big enough for each type, and packing lists what is small enough to go in and warns about something that looks too big. It is a suggestion only: it compares one thing with an empty case, turned any way square to the sides, and does not add up what is already inside. Sizes are per type, so all cardboard boxes share one size. The catalog ships with no sizes; the test data has made-up ones.
 
+## Retiring
+
+A DR user can edit, retire (or bring back) only equipment that belongs to their DR alone: not anything from a national vendor, and not anything kept at the Logistics Fulfillment Center. Logistics Fulfillment staff, Full Access and Admin can change any of it. A DR user can still read the history of any item on their DR: where it has been, maintenance issues, and who it was issued to and received by, on every DR. In any dropdown, type to narrow the list and press Enter or Tab to take the match.
+
+## Ship date and seals
+
+Only the sending side can correct a shipment's ship date: for one sent from the Logistics Fulfillment Center that is Logistics Fulfillment staff, Full Access or an Admin, never the DR receiving it. A cardboard box offers no "seal has not been broken" shortcut, so everything in it is scanned.
+
 ## What fits in a case
 
 Admin > **Case Contents** (`/case-contents`) sets which case types each item type may be packed in. With none ticked it fits any case, and **a cardboard box takes anything**. The defaults come from the catalog; once an admin changes a type, the defaults are no longer added back to it. Items already packed stay. Packing screens, inventory editing and the API all apply the rule.

@@ -203,6 +203,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (await LackingAsync(drId, Dims.Domain.Enums.DrPermission.Shipping, ct) is { } lacking) return lacking;
         var shipment = await Loaded(drId).AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
         if (shipment is null) return NotFound();
+        // The day it left belongs to whoever sent it: a DR cannot rewrite when the center shipped to it.
+        if (!MaySend(shipment.FromLocation)) return CenterOnly();
         if (shipment.ShippedAtUtc is null) return Conflict("This shipment has not shipped yet.");
         if (ShipDateProblem(dto.ShipDate) is { } badDate) return BadRequest(badDate);
         if (shipment.ReceivedAtUtc is { } received && dto.ShipDate > DateOnly.FromDateTime(received))

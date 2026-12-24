@@ -202,7 +202,7 @@ function ShipmentDialog({ drId, id, onClose }: { drId: number; id: number; onClo
           <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {!data && <Spinner label="Loading shipment..." />}
             {shipment && <div><ShipmentStatusPill status={shipment.status} /> {shipment.receivedCaseCount} of {shipment.caseCount} cases received</div>}
-            {shipment?.shippedAtUtc && <ShippedOn key={shipment.shippedAtUtc} drId={drId} id={id} shippedAtUtc={shipment.shippedAtUtc} canEdit={canEditEquipment} />}
+            {shipment?.shippedAtUtc && <ShippedOn key={shipment.shippedAtUtc} drId={drId} id={id} shippedAtUtc={shipment.shippedAtUtc} canEdit={mayPack} />}
             {draft && shipment?.canSend === false && (
               <MessageBar intent="info" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>
                 The Logistics Fulfillment Center is packing this shipment. You can receive it once it ships.

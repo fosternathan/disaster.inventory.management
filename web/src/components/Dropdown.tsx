@@ -23,7 +23,7 @@ function optionText(option: ReactElement<{ text?: string; children?: ReactNode }
   return parts.join('');
 }
 
-export function Dropdown({ children, value, onChange, onOpenChange, onOptionSelect, input, ...rest }: DropdownProps) {
+export function Dropdown({ children, value, onChange, onOpenChange, onOptionSelect, input, selectedOptions, multiselect, ...rest }: DropdownProps) {
   // null = the user has not typed; show the selected value. Otherwise show what they typed and filter by it.
   const [query, setQuery] = useState<string | null>(null);
   const needle = query?.trim().toLowerCase() ?? '';
@@ -36,14 +36,35 @@ export function Dropdown({ children, value, onChange, onOpenChange, onOptionSele
     : children;
   const hasOptions = Children.toArray(shown).some((child) => isValidElement(child) && child.type === Option);
 
+  // What Enter or Tab picks while something is typed: an option starting with it, else the first one containing it.
+  type OptionElement = ReactElement<{ text?: string; value?: string; disabled?: boolean; children?: ReactNode }>;
+  const matches = needle
+    ? Children.toArray(shown).filter((child): child is OptionElement => isValidElement(child) && child.type === Option && !(child as OptionElement).props.disabled)
+    : [];
+  const best = matches.find((o) => optionText(o).toLowerCase().startsWith(needle)) ?? matches[0];
+
   const inputSlot = typeof input === 'object' && input !== null ? input : {};
 
   return (
     <Combobox
       {...rest}
+      multiselect={multiselect}
+      selectedOptions={selectedOptions}
       value={query ?? value}
       input={{
         ...inputSlot,
+        onKeyDownCapture: (e) => {
+          if (!best || (e.key !== 'Enter' && e.key !== 'Tab')) return;
+          const optionValue = best.props.value ?? optionText(best);
+          const chosen = selectedOptions ?? [];
+          // A list that takes several only ever adds this way, so a second press cannot undo the first.
+          const next = multiselect ? (chosen.includes(optionValue) ? chosen : [...chosen, optionValue]) : [optionValue];
+          // Ours is the pick: Fluent must not also take whichever option it had highlighted. Tab still moves on.
+          e.stopPropagation();
+          if (e.key === 'Enter') e.preventDefault();
+          setQuery(null);
+          onOptionSelect?.(e, { optionValue, optionText: optionText(best), selectedOptions: next });
+        },
         onFocus: (e) => {
           // Select the current text so typing replaces it.
           e.currentTarget.select();

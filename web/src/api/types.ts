@@ -306,6 +306,8 @@ export interface InventoryItem {
   inWarehouse?: boolean;
   /** False when the signed-in user may not edit or retire this item (a DR user, for an item in a warehouse). Absent means yes. */
   canModify?: boolean;
+  canRetire?: boolean;
+  maintenanceNote?: string;
   /** What goes with this item, comma separated. */
   accessories?: string;
 }
@@ -488,6 +490,7 @@ export interface CaseDetail {
   locationName: string;
   atLogisticsCenter: boolean;
   isSealed: boolean;
+  isBox?: boolean;
   drNumber: string;
   items: CaseContent[];
 }

@@ -37,7 +37,7 @@ function toForm(i: InventoryItem): UpsertInventoryItem {
 
 export function InventoryPage() {
   const { dr, notice } = useRequiredDr();
-  const { canEditEquipment: roleCanEdit } = useAuth();
+  const { canEditEquipment: roleCanEdit, user } = useAuth();
   // A DR user may also be limited on this DR: without the Inventory permission they can view but not change.
   const currentDr = useCurrentDr();
   const all = currentDr?.allSelected ?? false;
@@ -45,8 +45,8 @@ export function InventoryPage() {
   // In the All DRs view a row is changed in its own DR, and a new item asks which DR it is for. The API checks each there.
   const canChange = roleCanEdit && (all || access.data?.inventory !== false);
   const drId = dr?.id ?? 0;
-  // The roles that can look across every DR (Admin and Logistics Fulfillment) may also read an item's history.
-  const canSeeHistory = !!currentDr?.canViewAll;
+  // Admin, Logistics Fulfillment and DR users may read an item's history.
+  const canSeeHistory = !!currentDr?.canViewAll || user?.role === 'DrUser';
   const [historyOf, setHistoryOf] = useState<InventoryItem | null>(null);
   const [status, setStatus] = useState<ItemStatus | ''>('');
   const [search, setSearch] = useState('');
@@ -137,19 +137,21 @@ export function InventoryPage() {
                 {canSeeHistory && (
                   <Tooltip content={`History of ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<HistoryRegular />} onClick={() => setHistoryOf(i)} /></Tooltip>
                 )}
-                {canChange && i.canModify !== false && (
+                {canChange && i.canModify !== false && i.canRetire !== false && (
                   <Tooltip content={`Edit ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); setEditing({ drId: i.disasterResponseId, id: i.id, form: toForm(i) }); }} /></Tooltip>
                 )}
                 {canChange && i.status === 'InStock' && !i.parentCaseId && (
                   <Tooltip content={`Move ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<ArrowRedoRegular />} onClick={() => { move.reset(); setMoveTo(null); setMoving(i); }} /></Tooltip>
                 )}
-                {!canChange ? null : i.canModify !== false ? (
+                {!canChange ? null : i.canModify !== false && i.canRetire !== false ? (
                   <Tooltip content={i.isActive ? `Retire ${i.itemNumber}` : `Bring back ${i.itemNumber}`} relationship="label">
                     <Button appearance="subtle" icon={i.isActive ? <ArchiveRegular /> : <ArrowUndoRegular />} disabled={setActive.isPending} onClick={() => setActive.mutate({ drId: i.disasterResponseId, id: i.id, active: !i.isActive })} />
                   </Tooltip>
                 ) : (
-                  <Tooltip content="This item is in a warehouse: only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it." relationship="label">
-                    <span aria-label={`${i.itemNumber} is in a warehouse`} style={{ display: 'inline-flex', alignItems: 'center', padding: '0 8px' }}><LockClosedRegular /></span>
+                  <Tooltip content={i.canModify === false
+                    ? 'This item is in a warehouse: only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it.'
+                    : 'National equipment: only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it.'} relationship="label">
+                    <span aria-label={i.canModify === false ? `${i.itemNumber} is in a warehouse` : `${i.itemNumber} is national equipment`} style={{ display: 'inline-flex', alignItems: 'center', padding: '0 8px' }}><LockClosedRegular /></span>
                   </Tooltip>
                 )}
               </div>

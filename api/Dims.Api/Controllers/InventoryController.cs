@@ -41,10 +41,14 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         Db.InventoryItems.Count(c => c.ParentCaseId == i.Id),
         i.CreatedAtUtc, i.CreatedBy, i.ModifiedAtUtc, i.ModifiedBy, null,
         i.Location != null && i.Location.IsLogisticsCenter,
-        !(drUser && i.Location != null && i.Location.IsLogisticsCenter), i.Accessories));
+        !(drUser && i.Location != null && i.Location.IsLogisticsCenter), i.Accessories,
+        // National equipment (a national vendor, or kept at the center) is not a DR user's to retire.
+        !(drUser && ((i.Location != null && i.Location.IsLogisticsCenter) || (i.Vendor != null && i.Vendor.DisasterResponseId == null))), i.MaintenanceNote));
     }
 
     private const string NotYourItemMessage = "This item is in a warehouse. Only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it.";
+
+    private const string NationalItemMessage = "This is national equipment (it came from a national vendor). Only Logistics Fulfillment staff, Full Access or an Admin can edit it, retire it or bring it back.";
 
     /// <summary>True when the signed-in role is a DR user and did not add the item.</summary>
     private async Task<bool> LockedForRoleAsync(int id, CancellationToken ct) =>
@@ -144,6 +148,8 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         var entity = await Db.InventoryItems.FirstOrDefaultAsync(i => i.Id == id && i.DisasterResponseId == drId, ct);
         if (entity is null) return NotFound();
         if (await LockedForRoleAsync(id, ct)) return StatusCode(StatusCodes.Status403Forbidden, NotYourItemMessage);
+        if (IsDrUser && !(await Project(Db.InventoryItems.AsNoTracking().Where(i => i.Id == id)).Select(d => d.CanRetire).FirstAsync(ct)))
+            return StatusCode(StatusCodes.Status403Forbidden, NationalItemMessage);
         var number = Clean(dto.ItemNumber);
         if (await Db.InventoryItems.AnyAsync(i => i.DisasterResponseId == drId && i.ItemNumber == number && i.Id != id, ct))
             return Conflict($"Item number {number} already exists in this Disaster Response.");
@@ -211,6 +217,8 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         var entity = await Db.InventoryItems.FirstOrDefaultAsync(i => i.Id == id && i.DisasterResponseId == drId, ct);
         if (entity is null) return NotFound();
         if (await LockedForRoleAsync(id, ct)) return StatusCode(StatusCodes.Status403Forbidden, NotYourItemMessage);
+        if (IsDrUser && !(await Project(Db.InventoryItems.AsNoTracking().Where(i => i.Id == id)).Select(d => d.CanRetire).FirstAsync(ct)))
+            return StatusCode(StatusCodes.Status403Forbidden, NationalItemMessage);
         if (!active && entity.Status is ItemStatus.Issued or ItemStatus.InTransit) return Conflict("An item that is issued or in transit cannot be retired.");
         if (!active && await Db.InventoryItems.AnyAsync(c => c.ParentCaseId == id && c.IsActive, ct)) return Conflict("This case still holds items. Unpack them first.");
 

@@ -283,6 +283,14 @@ describe('LocationsPage', () => {
 })
 
 describe('InventoryPage cases', () => {
+  it('offers no retiring of national equipment to a DR user', () => {
+    mocks.inventory = [item({ canRetire: false })]
+    wrap(<InventoryPage />)
+    expect(screen.getByLabelText('E547-0001 is national equipment')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit E547-0001' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retire E547-0001' })).not.toBeInTheDocument()
+  })
+
   const box = { id: 9, itemNumber: 'VZN-C01', description: 'Verizon case', status: 'InStock', locationName: 'HQ', isSealed: true, items: [] }
 
   it('opens a case from its row, and by scanning its number', async () => {

@@ -91,6 +91,8 @@ public class IssueControllerTests
     {
         var w = await SeededAsync();
         var phone = await w.Item("VZN-0105");
+        phone.ParentCaseId = null;
+        await w.Db.SaveChangesAsync();
         var laptop = await w.Item(LaptopWithSerial);
         Assert.Equal(400, StatusOf(await w.Issues().Issue(w.Dr, w.Issue([phone.Id], null), default)));
         var issued = ValueOf(await w.Issues().Issue(w.Dr, w.Issue([laptop.Id], null), default));

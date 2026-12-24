@@ -293,6 +293,10 @@ test.describe('Shipping and receiving', () => {
       const found = (await (await api(request, 'DrUser').get(`/disaster-responses/${s.dr}/shipments/by-tracking?number=E2E-LFC-${tag}`)).json()) as { shipmentId: number };
       const inbound = (await (await api(request, 'DrUser').get(`/disaster-responses/${s.dr}/shipments/${found.shipmentId}`)).json()) as { shipment: { status: string; canReceive: boolean; isInbound: boolean } };
       expect(inbound.shipment).toMatchObject({ status: 'InTransit', canReceive: true, isInbound: true });
+      // Scenario 144: the DR it is going to cannot rewrite when the center sent it.
+      const shipDate = { shipDate: new Date().toISOString().slice(0, 10) };
+      expect((await api(request, 'DrUser').put(`/disaster-responses/${s.dr}/shipments/${found.shipmentId}/ship-date`, shipDate)).status()).toBe(403);
+      expect((await api(request, 'Logistics').put(`/disaster-responses/${s.dr}/shipments/${found.shipmentId}/ship-date`, shipDate)).status()).toBe(200);
     });
   }
 
@@ -352,6 +356,9 @@ test.describe('Shipping and receiving', () => {
       await page.getByRole('button', { name: 'Pack a new box' }).click();
       const number = (await page.getByText(/is ready\. Write that number on the box\./).textContent())!.split(' ')[0];
       await page.getByRole('button', { name: 'Next' }).click();
+      // Scenario 145: a cardboard box has no seal to vouch for what is in it.
+      await expect(page.getByLabel('Scan each item in the case')).toBeVisible();
+      await expect(page.getByLabel('The seal on this case has not been broken')).toHaveCount(0);
       await page.getByLabel('Scan each item in the case').fill(`E2E-${tag}-2`);
       await page.keyboard.press('Enter');
       await page.screenshot({ path: `test-results/box-${width}.png` });

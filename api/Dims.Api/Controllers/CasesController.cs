@@ -28,7 +28,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
 
     private async Task<List<CaseDto>> ToDtosAsync(IQueryable<InventoryItem> query, CancellationToken ct)
     {
-        var cases = await query.AsNoTracking().Include(i => i.Location).Include(i => i.DisasterResponse).Include(i => i.ParentCase).OrderBy(i => i.ItemNumber).ToListAsync(ct);
+        var cases = await query.AsNoTracking().Include(i => i.Location).Include(i => i.DisasterResponse).Include(i => i.ParentCase).Include(i => i.ItemType).OrderBy(i => i.ItemNumber).ToListAsync(ct);
         var ids = cases.Select(c => c.Id).ToList();
         var contents = (await Db.InventoryItems.AsNoTracking().Include(i => i.ItemType)
                 .Where(i => i.ParentCaseId != null && ids.Contains(i.ParentCaseId.Value) && i.IsActive && i.Status != ItemStatus.ReturnedToVendor)
@@ -37,7 +37,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         return cases.Select(c => new CaseDto(c.Id, c.ItemNumber, c.Description, c.SerialNumber, c.Status.ToString(), c.LocationId, c.Location?.Name ?? "",
             c.Location?.IsLogisticsCenter ?? false, c.IsSealed, c.DisasterResponse?.DrNumber ?? "",
             contents[c.Id].Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote,
-                i.ItemType!.IsCase)).ToList(), c.ParentCaseId, c.ParentCase?.ItemNumber)).ToList();
+                i.ItemType!.IsCase)).ToList(), c.ParentCaseId, c.ParentCase?.ItemNumber, c.ItemType?.Name == CaseFit.BoxTypeName)).ToList();
     }
 
     [HttpGet]

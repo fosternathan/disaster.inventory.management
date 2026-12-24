@@ -105,6 +105,15 @@ describe('SendWizard', () => {
     expect(mocks.print).toHaveBeenCalledWith(7, 9)
   })
 
+  it('offers no unbroken seal for a cardboard box', async () => {
+    mocks.lookup.mockResolvedValue(box({ isBox: true }))
+    const user = userEvent.setup()
+    await toContents(user)
+
+    expect(screen.queryByLabelText('The seal on this case has not been broken')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Scan each item in the case')).toBeInTheDocument()
+  })
+
   it('only asks for a confirmation when the seal has not been broken', async () => {
     const user = userEvent.setup()
     await toContents(user)

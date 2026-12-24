@@ -335,6 +335,21 @@ public class ShipmentControllerTests
     }
 
     [Fact]
+    public async Task Scenario_144_only_the_sending_side_changes_a_ship_date()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var membership = await db.DisasterResponseUsers.Where(m => m.DisasterResponseId == tornado)
+            .Where(m => db.AppUsers.Any(u => u.Email == m.UserEmail && u.Role == AppRole.DrUser)).FirstAsync();
+        var drUser = Shipments(db, AppRole.DrUser, membership.UserEmail);
+        var lfc = await LfcIdAsync(db);
+        var fromCenter = await db.Shipments.FirstAsync(s => s.DisasterResponseId == tornado && s.FromLocationId == lfc && s.ShippedAtUtc != null);
+        var day = new ShipDateDto(DateOnly.FromDateTime(fromCenter.ShippedAtUtc!.Value));
+
+        Assert.Equal(403, StatusOf(await drUser.SetShipDate(tornado, fromCenter.Id, day, default)));
+        Assert.Equal(200, StatusOf(await Shipments(db, AppRole.Logistics).SetShipDate(tornado, fromCenter.Id, day, default)));
+    }
+
+    [Fact]
     public async Task Scenario_106_the_center_sends_from_its_stock_and_the_equipment_becomes_the_receiving_DRs()
     {
         var (db, tornado, wildfire) = await SeededAsync();

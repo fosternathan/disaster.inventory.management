@@ -96,13 +96,15 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
         }
 
         var ids = dto.ItemIds.Distinct().ToList();
-        var chosen = await Db.InventoryItems.Include(i => i.ItemType).Include(i => i.Location)
+        var chosen = await Db.InventoryItems.Include(i => i.ItemType).Include(i => i.Location).Include(i => i.ParentCase)
             .Where(i => ids.Contains(i.Id) && i.DisasterResponseId == drId).ToListAsync(ct);
         if (chosen.Count != ids.Count) return BadRequest("Choose items in this Disaster Response.");
         foreach (var item in chosen)
         {
             if (!item.IsActive) return Conflict($"{item.ItemNumber} is retired.");
             if (item.Status != ItemStatus.InStock) return Conflict($"{item.ItemNumber} is not in stock.");
+            // It comes out of its case first, by opening the case; a whole case is still issued with what is in it.
+            if (item.ParentCase is { } holder) return Conflict($"{item.ItemNumber} is in case {holder.ItemNumber}. Open the case and take it out before issuing it.");
         }
 
         // A case takes its contents with it (legacy: the "issued as contents of" records).

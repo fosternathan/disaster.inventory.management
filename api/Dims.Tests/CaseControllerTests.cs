@@ -231,6 +231,62 @@ public class CaseControllerTests
         Assert.Equal((int?)inner.Id, (await ItemAsync(db, PhoneInTheInnerCase)).ParentCaseId);
     }
 
+    [Fact]
+    public async Task Scenario_140_a_packed_item_is_issued_only_after_it_is_taken_out()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var box = await ItemAsync(db, MixedBox);
+        var scanner = await ItemAsync(db, "BAR-0001");
+        var person = await db.Staff.Where(s => s.DisasterResponseId == tornado && s.FirstName == "Alex").Select(s => s.Id).SingleAsync();
+        var request = new IssueItemsDto([scanner.Id], box.LocationId!.Value, "DisasterServicesTechnology", "Communications", "ServiceAssociate", person);
+
+        Assert.Equal(409, StatusOf(await Issues(db).Issue(tornado, request, default)));
+        Assert.Equal(ItemStatus.InStock, scanner.Status);
+        ValueOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto([scanner.Id], Sealed: false, Unpack: true), default));
+        Assert.Single(ValueOf(await Issues(db).Issue(tornado, request, default)));
+    }
+
+    [Fact]
+    public async Task Scenario_141_an_emptied_case_still_moves_and_ships()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var box = await ItemAsync(db, MixedBox);
+        var lfc = await db.Locations.Where(l => l.IsLogisticsCenter).Select(l => l.Id).SingleAsync();
+        var elsewhere = await db.Locations.Where(l => l.DisasterResponseId == tornado && l.Id != box.LocationId && l.DateClosed == null).Select(l => l.Id).FirstAsync();
+        var held = await db.InventoryItems.Where(i => i.ParentCaseId == box.Id).Select(i => i.Id).ToListAsync();
+        ValueOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto(held, Sealed: false, Unpack: true), default));
+
+        Assert.Equal(elsewhere, ValueOf(await Inventory(db).Move(tornado, box.Id, new MoveItemDto(elsewhere), default)).LocationId);
+        var draft = ValueOf(await Shipments(db).Create(tornado, new CreateShipmentDto(elsewhere, lfc, [new ShipCaseDto(box.Id, "794600009902", "FedEx")]), default));
+        var sent = ValueOf(await Shipments(db).Ship(tornado, draft.Shipment.Id, new ShipShipmentDto(null, [new ShipCaseContentsDto(draft.Cases[0].Id, [])]), default));
+        Assert.Empty(sent.Cases[0].Items);
+        Assert.Equal(ItemStatus.InTransit, box.Status);
+    }
+
+    [Fact]
+    public async Task Scenario_142_a_DR_user_retires_only_what_belongs_to_the_DR_alone()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var national = await db.InventoryItems.SingleAsync(i => i.DisasterResponseId == tornado && i.ItemNumber == "RTV-0001");
+        national.ParentCaseId = null;
+        var own = await db.InventoryItems.SingleAsync(i => i.DisasterResponseId == tornado && i.ItemNumber == LaptopWithSerial);
+        own.VendorId = await db.Vendors.Where(v => v.DisasterResponseId == tornado).Select(v => v.Id).FirstAsync();
+        await db.SaveChangesAsync();
+        var current = new TestCurrentUser(AppRole.DrUser, "dr.user@example.org");
+        var drUser = new InventoryController(db, new DrAccessScope(db, current), current, NullLogger<InventoryController>.Instance);
+
+        Assert.Equal(403, StatusOf(await drUser.Retire(tornado, national.Id, default)));
+        Assert.True(national.IsActive);
+        Assert.False(ValueOf(await drUser.GetById(tornado, national.Id, default)).CanRetire);
+        var edit = new UpsertInventoryItemDto(national.ItemNumber, national.ItemTypeId, Description: "Changed", LocationId: national.LocationId);
+        Assert.Equal(403, StatusOf(await drUser.Update(tornado, national.Id, edit, default)));
+        // Its history is theirs to read, though.
+        var history = new ItemHistoryController(db, new DrAccessScope(db, current), current);
+        Assert.NotEmpty(ValueOf(await history.Get(tornado, national.Id, default)));
+        Assert.False(ValueOf(await drUser.Retire(tornado, own.Id, default)).IsActive);
+        Assert.False(ValueOf(await Inventory(db).Retire(tornado, national.Id, default)).IsActive);
+    }
+
     private static Task<InventoryItem> ItemAsync(ApplicationDbContext db, string number) => db.InventoryItems.SingleAsync(i => i.ItemNumber == number);
 
     [Fact]

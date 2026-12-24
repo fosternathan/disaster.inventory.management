@@ -8,7 +8,7 @@ import { matchScan } from './matchScan';
 
 /**
  * Says what is in one case. Packing: every item is scanned (or removed, or a new one scanned in), unless the seal was never
- * broken, when the list is only confirmed; the case is then sealed. Opening: every item is scanned as it comes out of the case,
+ * broken, when the list is only confirmed (a cardboard box has no seal to rely on); the case is then sealed. Opening: every item is scanned as it comes out of the case,
  * which is left empty; anything not scanned becomes missing, once that is confirmed.
  */
 export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: {
@@ -50,7 +50,7 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {save.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
-      {packing && (
+      {packing && !box.isBox && (
         <Checkbox label="The seal on this case has not been broken" checked={intact}
           onChange={(_, d) => { setIntact(!!d.checked); setItems(recorded); setMessage(null); }} />
       )}

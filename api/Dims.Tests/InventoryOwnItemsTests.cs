@@ -42,10 +42,13 @@ public class InventoryWarehouseAccessTests
     }
 
     [Fact]
-    public async Task Scenario_70_a_DR_user_can_edit_retire_and_bring_back_any_item_at_the_DRs_locations()
+    public async Task Scenario_70_a_DR_user_can_edit_retire_and_bring_back_the_DRs_own_items()
     {
         var (db, tornado) = await SeededAsync();
         var item = await LooseItemAsync(db, tornado);
+        // Not from a national vendor, so it belongs to this DR alone.
+        item.VendorId = null;
+        await db.SaveChangesAsync();
         var drUser = Inventory(db, AppRole.DrUser);
 
         Assert.True(ValueOf(await drUser.GetById(tornado, item.Id, default)).CanModify);

@@ -41,10 +41,14 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         Db.InventoryItems.Count(c => c.ParentCaseId == i.Id),
         i.CreatedAtUtc, i.CreatedBy, i.ModifiedAtUtc, i.ModifiedBy, null,
         i.Location != null && i.Location.IsLogisticsCenter,
-        !(drUser && i.Location != null && i.Location.IsLogisticsCenter), i.Accessories));
+        !(drUser && i.Location != null && i.Location.IsLogisticsCenter), i.Accessories,
+        // National equipment (a national vendor, or kept at the center) is not a DR user's to retire.
+        !(drUser && ((i.Location != null && i.Location.IsLogisticsCenter) || (i.Vendor != null && i.Vendor.DisasterResponseId == null))), i.MaintenanceNote));
     }
 
     private const string NotYourItemMessage = "This item is in a warehouse. Only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it.";
+
+    private const string NationalItemMessage = "This is national equipment (it came from a national vendor). Only Logistics Fulfillment staff, Full Access or an Admin can edit it, retire it or bring it back.";
 
     /// <summary>True when the signed-in role is a DR user and did not add the item.</summary>
     private async Task<bool> LockedForRoleAsync(int id, CancellationToken ct) =>
@@ -144,6 +148,8 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         var entity = await Db.InventoryItems.FirstOrDefaultAsync(i => i.Id == id && i.DisasterResponseId == drId, ct);
         if (entity is null) return NotFound();
         if (await LockedForRoleAsync(id, ct)) return StatusCode(StatusCodes.Status403Forbidden, NotYourItemMessage);
+        if (IsDrUser && !(await Project(Db.InventoryItems.AsNoTracking().Where(i => i.Id == id)).Select(d => d.CanRetire).FirstAsync(ct)))
+            return StatusCode(StatusCodes.Status403Forbidden, NationalItemMessage);
         var number = Clean(dto.ItemNumber);
         if (await Db.InventoryItems.AnyAsync(i => i.DisasterResponseId == drId && i.ItemNumber == number && i.Id != id, ct))
             return Conflict($"Item number {number} already exists in this Disaster Response.");
@@ -157,6 +163,10 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
             return Conflict("A case that holds items cannot change its type. Unpack it first.");
 
         if (await ApplyAsync(entity, dto, drId, ct) is { } problem) return BadRequest(problem);
+        // What is in a case goes where the case goes.
+        if (entity.Status == ItemStatus.InStock)
+            foreach (var (child, _) in await CaseTree.InsideAsync(Db.InventoryItems.Where(c => c.Status == ItemStatus.InStock), [id], ct))
+                child.LocationId = entity.LocationId;
         try
         {
             await Db.SaveChangesAsync(ct);
@@ -185,7 +195,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         if (location.DateClosed is not null) return BadRequest("That location is closed.");
 
         entity.LocationId = location.Id;
-        foreach (var child in await Db.InventoryItems.Where(c => c.ParentCaseId == id && c.Status == ItemStatus.InStock).ToListAsync(ct)) child.LocationId = location.Id;
+        foreach (var (child, _) in await CaseTree.InsideAsync(Db.InventoryItems.Where(c => c.Status == ItemStatus.InStock), [id], ct)) child.LocationId = location.Id;
         await Db.SaveChangesAsync(ct);
         logger.LogInformation("Item {ItemId} moved to location {LocationId} by {User}.", id, location.Id, currentUser.UserName);
         return await LoadDtoAsync(id, ct);
@@ -207,6 +217,8 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         var entity = await Db.InventoryItems.FirstOrDefaultAsync(i => i.Id == id && i.DisasterResponseId == drId, ct);
         if (entity is null) return NotFound();
         if (await LockedForRoleAsync(id, ct)) return StatusCode(StatusCodes.Status403Forbidden, NotYourItemMessage);
+        if (IsDrUser && !(await Project(Db.InventoryItems.AsNoTracking().Where(i => i.Id == id)).Select(d => d.CanRetire).FirstAsync(ct)))
+            return StatusCode(StatusCodes.Status403Forbidden, NationalItemMessage);
         if (!active && entity.Status is ItemStatus.Issued or ItemStatus.InTransit) return Conflict("An item that is issued or in transit cannot be retired.");
         if (!active && await Db.InventoryItems.AnyAsync(c => c.ParentCaseId == id && c.IsActive, ct)) return Conflict("This case still holds items. Unpack them first.");
 
@@ -225,10 +237,12 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         InventoryItem? parent = null;
         if (dto.ParentCaseId is { } parentId)
         {
-            if (type.IsCase) return "A case cannot be packed inside another case.";
             parent = await Db.InventoryItems.Include(p => p.ItemType).ThenInclude(t => t!.ValidCases)
                 .FirstOrDefaultAsync(p => p.Id == parentId && p.DisasterResponseId == drId, ct);
             if (parent is null) return "The case must be in this Disaster Response.";
+            if (entity.Id != 0 && (parent.Id == entity.Id
+                || (await CaseTree.AroundAsync(Db.InventoryItems.AsNoTracking(), [parent.ParentCaseId], ct)).Any(c => c.Id == entity.Id)))
+                return "A case cannot go inside itself.";
             if (parent.ItemType is not { IsCase: true }) return "That item is not a case.";
             if (parent.Status != ItemStatus.InStock || !parent.IsActive) return "The case must be in stock.";
             // A type with a list of valid cases only fits those cases (legacy: the case validation in the Inventory form).

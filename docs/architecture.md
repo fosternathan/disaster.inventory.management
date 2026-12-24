@@ -44,7 +44,7 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 | `.../counts` | List, get, start, `scan`, `complete` |
 | `.../issues` | History, `gap`, issue, `return`, `{id}/document` (PDF) and `{id}/document/email` |
 | `.../staff` | People equipment can be issued to: list, add |
-| `.../shipments` | List, get, `by-tracking`, create (send cases or expected cases), `warehouse-cases` (center staff), `ship-date`, `cases/{id}/tracking`, `ship`, `cases/{id}/receive`, `packing-list`, cancel; `.../cases`: list, new box, `lookup`, `candidates`, `contents`; `item-types/{id}/cases` (Admin); `accessories` |
+| `.../shipments` | List, get, `by-tracking`, create (send cases or expected cases), `warehouse-cases` (center staff), `ship-date`, `cases/{id}/tracking`, `ship`, `cases/{id}/receive`, `packing-list`, cancel; `.../cases`: list, get, new box, `lookup`, `candidates`, `contents`; `item-types/{id}/cases` and `/size` (Admin); `accessories` |
 
 Queries must order the entity before projecting to a DTO that contains a correlated count; ordering the DTO does not translate to SQL (the in-memory tests do not show this, the SQL Server tests and e2e do).
 

@@ -245,13 +245,14 @@ public class ShipmentControllerTests
         var phoneCase = await ItemAsync(db, tornado, PhoneCase);
         var laptop = await ItemAsync(db, tornado, LaptopWithSerial);
         var onTruck = await ItemAsync(db, tornado, PartialOnTruckCase);
-        ExpectedCaseDto Expected(string number, int type = 0, string tracking = "794600009201") => new(number, type == 0 ? caseType : type, tracking, "FedEx");
+        ExpectedCaseDto Expected(string number, int type = 0, string tracking = "794600009201") => new(number, type == 0 ? caseType : type, tracking, "FedEx", [new ExpectedItemDto($"{number}-P", phoneType)]);
 
         // Nothing to ship, the same place twice, a closed destination, somebody else's location.
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, hq, [new ShipCaseDto(phoneCase.Id)]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, closed, ExpectedCases: [Expected("X-C1")]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, wildfireHq, [new ShipCaseDto(phoneCase.Id)]), default)));
+        Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [new ExpectedCaseDto("X-C0", caseType, "794600009200", "FedEx")]), default)));
         // Not a case, not in stock, already on a shipment.
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc, [new ShipCaseDto(laptop.Id)]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc, [new ShipCaseDto(onTruck.Id)]), default)));
@@ -260,10 +261,9 @@ public class ShipmentControllerTests
         // A case that is not at the center cannot be sent from it, and expected cases come only from the LFC.
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, [new ShipCaseDto(phoneCase.Id)]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc, ExpectedCases: [Expected("X-C2")]), default)));
-        // Expected cases: the number already exists, the type is not a case, a case inside a case, a duplicate number.
+        // Expected cases: the number already exists, the type is not a case, a duplicate number.
         Assert.Equal(409, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [Expected(PhoneCase)]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [Expected("X-C3", phoneType)]), default)));
-        Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [new("X-C4", caseType, "1", "FedEx", [new ExpectedItemDto("X-I4", caseType)])]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [Expected("X-C5"), Expected("x-c5", tracking: "2")]), default)));
         // The same tracking number on two shipments is a mistake.
         ValueOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [Expected("X-C6", tracking: "794600009203")]), default));
@@ -333,6 +333,21 @@ public class ShipmentControllerTests
         var moved = ValueOf(await Shipments(db).SetShipDate(tornado, id, new ShipDateDto(today.AddDays(-2)), default));
         Assert.Equal(today.AddDays(-2), DateOnly.FromDateTime(moved.Shipment.ShippedAtUtc!.Value));
         Assert.Equal(404, StatusOf(await Shipments(db).SetShipDate(wildfire, id, new ShipDateDto(today), default)));
+    }
+
+    [Fact]
+    public async Task Scenario_144_only_the_sending_side_changes_a_ship_date()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var membership = await db.DisasterResponseUsers.Where(m => m.DisasterResponseId == tornado)
+            .Where(m => db.AppUsers.Any(u => u.Email == m.UserEmail && u.Role == AppRole.DrUser)).FirstAsync();
+        var drUser = Shipments(db, AppRole.DrUser, membership.UserEmail);
+        var lfc = await LfcIdAsync(db);
+        var fromCenter = await db.Shipments.FirstAsync(s => s.DisasterResponseId == tornado && s.FromLocationId == lfc && s.ShippedAtUtc != null);
+        var day = new ShipDateDto(DateOnly.FromDateTime(fromCenter.ShippedAtUtc!.Value));
+
+        Assert.Equal(403, StatusOf(await drUser.SetShipDate(tornado, fromCenter.Id, day, default)));
+        Assert.Equal(200, StatusOf(await Shipments(db, AppRole.Logistics).SetShipDate(tornado, fromCenter.Id, day, default)));
     }
 
     [Fact]

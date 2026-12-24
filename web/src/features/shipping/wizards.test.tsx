@@ -105,6 +105,38 @@ describe('SendWizard', () => {
     expect(mocks.print).toHaveBeenCalledWith(7, 9)
   })
 
+  it('asks before packing fewer than the case holds, and says what stock is left', async () => {
+    mocks.lookup.mockResolvedValue(box({ capacity: 6, spareCases: 0, items: [{ ...item(101, 'P-1'), typeName: 'CELL-VS' }] }))
+    mocks.candidates = [{ ...item(103, 'P-3'), typeName: 'CELL-VS', loose: true }]
+    const user = userEvent.setup()
+    wrap(<SendWizard drId={7} onClose={() => undefined} />)
+    await user.click(screen.getByRole('combobox', { name: /From/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /HQ – Headquarters/, hidden: true }))
+    await user.click(screen.getByRole('combobox', { name: /To/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /LFC/, hidden: true }))
+    await user.click(screen.getByRole('button', { name: 'Next', hidden: true }))
+    await user.type(screen.getByLabelText('Scan a case'), 'VZN-C01{Enter}')
+    await screen.findByText(/Verizon case \(1 item/)
+    await user.click(screen.getByRole('button', { name: 'Next', hidden: true }))
+    await user.type(screen.getByLabelText('Scan each item in the case'), 'P-1{Enter}')
+    await user.click(confirm())
+
+    expect(screen.getByText('VZN-C01 holds 6 and has 1.')).toBeInTheDocument()
+    expect(screen.getByText('1 more that could go in it is still here, with no other empty case of this kind to send it in.')).toBeInTheDocument()
+    expect(mocks.setContents).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Pack it anyway', hidden: true }))
+    expect(mocks.setContents).toHaveBeenCalled()
+  })
+
+  it('offers no unbroken seal for a cardboard box', async () => {
+    mocks.lookup.mockResolvedValue(box({ isBox: true }))
+    const user = userEvent.setup()
+    await toContents(user)
+
+    expect(screen.queryByLabelText('The seal on this case has not been broken')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Scan each item in the case')).toBeInTheDocument()
+  })
+
   it('only asks for a confirmation when the seal has not been broken', async () => {
     const user = userEvent.setup()
     await toContents(user)
@@ -132,6 +164,26 @@ describe('SendWizard', () => {
     await user.type(screen.getByLabelText('Scan each item in the case'), 'P-3{Enter}')
     await user.click(screen.getByRole('button', { name: 'Confirm contents of BOX-0002', hidden: true }))
     expect(mocks.setContents.mock.calls[0][0]).toMatchObject({ caseId: 77, itemIds: [103] })
+  })
+
+  it('refuses a case that is inside another, and suggests what is small enough to pack', async () => {
+    const user = userEvent.setup()
+    wrap(<SendWizard drId={7} onClose={() => undefined} />)
+    await user.click(screen.getByRole('combobox', { name: /From/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /HQ – Headquarters/, hidden: true }))
+    await user.click(screen.getByRole('combobox', { name: /To/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /LFC/, hidden: true }))
+    await user.click(screen.getByRole('button', { name: 'Next', hidden: true }))
+    mocks.lookup.mockResolvedValueOnce(box({ parentCaseNumber: 'BOX-0001' }))
+    await user.type(screen.getByLabelText('Scan a case'), 'VZN-C01{Enter}')
+    expect(await screen.findByText('Case VZN-C01 is inside BOX-0001. Send that one, or take it out first.')).toBeInTheDocument()
+
+    mocks.candidates = [{ ...item(103, 'P-3'), sizeFits: true }, { ...item(104, 'P-4'), sizeFits: false }]
+    await user.type(screen.getByLabelText('Scan a case'), 'VZN-C01{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Next', hidden: true }))
+    expect(screen.getByText('Small enough to go in: P-3.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Scan each item in the case'), 'P-4{Enter}')
+    expect(screen.getByText(/looks too big for this case/)).toBeInTheDocument()
   })
 
   it('refuses a case that is not in stock where the shipment starts', async () => {

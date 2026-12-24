@@ -8,7 +8,6 @@ import { LocationsPage } from '../features/equipment/LocationsPage';
 import { VendorsPage } from '../features/equipment/VendorsPage';
 import { CountsPage } from '../features/equipment/CountsPage';
 import { ShippingPage } from '../features/shipping/ShippingPage';
-import { CasesPage } from '../features/cases/CasesPage';
 import { IssueReturnPage } from '../features/issue/IssueReturnPage';
 import { DrTeamPage } from '../features/disaster-responses/DrTeamPage';
 import { VendorReturnsPage } from '../features/vendor-returns/VendorReturnsPage';
@@ -45,7 +44,8 @@ function equipmentRoutes(vendorReturns: boolean) {
       <Route path="vendors" element={<VendorsPage />} />
       <Route path="counts" element={<CountsPage />} />
       <Route path="shipping-receiving" element={<ShippingPage />} />
-      <Route path="cases" element={<CasesPage />} />
+      {/* Cases are opened from Inventory; old links still land there. */}
+      <Route path="cases" element={<Navigate to="/inventory" replace />} />
       <Route path="issue-return" element={<IssueReturnPage />} />
       {vendorReturns && <Route path="vendor-returns" element={<VendorReturnsPage />} />}
       <Route path="dr-team" element={<DrTeamPage />} />

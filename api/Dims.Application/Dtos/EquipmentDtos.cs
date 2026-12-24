@@ -17,7 +17,8 @@ public record UpsertVendorDto(string Code, string CompanyName, string? AddressLi
 
 public record ItemTypeDto(
     int Id, string Name, string Description, bool IsCase, int ItemGroupId, string ItemGroupName, string? ContainerName, string Prefix,
-    bool NameRequiredForIssue, bool IsActive, List<int> ValidCaseTypeIds);
+    bool NameRequiredForIssue, bool IsActive, List<int> ValidCaseTypeIds,
+    decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null, int? Capacity = null);
 
 public record InventoryItemDto(
     int Id, int DisasterResponseId, string ItemNumber, string AssetNumber, string SerialNumber, string Description,
@@ -25,7 +26,7 @@ public record InventoryItemDto(
     int? ParentCaseId, string? ParentCaseNumber, ItemStatus Status, int? LocationId, string? LocationName, int? VendorId, string? VendorName,
     decimal? PurchasePrice, string ReceivedVia, DateTime? DateInStockUtc, bool IsActive, int ChildCount,
     DateTime CreatedAtUtc, string CreatedBy, DateTime ModifiedAtUtc, string ModifiedBy, string? RowVersion,
-    bool InWarehouse = false, bool CanModify = true, string Accessories = "");
+    bool InWarehouse = false, bool CanModify = true, string Accessories = "", bool CanRetire = true, string MaintenanceNote = "");
 
 /// <summary>Create or edit an item. A new item is in stock: give a location, or a case to pack it in (it then takes the case's location).</summary>
 public record UpsertInventoryItemDto(

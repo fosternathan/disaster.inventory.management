@@ -96,20 +96,21 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
         }
 
         var ids = dto.ItemIds.Distinct().ToList();
-        var chosen = await Db.InventoryItems.Include(i => i.ItemType).Include(i => i.Location)
+        var chosen = await Db.InventoryItems.Include(i => i.ItemType).Include(i => i.Location).Include(i => i.ParentCase)
             .Where(i => ids.Contains(i.Id) && i.DisasterResponseId == drId).ToListAsync(ct);
         if (chosen.Count != ids.Count) return BadRequest("Choose items in this Disaster Response.");
         foreach (var item in chosen)
         {
             if (!item.IsActive) return Conflict($"{item.ItemNumber} is retired.");
             if (item.Status != ItemStatus.InStock) return Conflict($"{item.ItemNumber} is not in stock.");
+            // It comes out of its case first, by opening the case; a whole case is still issued with what is in it.
+            if (item.ParentCase is { } holder) return Conflict($"{item.ItemNumber} is in case {holder.ItemNumber}. Open the case and take it out before issuing it.");
         }
 
         // A case takes its contents with it (legacy: the "issued as contents of" records).
         var caseIds = chosen.Where(i => i.ItemType!.IsCase).Select(i => i.Id).ToList();
-        var contents = await Db.InventoryItems.Include(i => i.ItemType).Include(i => i.Location)
-            .Where(i => i.ParentCaseId != null && caseIds.Contains(i.ParentCaseId.Value) && i.Status == ItemStatus.InStock && i.IsActive && !ids.Contains(i.Id))
-            .ToListAsync(ct);
+        var contents = (await CaseTree.InsideAsync(Db.InventoryItems.Include(i => i.ItemType).Include(i => i.Location)
+            .Where(i => i.Status == ItemStatus.InStock && i.IsActive), caseIds, ct)).Select(d => d.Item).Where(i => !ids.Contains(i.Id)).ToList();
         var all = chosen.Concat(contents).OrderBy(i => i.ItemNumber).ToList();
 
         if (currentUser.Role == AppRole.DrUser && all.FirstOrDefault(i => i.Location is { IsLogisticsCenter: true }) is { } warehoused)
@@ -117,7 +118,9 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
         if (person is null && all.FirstOrDefault(i => i.ItemType!.NameRequiredForIssue) is { } named)
             return BadRequest($"{named.ItemNumber} is a {named.ItemType!.Description}, which must be issued to a named person.");
 
-        var caseNumbers = chosen.Where(i => i.ItemType!.IsCase).ToDictionary(i => i.Id, i => i.ItemNumber);
+        var caseNumbers = all.Where(i => i.ItemType!.IsCase).ToDictionary(i => i.Id, i => i.ItemNumber);
+        // Taking something out of a case breaks its seal, and the seals of the cases around it.
+        foreach (var opened in await CaseTree.AroundAsync(Db.InventoryItems, all.Select(i => i.ParentCaseId).ToList(), ct)) opened.IsSealed = false;
         var comments = Clean(dto.Comments);
         var now = DateTime.UtcNow;
         // What goes out with each item: its ticked accessories, plus anything else typed (for the items chosen, not a case's contents).
@@ -149,8 +152,6 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
             });
             item.Status = ItemStatus.Issued;
             item.LocationId = null;
-            // Taking something out of a case breaks its seal.
-            if (item.ParentCaseId is { } from && await Db.InventoryItems.FirstOrDefaultAsync(i => i.Id == from, ct) is { } opened) opened.IsSealed = false;
             // Issued equipment is in no case; it is packed again when it next goes into one.
             item.ParentCaseId = null;
             item.IsSealed = false;

@@ -55,11 +55,9 @@ public class VendorReturnsController(IApplicationDbContext db, IDrAccessScope sc
             .Select(i => new { i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.VendorId, i.ItemType!.IsCase })
             .ToListAsync(ct);
         var ids = onShelf.Select(i => i.Id).ToList();
-        var contents = await Db.InventoryItems.AsNoTracking()
-            .Where(i => i.ParentCaseId != null && ids.Contains(i.ParentCaseId.Value) && i.IsActive && i.Status != ItemStatus.ReturnedToVendor)
-            .Select(i => new { Case = i.ParentCaseId!.Value, i.Status }).ToListAsync(ct);
+        var contents = await CaseTree.InsideAsync(Db.InventoryItems.AsNoTracking().Where(i => i.IsActive && i.Status != ItemStatus.ReturnedToVendor), ids, ct);
         var shipping = (await Db.ShipmentCases.AsNoTracking().Where(c => ids.Contains(c.CaseItemId) && !c.IsReceived).Select(c => c.CaseItemId).ToListAsync(ct)).ToHashSet();
-        var byCase = contents.ToLookup(c => c.Case, c => c.Status);
+        var byCase = contents.ToLookup(c => c.RootId, c => c.Item.Status);
         return new VendorReturnOptionsDto(methods, onShelf.Select(i => new ReturnableDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.VendorId, i.IsCase,
             byCase[i.Id].Count(), Blocker(shipping.Contains(i.Id), byCase[i.Id].Count(s => s != ItemStatus.InStock)))).ToList());
     }
@@ -96,9 +94,7 @@ public class VendorReturnsController(IApplicationDbContext db, IDrAccessScope sc
         var chosen = await Db.InventoryItems.Include(i => i.ItemType).Include(i => i.ParentCase)
             .Where(i => ids.Contains(i.Id) && i.DisasterResponseId == drId).ToListAsync(ct);
         if (chosen.Count != ids.Count) return BadRequest("Choose items in this Disaster Response.");
-        var contents = await Db.InventoryItems
-            .Where(i => i.ParentCaseId != null && ids.Contains(i.ParentCaseId.Value) && i.IsActive && i.Status != ItemStatus.ReturnedToVendor)
-            .ToListAsync(ct);
+        var contents = await CaseTree.InsideAsync(Db.InventoryItems.Where(i => i.IsActive && i.Status != ItemStatus.ReturnedToVendor), ids, ct);
         var shipping = (await Db.ShipmentCases.AsNoTracking().Where(c => ids.Contains(c.CaseItemId) && !c.IsReceived).Select(c => c.CaseItemId).ToListAsync(ct)).ToHashSet();
 
         foreach (var item in chosen)
@@ -107,16 +103,16 @@ public class VendorReturnsController(IApplicationDbContext db, IDrAccessScope sc
             if (item.Status != ItemStatus.InStock) return Conflict($"{item.ItemNumber} is not in stock.");
             if (item.ParentCase is { } parent) return Conflict($"{item.ItemNumber} is in {parent.ItemNumber}. Return the case, or take it out first.");
             if (item.VendorId is { } own && own != vendor.Id) return Conflict($"{item.ItemNumber} came from a different vendor.");
-            var blocker = Blocker(shipping.Contains(item.Id), contents.Count(c => c.ParentCaseId == item.Id && c.Status != ItemStatus.InStock));
+            var blocker = Blocker(shipping.Contains(item.Id), contents.Count(c => c.RootId == item.Id && c.Item.Status != ItemStatus.InStock));
             if (blocker.Length > 0) return Conflict($"{item.ItemNumber} cannot be returned. {blocker}");
         }
 
         var reason = Clean(dto.Reason);
         var when = date.ToDateTime(TimeOnly.FromDateTime(DateTime.UtcNow), DateTimeKind.Utc);
         var records = new List<VendorReturn>();
-        foreach (var item in chosen.Concat(contents))
+        foreach (var (item, rootId) in chosen.Select(i => (i, i.Id)).Concat(contents))
         {
-            var tracking = lines.GetValueOrDefault(item.Id) ?? lines.GetValueOrDefault(item.ParentCaseId ?? 0) ?? "";
+            var tracking = lines.GetValueOrDefault(rootId) ?? "";
             item.VendorId ??= vendor.Id;
             item.Status = ItemStatus.ReturnedToVendor;
             item.LocationId = null;
@@ -151,10 +147,14 @@ public class VendorReturnsController(IApplicationDbContext db, IDrAccessScope sc
         : null;
 
     /// <summary>The record and, for a case, the records of what went back in it.</summary>
-    private async Task<List<VendorReturn>> WithContentsAsync(int drId, VendorReturn record, CancellationToken ct) =>
-        await Db.VendorReturns.Include(r => r.Item)
-            .Where(r => r.DisasterResponseId == drId && (r.Id == record.Id || (r.Item!.ParentCaseId == record.ItemId && r.ReturnedAtUtc == record.ReturnedAtUtc)))
+    private async Task<List<VendorReturn>> WithContentsAsync(int drId, VendorReturn record, CancellationToken ct)
+    {
+        var inside = (await CaseTree.InsideAsync(Db.InventoryItems.AsNoTracking().Where(i => i.DisasterResponseId == drId), [record.ItemId], ct))
+            .Select(d => d.Item.Id).ToList();
+        return await Db.VendorReturns.Include(r => r.Item)
+            .Where(r => r.DisasterResponseId == drId && (r.Id == record.Id || (inside.Contains(r.ItemId) && r.ReturnedAtUtc == record.ReturnedAtUtc)))
             .ToListAsync(ct);
+    }
 
     /// <summary>Adds or corrects the tracking number, for a label made after the return was recorded.</summary>
     [HttpPut("{id:int}/tracking")]

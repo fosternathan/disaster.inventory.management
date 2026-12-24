@@ -12,6 +12,7 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
         <DialogBody>
           <ThemedDialogTitle>History of {item.itemNumber}</ThemedDialogTitle>
           <DialogContent>
+            {item.maintenanceNote && <p><strong>Current maintenance issue:</strong> {item.maintenanceNote}</p>}
             {isLoading && <Spinner label="Loading history..." />}
             {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load the history.</MessageBarBody></MessageBar>}
             {data?.length === 0 && <span>Nothing is recorded yet.</span>}

@@ -28,7 +28,7 @@ The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Del
 
 ## Ready to return
 
-The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `RTV-C01` has not been opened since it arrived, and `RTV-0001` has a cracked screen noted, for the packing list. `BOX-0001` at the tornado HQ is a cardboard box holding a barcode scanner and a webcam. `VZH5-C01` shows a case that cannot go back.
+The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `RTV-C01` has not been opened since it arrived, and `RTV-0001` has a cracked screen noted, for the packing list. `BOX-0001` at the tornado HQ is a cardboard box holding a barcode scanner, a webcam and a phone case (`VZN-C90`) with a phone in it. A few item types have made-up sizes in inches. `VZH5-C01` shows a case that cannot go back.
 
 ## Training scenario
 

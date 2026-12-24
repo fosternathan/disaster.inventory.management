@@ -24,9 +24,29 @@ A shipment that was created but not shipped shows **Check and ship**, which runs
 
 ## Cases and opening them
 
-Equipment > Cases (`/cases`) lists the DR's cases with their location, status, seal and contents. Scan or type a case number to see inside (including a case on the LFC shelf, for those who send from it). **Open this case** lists what is recorded in it: untick what is not there, which becomes **Missing**; scan in anything extra; note maintenance issues. The case is then **Open** (its seal is broken).
+On Equipment > Inventory each case has an **Open case** icon, and its items are listed under it. Scan or type a case number in **Scan a case to open** to see inside (including a case on the LFC shelf, for those who send from it). **Open this case** lists what is recorded in it. Scan each item as you take it out (scan in anything extra too, and note maintenance issues). Anything not scanned becomes **Missing**, after you tick that it is not in the case. The scanned items are then loose stock at the same location, the case is empty and **Open** (its seal is broken). A case taken out keeps its own contents.
 
 Issuing anything takes it out of its case and marks that case open.
+
+## Cases inside cases
+
+Any case can be packed in another, to any depth, but never inside itself. Case Contents settings limit which case types go in which. The outer case is what moves, ships, is received, returned to a vendor or issued, and everything inside goes with it; issuing takes it all apart. A case that is inside another cannot be sent on its own. Checking a case lists only what is directly in it, so check an inner case from Inventory first. An incoming shipment added by hand can list a case among a case's contents, but not what is inside that one.
+
+## Sizes and suggestions
+
+Admin > **Case Contents** also records each item type's size in inches (for a case, the space inside). The screen shows which cases are big enough for each type, and packing lists what is small enough to go in and warns about something that looks too big. It is a suggestion only: it compares one thing with an empty case, turned any way square to the sides, and does not add up what is already inside. Sizes are per type, so all cardboard boxes share one size. The catalog ships with no sizes; the test data has made-up ones.
+
+## Retiring
+
+A DR user can edit, retire (or bring back) only equipment that belongs to their DR alone: not anything from a national vendor, and not anything kept at the Logistics Fulfillment Center. Logistics Fulfillment staff, Full Access and Admin can change any of it. A DR user can still read the history of any item on their DR: where it has been, maintenance issues, and who it was issued to and received by, on every DR. In any dropdown, type to narrow the list and press Enter or Tab to take the match.
+
+## Ship date and seals
+
+Only the sending side can correct a shipment's ship date: for one sent from the Logistics Fulfillment Center that is Logistics Fulfillment staff, Full Access or an Admin, never the DR receiving it. A cardboard box offers no "seal has not been broken" shortcut, so everything in it is scanned.
+
+## How much goes in a case
+
+A case or box holds at least one item before it can be sealed or shipped; an empty case can still be moved. A case type can say how many items it holds (Case Contents, "How many it holds"). Packing fewer asks for confirmation and says how much matching stock is still on the shelf and how many other empty cases of that kind are there.
 
 ## What fits in a case
 

@@ -9,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Dims.Api.Controllers;
 
 /// <summary>
-/// Everything recorded about one item, across every Disaster Response it has been on. Only for the roles that see every DR (Admin and
-/// Logistics Fulfillment), because an item's past can belong to a DR other than the one it is on now.
+/// Everything recorded about one item, across every Disaster Response it has been on: for Admin, Logistics Fulfillment, and a DR user
+/// for an item that is on one of their DRs now (where it has been, its maintenance issues, and who it was issued to and received by).
 /// </summary>
 [ApiController]
 [Route("api/disaster-responses/{drId:int}/inventory/{id:int}/history")]
@@ -19,7 +19,7 @@ public class ItemHistoryController(IApplicationDbContext db, IDrAccessScope scop
     [HttpGet]
     public async Task<ActionResult<List<ItemEventDto>>> Get(int drId, int id, CancellationToken ct)
     {
-        if (currentUser.Role is not (AppRole.Admin or AppRole.Logistics)) return StatusCode(StatusCodes.Status403Forbidden);
+        if (currentUser.Role is not (AppRole.Admin or AppRole.Logistics or AppRole.DrUser)) return StatusCode(StatusCodes.Status403Forbidden);
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         if (!await Db.InventoryItems.AnyAsync(i => i.Id == id && i.DisasterResponseId == drId, ct)) return NotFound();
 

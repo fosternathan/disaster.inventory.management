@@ -21,5 +21,6 @@ export function lookUpForIssue(number: string, data: { allItems: InventoryItem[]
   if (item.status !== 'InStock') return { problem: `${item.itemNumber} is ${status[item.status] ?? 'not in stock'}, so it cannot be issued.` };
   if (!item.isActive) return { problem: `${item.itemNumber} is inactive, so it cannot be issued.` };
   if (item.canModify === false) return { problem: `${item.itemNumber} is in a warehouse you cannot issue from.` };
+  if (item.parentCaseId) return { problem: `${item.itemNumber} is in case ${item.parentCaseNumber ?? ''}. Open the case from Inventory to take it out before issuing it.` };
   return { item };
 }

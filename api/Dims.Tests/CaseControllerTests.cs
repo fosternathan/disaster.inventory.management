@@ -35,6 +35,18 @@ public class CaseControllerTests
         return new ShipmentsController(db, new DrAccessScope(db, current), current, NullLogger<ShipmentsController>.Instance);
     }
 
+    private static InventoryController Inventory(ApplicationDbContext db)
+    {
+        var current = new TestCurrentUser(AppRole.Admin);
+        return new InventoryController(db, new DrAccessScope(db, current), current, NullLogger<InventoryController>.Instance);
+    }
+
+    private static IssuesController Issues(ApplicationDbContext db)
+    {
+        var current = new TestCurrentUser(AppRole.Admin);
+        return new IssuesController(db, new DrAccessScope(db, current), current, NullLogger<IssuesController>.Instance);
+    }
+
     [Fact]
     public async Task Scenario_130_a_new_box_takes_the_next_number_and_holds_anything()
     {
@@ -69,7 +81,8 @@ public class CaseControllerTests
         await CatalogSeeder.EnsureDefaultsAsync(db);
         Assert.Equal(phoneCase.ItemTypeId, (await db.ItemTypeValidCases.SingleAsync(v => v.ItemTypeId == scanner.ItemTypeId)).CaseItemTypeId);
         // Only item types go in cases, and only case types hold them.
-        Assert.Equal(400, StatusOf(await types.SetCases(phoneCase.ItemTypeId, new ItemTypeCasesDto([]), default)));
+        // A case type can be limited to some cases too.
+        Assert.Equal(204, StatusOf(await types.SetCases(phoneCase.ItemTypeId, new ItemTypeCasesDto([]), default)));
         Assert.Equal(400, StatusOf(await types.SetCases(scanner.ItemTypeId, new ItemTypeCasesDto([scanner.ItemTypeId]), default)));
         Assert.Equal(404, StatusOf(await types.SetCases(999999, new ItemTypeCasesDto([]), default)));
     }
@@ -89,6 +102,201 @@ public class CaseControllerTests
         (await db.LookupValues.SingleAsync(l => l.Name == "Docking Station")).IsActive = false;
         await db.SaveChangesAsync();
         Assert.Equal(409, StatusOf(await list.Add(new NewAccessoryDto("Docking Station"), default)));
+    }
+
+    /// <summary>Packs the barcode scanner's box inside the phone case, so there are two levels.</summary>
+    private static async Task<(InventoryItem Outer, InventoryItem Inner, List<int> Deep)> NestAsync(ApplicationDbContext db, int drId)
+    {
+        var outer = await ItemAsync(db, PhoneCase);
+        var inner = await ItemAsync(db, MixedBox);
+        inner.LocationId = outer.LocationId;
+        var deep = await db.InventoryItems.Where(i => i.ParentCaseId == inner.Id).ToListAsync();
+        foreach (var item in deep) item.LocationId = outer.LocationId;
+        await db.SaveChangesAsync();
+        var held = await db.InventoryItems.Where(i => i.ParentCaseId == outer.Id && i.Status == ItemStatus.InStock).Select(i => i.Id).ToListAsync();
+        ValueOf(await Cases(db).SetContents(drId, outer.Id, new SetCaseContentsDto([.. held, inner.Id], Sealed: true), default));
+        return (outer, inner, deep.Select(i => i.Id).ToList());
+    }
+
+    [Fact]
+    public async Task Scenario_135_a_case_in_a_case_ships_and_arrives_with_everything_inside()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var (outer, inner, deep) = await NestAsync(db, tornado);
+        var shown = ValueOf(await Cases(db).Lookup(tornado, MixedBox, default));
+        Assert.Equal(PhoneCase, shown.ParentCaseNumber);
+        var lfc = await db.Locations.Where(l => l.IsLogisticsCenter).Select(l => l.Id).SingleAsync();
+        var hq = outer.LocationId!.Value;
+
+        Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc, [new ShipCaseDto(inner.Id)]), default)));
+        var draft = ValueOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc, [new ShipCaseDto(outer.Id, "794600009901", "FedEx")]), default));
+        var direct = draft.Cases[0].Items.Select(i => i.ItemId).ToList();
+        Assert.Contains(inner.Id, direct);
+        Assert.DoesNotContain(deep[0], direct);
+
+        var sent = ValueOf(await Shipments(db).Ship(tornado, draft.Shipment.Id, new ShipShipmentDto(null, [new ShipCaseContentsDto(draft.Cases[0].Id, direct)]), default));
+        var lines = sent.Cases[0].Items.Select(i => i.ItemId).ToList();
+        Assert.All(deep, id => Assert.Contains(id, lines));
+        Assert.All(await db.InventoryItems.Where(i => deep.Contains(i.Id)).ToListAsync(), i => Assert.Equal(ItemStatus.InTransit, i.Status));
+
+        ValueOf(await Shipments(db).Receive(tornado, sent.Shipment.Id, sent.Cases[0].Id, new ReceiveCaseDto(lines, null), default));
+        Assert.All(await db.InventoryItems.Where(i => deep.Contains(i.Id)).ToListAsync(), i =>
+        {
+            Assert.Equal((ItemStatus.InStock, (int?)lfc, (int?)inner.Id), (i.Status, i.LocationId, i.ParentCaseId));
+        });
+    }
+
+    [Fact]
+    public async Task Scenario_136_what_is_deep_inside_moves_goes_missing_and_is_issued_with_the_outer_case()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var (outer, inner, deep) = await NestAsync(db, tornado);
+        var elsewhere = await db.Locations.Where(l => l.DisasterResponseId == tornado && l.Id != outer.LocationId && l.DateClosed == null).Select(l => l.Id).FirstAsync();
+        async Task<List<InventoryItem>> Deep() => await db.InventoryItems.Where(i => deep.Contains(i.Id)).ToListAsync();
+
+        ValueOf(await Inventory(db).Move(tornado, outer.Id, new MoveItemDto(elsewhere), default));
+        Assert.All(await Deep(), i => Assert.Equal(elsewhere, i.LocationId));
+
+        // Opening the outer case without finding the inner one loses it and what is in it; finding it brings them back.
+        var held = await db.InventoryItems.Where(i => i.ParentCaseId == outer.Id && i.Id != inner.Id && i.Status == ItemStatus.InStock).Select(i => i.Id).ToListAsync();
+        ValueOf(await Cases(db).SetContents(tornado, outer.Id, new SetCaseContentsDto([.. held], Sealed: false, UnfoundAreMissing: true), default));
+        Assert.All(await Deep(), i => Assert.Equal(ItemStatus.Missing, i.Status));
+        ValueOf(await Cases(db).SetContents(tornado, outer.Id, new SetCaseContentsDto([.. held, inner.Id], Sealed: false), default));
+        Assert.All(await Deep(), i => Assert.Equal((ItemStatus.InStock, (int?)elsewhere), (i.Status, i.LocationId)));
+
+        var issued = ValueOf(await Issues(db).Issue(tornado, new IssueItemsDto([outer.Id], elsewhere, "DisasterServicesTechnology", "Communications", "ServiceAssociate", await db.Staff.Where(s => s.DisasterResponseId == tornado && s.FirstName == "Alex").Select(s => s.Id).FirstAsync()), default));
+        Assert.All(deep, id => Assert.Contains(issued, r => r.ItemId == id));
+        Assert.All(await Deep(), i => Assert.Equal((ItemStatus.Issued, (int?)null), (i.Status, i.ParentCaseId)));
+    }
+
+    [Fact]
+    public async Task Scenario_137_sizes_suggest_what_fits_and_are_checked()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var phoneCase = await ItemAsync(db, PhoneCase);
+        var scanner = await db.InventoryItems.SingleAsync(i => i.DisasterResponseId == tornado && i.ItemNumber == "BAR-0001");
+        var types = new ItemTypesController(db);
+        async Task<int?> Size(int type, decimal? l, decimal? w, decimal? h) => StatusOf(await types.SetSize(type, new ItemTypeSizeDto(l, w, h), default));
+
+        Assert.Equal((int?)204, await Size(phoneCase.ItemTypeId, 12, 9, 4));
+        Assert.Equal((int?)204, await Size(scanner.ItemTypeId, 3, 7, 10));
+        Assert.Equal((int?)204, await types.SetCases(scanner.ItemTypeId, new ItemTypeCasesDto([]), default) is var cleared ? StatusOf(cleared) : null);
+        CaseContentDto Offered(List<CaseContentDto> list) => list.Single(c => c.Id == scanner.Id);
+        scanner.LocationId = phoneCase.LocationId;
+        scanner.ParentCaseId = null;
+        await db.SaveChangesAsync();
+
+        // Turned on its side it goes in; 13 inches long it does not; with no size there is nothing to say.
+        Assert.True(Offered(ValueOf(await Cases(db).Candidates(tornado, phoneCase.Id, default))).SizeFits);
+        await Size(scanner.ItemTypeId, 13, 2, 2);
+        Assert.False(Offered(ValueOf(await Cases(db).Candidates(tornado, phoneCase.Id, default))).SizeFits);
+        await Size(scanner.ItemTypeId, null, null, null);
+        Assert.Null(Offered(ValueOf(await Cases(db).Candidates(tornado, phoneCase.Id, default))).SizeFits);
+
+        Assert.Equal((int?)400, await Size(scanner.ItemTypeId, 1, null, 1));
+        Assert.Equal((int?)400, await Size(scanner.ItemTypeId, 0, 1, 1));
+        Assert.Equal((int?)400, await Size(scanner.ItemTypeId, 501, 1, 1));
+        Assert.Equal((int?)404, await Size(999999, 1, 1, 1));
+    }
+
+    [Fact]
+    public async Task Scenario_138_a_case_is_read_by_its_id_only_by_those_who_may_see_it()
+    {
+        var (db, tornado, wildfire) = await SeededAsync();
+        var box = await ItemAsync(db, PhoneCase);
+        var warehouse = await ItemAsync(db, WarehouseLaptopCase);
+
+        Assert.Equal(PhoneCase, ValueOf(await Cases(db).Get(tornado, box.Id, default)).ItemNumber);
+        Assert.Equal(404, StatusOf(await Cases(db, AppRole.DrUser).Get(wildfire, box.Id, default)));
+        Assert.Equal(404, StatusOf(await Cases(db, AppRole.DrUser).Get(tornado, warehouse.Id, default)));
+        var scanner = await ItemAsync(db, "BAR-0001");
+        Assert.Equal(404, StatusOf(await Cases(db).Get(tornado, scanner.Id, default)));
+    }
+
+    [Fact]
+    public async Task Scenario_139_opening_a_case_takes_out_what_was_scanned_and_loses_the_rest()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var box = await ItemAsync(db, MixedBox);
+        var scanner = await ItemAsync(db, "BAR-0001");
+        var inner = await ItemAsync(db, CaseInTheBox);
+
+        Assert.Equal(400, StatusOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto([scanner.Id], Sealed: true, Unpack: true), default)));
+        var opened = ValueOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto([scanner.Id, inner.Id], Sealed: false, UnfoundAreMissing: true, Unpack: true), default));
+
+        Assert.Empty(opened.Items);
+        Assert.All(new[] { scanner, inner }, i => Assert.Equal((ItemStatus.InStock, (int?)null, box.LocationId), (i.Status, i.ParentCaseId, i.LocationId)));
+        Assert.Equal(ItemStatus.Missing, (await ItemAsync(db, "WEB-0001")).Status);
+        // The case that came out still holds its phone.
+        Assert.Equal((int?)inner.Id, (await ItemAsync(db, PhoneInTheInnerCase)).ParentCaseId);
+    }
+
+    [Fact]
+    public async Task Scenario_140_a_packed_item_is_issued_only_after_it_is_taken_out()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var box = await ItemAsync(db, MixedBox);
+        var scanner = await ItemAsync(db, "BAR-0001");
+        var person = await db.Staff.Where(s => s.DisasterResponseId == tornado && s.FirstName == "Alex").Select(s => s.Id).SingleAsync();
+        var request = new IssueItemsDto([scanner.Id], box.LocationId!.Value, "DisasterServicesTechnology", "Communications", "ServiceAssociate", person);
+
+        Assert.Equal(409, StatusOf(await Issues(db).Issue(tornado, request, default)));
+        Assert.Equal(ItemStatus.InStock, scanner.Status);
+        ValueOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto([scanner.Id], Sealed: false, Unpack: true), default));
+        Assert.Single(ValueOf(await Issues(db).Issue(tornado, request, default)));
+    }
+
+    [Fact]
+    public async Task Scenario_141_an_emptied_case_still_moves_but_does_not_ship()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var box = await ItemAsync(db, MixedBox);
+        var lfc = await db.Locations.Where(l => l.IsLogisticsCenter).Select(l => l.Id).SingleAsync();
+        var elsewhere = await db.Locations.Where(l => l.DisasterResponseId == tornado && l.Id != box.LocationId && l.DateClosed == null).Select(l => l.Id).FirstAsync();
+        var held = await db.InventoryItems.Where(i => i.ParentCaseId == box.Id).Select(i => i.Id).ToListAsync();
+        ValueOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto(held, Sealed: false, Unpack: true), default));
+
+        Assert.Equal(elsewhere, ValueOf(await Inventory(db).Move(tornado, box.Id, new MoveItemDto(elsewhere), default)).LocationId);
+        var draft = ValueOf(await Shipments(db).Create(tornado, new CreateShipmentDto(elsewhere, lfc, [new ShipCaseDto(box.Id, "794600009902", "FedEx")]), default));
+        var refused = await Shipments(db).Ship(tornado, draft.Shipment.Id, new ShipShipmentDto(null, [new ShipCaseContentsDto(draft.Cases[0].Id, [])]), default);
+        Assert.Equal(400, StatusOf(refused));
+        Assert.Equal(ItemStatus.InStock, box.Status);
+        Assert.Equal(400, StatusOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto([], Sealed: true), default)));
+    }
+
+    [Fact]
+    public async Task Scenario_146_every_case_type_in_the_sample_data_has_a_size_and_a_case_says_what_it_holds()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        Assert.False(await db.ItemTypes.AnyAsync(t => t.IsCase && t.LengthInches == null));
+
+        var laptops = ValueOf(await Cases(db).Lookup(tornado, SeedScenarios.ReadyToReturnCase, default));
+        Assert.Equal(6, laptops.Capacity);
+        Assert.All(laptops.Items, i => Assert.NotEmpty(i.TypeName));
+    }
+
+    [Fact]
+    public async Task Scenario_142_a_DR_user_retires_only_what_belongs_to_the_DR_alone()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var national = await db.InventoryItems.SingleAsync(i => i.DisasterResponseId == tornado && i.ItemNumber == "RTV-0001");
+        national.ParentCaseId = null;
+        var own = await db.InventoryItems.SingleAsync(i => i.DisasterResponseId == tornado && i.ItemNumber == LaptopWithSerial);
+        own.VendorId = await db.Vendors.Where(v => v.DisasterResponseId == tornado).Select(v => v.Id).FirstAsync();
+        await db.SaveChangesAsync();
+        var current = new TestCurrentUser(AppRole.DrUser, "dr.user@example.org");
+        var drUser = new InventoryController(db, new DrAccessScope(db, current), current, NullLogger<InventoryController>.Instance);
+
+        Assert.Equal(403, StatusOf(await drUser.Retire(tornado, national.Id, default)));
+        Assert.True(national.IsActive);
+        Assert.False(ValueOf(await drUser.GetById(tornado, national.Id, default)).CanRetire);
+        var edit = new UpsertInventoryItemDto(national.ItemNumber, national.ItemTypeId, Description: "Changed", LocationId: national.LocationId);
+        Assert.Equal(403, StatusOf(await drUser.Update(tornado, national.Id, edit, default)));
+        // Its history is theirs to read, though.
+        var history = new ItemHistoryController(db, new DrAccessScope(db, current), current);
+        Assert.NotEmpty(ValueOf(await history.Get(tornado, national.Id, default)));
+        Assert.False(ValueOf(await drUser.Retire(tornado, own.Id, default)).IsActive);
+        Assert.False(ValueOf(await Inventory(db).Retire(tornado, national.Id, default)).IsActive);
     }
 
     private static Task<InventoryItem> ItemAsync(ApplicationDbContext db, string number) => db.InventoryItems.SingleAsync(i => i.ItemNumber == number);
@@ -160,16 +368,15 @@ public class CaseControllerTests
     }
 
     [Fact]
-    public async Task Scenario_125_a_case_takes_only_stock_on_its_own_shelf_and_never_another_case()
+    public async Task Scenario_125_a_case_takes_only_stock_on_its_own_shelf_and_never_itself()
     {
         var (db, tornado, wildfire) = await SeededAsync();
         var box = await ItemAsync(db, PhoneCase);
-        var otherCase = await ItemAsync(db, ReadyToReturnCase);
         var issued = await db.InventoryItems.FirstAsync(i => i.DisasterResponseId == tornado && i.Status == ItemStatus.Issued);
         var elsewhere = await db.InventoryItems.FirstAsync(i => i.DisasterResponseId == wildfire);
         async Task<int?> Put(int item) => StatusOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto([item], Sealed: false), default));
 
-        Assert.Equal((int?)409, await Put(otherCase.Id));
+        Assert.Equal((int?)409, await Put(box.Id));
         Assert.Equal((int?)409, await Put(issued.Id));
         Assert.Equal((int?)400, await Put(elsewhere.Id));
         Assert.Equal(404, StatusOf(await Cases(db).SetContents(wildfire, box.Id, new SetCaseContentsDto([], Sealed: false), default)));

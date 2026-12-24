@@ -36,6 +36,17 @@ export function useSetItemTypeCases() {
   });
 }
 
+/** An item type's size in inches (inside, for a case); all null clears it. Admin only. */
+export function useSetItemTypeSize() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...size }: { id: number; lengthInches: number | null; widthInches: number | null; heightInches: number | null; capacity?: number | null }) => {
+      await apiClient.put(`/item-types/${id}/size`, size);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['item-types'] }),
+  });
+}
+
 /** `all` (Admin only) lists every Disaster Response's locations, each with its DR number. */
 export function useLocations(drId: number | undefined) {
   return useQuery({

@@ -854,6 +854,9 @@ namespace Dims.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("Capacity")
+                        .HasColumnType("int");
+
                     b.Property<int?>("ContainerId")
                         .HasColumnType("int");
 
@@ -870,6 +873,10 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<decimal?>("HeightInches")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -878,6 +885,10 @@ namespace Dims.Infrastructure.Migrations
 
                     b.Property<int>("ItemGroupId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("LengthInches")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
 
                     b.Property<DateTime>("ModifiedAtUtc")
                         .HasColumnType("datetime2");
@@ -908,6 +919,10 @@ namespace Dims.Infrastructure.Migrations
 
                     b.Property<double?>("Weight")
                         .HasColumnType("float");
+
+                    b.Property<decimal?>("WidthInches")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
 
                     b.HasKey("Id");
 

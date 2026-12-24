@@ -189,6 +189,7 @@ export function UsersPage() {
     { accessorKey: 'email', header: 'Email', size: 240 },
     { accessorKey: 'role', header: 'Role', size: 140, cell: ({ getValue }) => ROLE_LABELS[getValue() as Role] ?? String(getValue()) },
     { accessorKey: 'signInMethod', header: 'Sign-In Method', size: 200, cell: ({ getValue }) => SIGN_IN_METHOD_LABELS[getValue() as SignInMethod] ?? String(getValue()) },
+    { id: 'disasterResponses', accessorFn: (u) => u.disasterResponses ?? '', header: 'Disaster Responses', size: 180 },
     { id: 'status', accessorFn: (u) => (u.isActive ? 'Active' : 'Inactive'), header: 'Status', size: 100 },
     {
       accessorKey: 'lastSignInUtc',
@@ -277,7 +278,7 @@ export function UsersPage() {
           initialSorting={[{ id: 'displayName', desc: false }]}
           gridId="users"
           exportFileName="users.csv"
-          columnOrder={['actions', 'displayName', 'email', 'role', 'signInMethod', 'status', 'lastSignInUtc']}
+          columnOrder={['actions', 'displayName', 'email', 'role', 'signInMethod', 'disasterResponses', 'status', 'lastSignInUtc']}
         />
       )}
 

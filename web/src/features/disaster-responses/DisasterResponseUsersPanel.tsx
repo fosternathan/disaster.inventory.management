@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { AddRegular, DeleteRegular } from '@fluentui/react-icons';
+import { useAuth } from '../../auth/AuthContext';
+import { useUsers } from '../users/users.api';
 import { getErrorMessage } from '../../api/errors';
 import { useDisasterResponseUsers, useSetDisasterResponseUsers, type DrMember } from './disasterResponses.api';
 
 const useStyles = makeStyles({
   panel: { display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '8px' },
-  addRow: { display: 'flex', gap: '8px', alignItems: 'end' },
+  addRow: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'end' },
   grow: { flexGrow: 1, minWidth: 0 },
   list: { display: 'flex', flexDirection: 'column', gap: '4px' },
   item: {
@@ -42,6 +44,10 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
   const save = useSetDisasterResponseUsers();
   const [members, setMembers] = useState<DrMember[]>([]);
   const [draft, setDraft] = useState('');
+  const [name, setName] = useState('');
+  // Only an Admin may see every user, or create one.
+  const { isAdmin } = useAuth();
+  const users = useUsers(isAdmin).data ?? [];
   const [dirty, setDirty] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
 
@@ -57,6 +63,8 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
 
   const normalized = draft.trim().toLowerCase();
   const draftValid = EMAIL.test(normalized);
+  const existing = users.find((u) => u.email.toLowerCase() === normalized);
+  const isNew = isAdmin && draftValid && !existing;
   const change = (email: string, patch: Partial<DrMember>) => {
     setMembers((all) => all.map((m) => (m.email === email ? { ...m, ...patch } : m)));
     setDirty(true);
@@ -64,9 +72,10 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
   const add = () => {
     if (!draftValid) return;
     if (!members.some((m) => m.email === normalized)) {
-      setMembers([...members, { email: normalized, isLead: false, canInventory: true, canShip: true, canReceive: true, canIssue: true }].sort((a, b) => a.email.localeCompare(b.email)));
+      setMembers([...members, { email: normalized, name: existing?.displayName ?? name.trim(), isLead: false, canInventory: true, canShip: true, canReceive: true, canIssue: true }].sort((a, b) => a.email.localeCompare(b.email)));
     }
     setDraft('');
+    setName('');
     setDirty(true);
   };
 
@@ -78,7 +87,7 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
       <Text>
         These DR users can work the equipment screens for this Disaster Response, and only for the Disaster Responses they are on. Tick what each
         person may do here. The DR Lead can do everything and can add and remove people and change their permissions. They also need the DR User
-        role on the Users page.
+        role on the Users page. An Admin adding an email that has no account yet enters the person's name, which creates it.
       </Text>
       <div className={styles.addRow}>
         <Field label="User email" className={styles.grow} validationMessage={draft && !draftValid ? 'Enter a valid email address' : undefined}>
@@ -86,6 +95,7 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
             ref={emailInput}
             value={draft}
             type="email"
+            list="dr-user-emails"
             placeholder="name@example.org"
             onChange={(_, d) => setDraft(d.value)}
             onKeyDown={(e) => {
@@ -96,7 +106,15 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
             }}
           />
         </Field>
-        <Button icon={<AddRegular />} disabled={!draftValid} onClick={add}>Add</Button>
+        {isNew && (
+          <Field label="Name (new user)" className={styles.grow}>
+            <Input value={name} maxLength={200} onChange={(_, d) => setName(d.value)} />
+          </Field>
+        )}
+        <Button icon={<AddRegular />} disabled={!draftValid || (isNew && !name.trim())} onClick={add}>Add</Button>
+        <datalist id="dr-user-emails">
+          {users.filter((u) => u.role === 'DrUser').map((u) => <option key={u.id} value={u.email}>{u.displayName}</option>)}
+        </datalist>
       </div>
       {members.length === 0 ? (
         <MessageBar intent="info"><MessageBarBody>No DR users are assigned to this Disaster Response.</MessageBarBody></MessageBar>
@@ -104,7 +122,7 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
         <div className={styles.list} role="list" aria-label="Assigned DR users">
           {members.map((m) => (
             <div key={m.email} className={styles.item} role="listitem">
-              <Text>{m.email}</Text>
+              <Text>{m.name ? `${m.name} (${m.email})` : m.email}</Text>
               <div className={styles.flags}>
                 <Checkbox label="DR Lead" checked={m.isLead} onChange={(_, d) => change(m.email, { isLead: Boolean(d.checked) })} aria-label={`${m.email} is DR Lead`} />
                 {PERMISSIONS.map((p) => (

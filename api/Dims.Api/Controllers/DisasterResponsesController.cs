@@ -1,3 +1,4 @@
+using Dims.Infrastructure.Services;
 using Dims.Domain.Enums;
 using Dims.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -25,14 +26,16 @@ public class DisasterResponsesController : ControllerBase
     private readonly ICurrentUserService _currentUser;
     private readonly IDrAccessScope _scope;
     private readonly ILogger<DisasterResponsesController> _logger;
+    private readonly SecurityEventLog? _securityLog;
 
     // The logger is optional so unit tests can construct the controller without one; DI always supplies it.
-    public DisasterResponsesController(IApplicationDbContext db, ICurrentUserService currentUser, IDrAccessScope scope, ILogger<DisasterResponsesController>? logger = null)
+    public DisasterResponsesController(IApplicationDbContext db, ICurrentUserService currentUser, IDrAccessScope scope, ILogger<DisasterResponsesController>? logger = null, SecurityEventLog? securityLog = null)
     {
         _db = db;
         _currentUser = currentUser;
         _scope = scope;
         _logger = logger ?? NullLogger<DisasterResponsesController>.Instance;
+        _securityLog = securityLog;
     }
 
     [HttpGet]
@@ -126,7 +129,8 @@ public class DisasterResponsesController : ControllerBase
         if (!await _db.DisasterResponses.AnyAsync(d => d.Id == id, ct)) return NotFound();
         if (await CanManageUsersAsync(id, ct) is { } refusal) return refusal;
         var members = await _db.DisasterResponseUsers.AsNoTracking().Where(u => u.DisasterResponseId == id)
-            .OrderBy(u => u.UserEmail).Select(u => new DrMemberDto(u.UserEmail, u.IsLead, u.CanInventory, u.CanShip, u.CanReceive, u.CanIssue)).ToListAsync(ct);
+            .OrderBy(u => u.UserEmail).Select(u => new DrMemberDto(u.UserEmail, u.IsLead, u.CanInventory, u.CanShip, u.CanReceive, u.CanIssue,
+                _db.AppUsers.Where(a => a.Email == u.UserEmail).Select(a => a.DisplayName).FirstOrDefault() ?? "")).ToListAsync(ct);
         return new DisasterResponseUsersDto(members);
     }
 
@@ -165,9 +169,28 @@ public class DisasterResponsesController : ControllerBase
             member.CanIssue = m.CanIssue;
         }
 
+        // An Admin naming someone who has no account yet creates one, so they can sign in. A DR Lead cannot create accounts.
+        var emails = wanted.Select(m => m.Email).ToList();
+        var names = await _db.AppUsers.Where(u => emails.Contains(u.Email)).ToDictionaryAsync(u => u.Email, u => u.DisplayName, ct);
+        var created = new List<AppUser>();
+        if (_currentUser.IsAdmin)
+        {
+            foreach (var m in wanted.Where(m => !names.ContainsKey(m.Email) && !string.IsNullOrWhiteSpace(m.Name)))
+            {
+                var name = m.Name!.Trim();
+                if (name.Length > 200) return BadRequest("Enter a name of up to 200 characters.");
+                created.Add(new AppUser { Email = m.Email, DisplayName = name, Role = AppRole.DrUser, IsActive = true, SignInMethod = SignInMethod.Email });
+                names[m.Email] = name;
+            }
+            _db.AppUsers.AddRange(created);
+        }
+
         await _db.SaveChangesAsync(ct);
+        foreach (var user in created.Where(_ => _securityLog is not null))
+            await _securityLog!.RecordAsync(SecurityEvents.UserAdded, SecurityEvents.OutcomeSuccess, user.Email, _currentUser.UserName,
+                $"Added as DrUser from the Disaster Response {id} user list", HttpContext?.Connection.RemoteIpAddress?.ToString(), ct);
         _logger.LogInformation("Disaster Response {DisasterResponseId} users set to {Count} by {User}.", id, wanted.Count, _currentUser.UserName);
-        return new DisasterResponseUsersDto(wanted.OrderBy(m => m.Email).Select(m => new DrMemberDto(m.Email, m.IsLead, m.CanInventory, m.CanShip, m.CanReceive, m.CanIssue)).ToList());
+        return new DisasterResponseUsersDto(wanted.OrderBy(m => m.Email).Select(m => new DrMemberDto(m.Email, m.IsLead, m.CanInventory, m.CanShip, m.CanReceive, m.CanIssue, names.GetValueOrDefault(m.Email) ?? "")).ToList());
     }
 
     /// <summary>Null when the signed-in user is an Admin or this DR's Lead; otherwise the refusal (404 for a DR they cannot reach).</summary>

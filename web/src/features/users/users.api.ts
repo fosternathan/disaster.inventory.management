@@ -15,6 +15,8 @@ export const SIGN_IN_METHOD_LABELS: Record<SignInMethod, string> = {
 
 /** A person who may sign in to the Disaster Inventory Management System, as the Users page shows them. */
 export interface AppUser {
+  /** The DR numbers they are on. */
+  disasterResponses?: string;
   id: number;
   email: string;
   displayName: string;

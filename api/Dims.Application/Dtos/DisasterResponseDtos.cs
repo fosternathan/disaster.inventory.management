@@ -16,7 +16,7 @@ public record UpsertDisasterResponseDto(
     string? LocationZip = null, string? IncomingFax = null, string? RowVersion = null);
 
 /// <summary>One person on a Disaster Response: their sign-in email, whether they are the DR Lead, and what they may do on it.</summary>
-public record DrMemberDto(string Email, bool IsLead, bool CanInventory, bool CanShip, bool CanReceive, bool CanIssue);
+public record DrMemberDto(string Email, bool IsLead, bool CanInventory, bool CanShip, bool CanReceive, bool CanIssue, string Name = "");
 
 /// <summary>The people assigned to a Disaster Response, with their permissions.</summary>
 public record DisasterResponseUsersDto(List<DrMemberDto> Members);
@@ -24,7 +24,7 @@ public record DisasterResponseUsersDto(List<DrMemberDto> Members);
 /// <summary>The full list of people on the DR; anyone left out is removed. A flag left out is on.</summary>
 public record SetDisasterResponseUsersDto(List<SetDrMemberDto>? Members);
 
-public record SetDrMemberDto(string Email, bool IsLead = false, bool CanInventory = true, bool CanShip = true, bool CanReceive = true, bool CanIssue = true);
+public record SetDrMemberDto(string Email, bool IsLead = false, bool CanInventory = true, bool CanShip = true, bool CanReceive = true, bool CanIssue = true, string? Name = null);
 
 /// <summary>What the signed-in user may do on one Disaster Response. <see cref="CanManageUsers"/> is true for an Admin and for the DR Lead.</summary>
 public record DrAccessDto(bool Inventory, bool Shipping, bool Receiving, bool Issuing, bool IsLead, bool CanManageUsers);

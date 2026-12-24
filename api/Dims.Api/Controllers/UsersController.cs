@@ -19,7 +19,7 @@ namespace Dims.Api.Controllers;
 [Route("api/users")]
 public class UsersController(IApplicationDbContext db, ICurrentUserService currentUser, SecurityEventLog securityLog, IConfiguration configuration) : ControllerBase
 {
-    public record UserDto(int Id, string Email, string DisplayName, string Role, bool IsActive, DateTime? LastSignInUtc, DateTime ModifiedAtUtc, string SignInMethod);
+    public record UserDto(int Id, string Email, string DisplayName, string Role, bool IsActive, DateTime? LastSignInUtc, DateTime ModifiedAtUtc, string SignInMethod, string DisasterResponses = "");
 
     /// <summary>A new user. With <c>SendInvitation</c> an invitation email is sent after the user is added; a failed send does not undo the add.</summary>
     // No validation attributes on these records: the runtime rejects attributes on some record parameters, so the fields are
@@ -40,7 +40,11 @@ public class UsersController(IApplicationDbContext db, ICurrentUserService curre
         // The last sign-in is the newest session that user started (sessions are not audited, so this avoids an audit entry per sign-in).
         var lastSignIn = await db.UserSessions.AsNoTracking().GroupBy(s => s.AppUserId)
             .Select(g => new { UserId = g.Key, Last = g.Max(s => s.CreatedAtUtc) }).ToDictionaryAsync(x => x.UserId, x => x.Last, ct);
-        return users.Select(u => ToDto(u, lastSignIn.TryGetValue(u.Id, out var last) ? last : null)).ToList();
+        var onDrs = (await db.DisasterResponseUsers.AsNoTracking().Select(m => new { m.UserEmail, m.DisasterResponse!.DrNumber }).ToListAsync(ct))
+            .ToLookup(m => m.UserEmail, m => m.DrNumber, StringComparer.OrdinalIgnoreCase);
+        return users.Select(u => ToDto(u, lastSignIn.TryGetValue(u.Id, out var last) ? last : null)
+            with
+        { DisasterResponses = string.Join(", ", onDrs[u.Email].Order()) }).ToList();
     }
 
     [HttpPost]

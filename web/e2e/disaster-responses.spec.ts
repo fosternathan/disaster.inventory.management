@@ -23,6 +23,20 @@ test.describe('Disaster Responses', () => {
     expect((await api(request, 'DrUser').get(`/disaster-responses/${other.id}`)).status()).toBe(404);
   });
 
+  // Scenario 154.
+  test('an administrator creates a DR user while adding them to a Disaster Response', async ({ request }) => {
+    const all = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+    const dr = all.find((d) => d.drNumber === '301-26')!;
+    const email = `e2e.new.${Date.now()}@example.org`;
+    const current = ((await (await api(request).get(`/disaster-responses/${dr.id}/users`)).json()) as { members: object[] }).members;
+    const saved = await request.put(`${API_URL}/disaster-responses/${dr.id}/users`, {
+      headers: await authHeaders(request), data: { members: [...current, { email, name: 'E2E New Person' }] },
+    });
+    expect(saved.status()).toBe(200);
+    const users = (await (await api(request).get('/users')).json()) as { email: string; displayName: string; role: string; disasterResponses: string }[];
+    expect(users.find((u) => u.email === email)).toMatchObject({ displayName: 'E2E New Person', role: 'DrUser', disasterResponses: '301-26' });
+  });
+
   test('a DR user cannot create a Disaster Response', async ({ request }) => {
     const response = await request.post(`${API_URL}/disaster-responses`, {
       headers: await authHeaders(request, 'DrUser'),

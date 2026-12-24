@@ -34,6 +34,8 @@ export function useUpdateDisasterResponse() {
 /** One person on a Disaster Response, with what they may do on it. A DR Lead has every permission. */
 export interface DrMember {
   email: string;
+  /** The name on their account; empty until they have one. */
+  name?: string;
   isLead: boolean;
   canInventory: boolean;
   canShip: boolean;

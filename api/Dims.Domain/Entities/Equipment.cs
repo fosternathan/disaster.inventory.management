@@ -133,6 +133,12 @@ public class Staff : AuditableEntity
 public class InventoryItem : AuditableEntity
 {
     /// <summary>A case only: its seal has not been broken since it was packed, so its contents have not been looked at.</summary>
+    /// <summary>
+    /// Handed back to Logistics Fulfillment (national) control, still issued or on the warehouse shelf: it is no longer part of the
+    /// DR's inventory. Cleared when it ships to a DR again.
+    /// </summary>
+    public bool NationalControl { get; set; }
+
     public bool IsSealed { get; set; }
     /// <summary>What is wrong with it and needs maintenance; empty when nothing is.</summary>
     public string MaintenanceNote { get; set; } = string.Empty;

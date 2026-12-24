@@ -36,7 +36,9 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         return items.Select(i => new InventoryItemDto(
         i.Id, i.DisasterResponseId, i.ItemNumber, i.AssetNumber, i.SerialNumber, i.Description,
         i.ItemTypeId, i.ItemType!.Name, i.ItemType.IsCase, i.Manufacturer, i.ModelNumber,
-        i.ParentCaseId, i.ParentCase != null ? i.ParentCase.ItemNumber : null, i.Status, i.LocationId, i.Location != null ? i.Location.Name : null,
+        i.ParentCaseId, i.ParentCase != null ? i.ParentCase.ItemNumber : null, i.Status, i.LocationId,
+        // Something issued is on no shelf; it is listed at the location it was issued at.
+        i.Location != null ? i.Location.Name : Db.IssueRecords.Where(r => r.ItemId == i.Id && r.ReturnedAtUtc == null).Select(r => r.Location!.Name).FirstOrDefault(),
         i.VendorId, i.Vendor != null ? i.Vendor.CompanyName : null, i.PurchasePrice, i.ReceivedVia, i.DateInStockUtc, i.IsActive,
         Db.InventoryItems.Count(c => c.ParentCaseId == i.Id),
         i.CreatedAtUtc, i.CreatedBy, i.ModifiedAtUtc, i.ModifiedBy, null,
@@ -71,7 +73,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         [FromQuery] string? q, [FromQuery] bool includeInactive, CancellationToken ct)
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
-        var query = Filtered(Shown(Db.InventoryItems.AsNoTracking().Where(i => i.DisasterResponseId == drId), status), status, locationId, itemTypeId, parentCaseId, q, includeInactive);
+        var query = Filtered(Shown(Db.InventoryItems.AsNoTracking().Where(i => i.DisasterResponseId == drId && !i.NationalControl), status), status, locationId, itemTypeId, parentCaseId, q, includeInactive);
         // Order the entities, then project: ordering the projected DTO (which holds a correlated count) cannot be translated to SQL.
         return await Project(query.OrderBy(i => i.ItemNumber)).ToListAsync(ct);
     }
@@ -83,6 +85,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
     {
         var query = Db.InventoryItems.AsNoTracking();
         if (await ReachableDrIdsAsync(ct) is { } reachable) query = query.Where(i => reachable.Contains(i.DisasterResponseId));
+        if (IsDrUser) query = query.Where(i => !i.NationalControl);
         query = Filtered(Shown(query, status), status, null, itemTypeId, null, q, includeInactive);
         return await Project(query.OrderBy(i => i.DisasterResponse!.DrNumber).ThenBy(i => i.ItemNumber)).ToListAsync(ct);
     }

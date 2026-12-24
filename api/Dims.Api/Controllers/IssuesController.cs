@@ -61,6 +61,49 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
             GapDefaults.Combinations.Select(c => new GapCombinationDto(c.Group, c.Activity, c.Position)).ToList());
     }
 
+    private bool IsCenterStaff => ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
+
+    /// <summary>A location of this DR, or for the center's staff the warehouse, which is on no DR.</summary>
+    private Task<Location?> IssuePlaceAsync(int drId, int locationId, CancellationToken ct)
+    {
+        var center = IsCenterStaff;
+        return Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == locationId && (l.DisasterResponseId == drId || (center && l.IsLogisticsCenter)), ct);
+    }
+
+    /// <summary>
+    /// Hands issued equipment back to Logistics Fulfillment while the person keeps it, as when a DR closes but some staff stay. It
+    /// leaves the DR's inventory and is returned to the warehouse.
+    /// </summary>
+    [HttpPost("national")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<ActionResult<List<IssueDto>>> ToNational(int drId, ReturnItemsDto dto, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        if (!IsCenterStaff) return StatusCode(StatusCodes.Status403Forbidden, "Only Logistics Fulfillment staff, Full Access or an Admin can move equipment to national control.");
+        if (FirstError(ReturnValidator, dto) is { } error) return BadRequest(error);
+        var warehouse = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == dto.LocationId && l.IsLogisticsCenter, ct);
+        if (warehouse is null) return BadRequest("Choose the warehouse it will be returned to.");
+
+        var ids = dto.IssueIds.Distinct().ToList();
+        var records = await Db.IssueRecords.Include(r => r.Item).Where(r => ids.Contains(r.Id) && r.DisasterResponseId == drId).ToListAsync(ct);
+        if (records.Count != ids.Count) return NotFound();
+        foreach (var record in records.Where(r => r.ReturnedAtUtc is null))
+        {
+            record.LocationId = warehouse.Id;
+            record.Item!.NationalControl = true;
+        }
+        try
+        {
+            await Db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(ConcurrencyTokens.ConflictMessage);
+        }
+        logger.LogInformation("{Count} issued item(s) of DR {DisasterResponseId} moved to national control by {User}.", records.Count, drId, currentUser.UserName);
+        return await Project(Db.IssueRecords.AsNoTracking().Where(r => ids.Contains(r.Id))).ToListAsync(ct);
+    }
+
     [HttpPost]
     [Authorize(Policy = Policies.CanEditEquipment)]
     public async Task<ActionResult<List<IssueDto>>> Issue(int drId, IssueItemsDto dto, CancellationToken ct)
@@ -76,7 +119,7 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
             if (earlier.Count > 0) return earlier;
         }
 
-        var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == dto.LocationId && l.DisasterResponseId == drId, ct);
+        var location = await IssuePlaceAsync(drId, dto.LocationId, ct);
         if (location is null) return BadRequest("Choose a location in this Disaster Response.");
         if (location.DateClosed is not null) return BadRequest("That location is closed.");
 
@@ -180,7 +223,7 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
         if (await LackingAsync(drId, DrPermission.Issuing, ct) is { } lacking) return lacking;
         if (FirstError(ReturnValidator, dto) is { } error) return BadRequest(error);
 
-        var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == dto.LocationId && l.DisasterResponseId == drId, ct);
+        var location = await IssuePlaceAsync(drId, dto.LocationId, ct);
         if (location is null) return BadRequest("Choose a location in this Disaster Response.");
         if (location.DateClosed is not null) return BadRequest("That location is closed.");
 
@@ -188,6 +231,8 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
         var records = await Db.IssueRecords.Include(r => r.Item).ThenInclude(i => i!.ParentCase)
             .Where(r => ids.Contains(r.Id) && r.DisasterResponseId == drId).ToListAsync(ct);
         if (records.Count != ids.Count) return NotFound();
+        if (!IsCenterStaff && records.FirstOrDefault(r => r.ReturnedAtUtc is null && r.Item!.NationalControl) is { } national)
+            return StatusCode(StatusCodes.Status403Forbidden, $"{national.Item!.ItemNumber} is under national control. Logistics Fulfillment takes it back.");
 
         var comments = Clean(dto.Comments);
         var now = DateTime.UtcNow;
@@ -205,6 +250,8 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
             var item = record.Item!;
             item.Status = ItemStatus.InStock;
             item.LocationId = location.Id;
+            // Coming back onto a DR's own shelf makes it the DR's again.
+            if (location.DisasterResponseId is not null) item.NationalControl = false;
             // It stays in its case only if the case is here too (coming back with it, or already on the shelf at this location).
             if (item.ParentCase is { } parent && !returning.Contains(parent.Id) && (parent.Status != ItemStatus.InStock || parent.LocationId != location.Id))
                 item.ParentCaseId = null;

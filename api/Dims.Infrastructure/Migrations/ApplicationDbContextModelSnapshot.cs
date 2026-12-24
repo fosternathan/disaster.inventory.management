@@ -651,6 +651,9 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<bool>("NationalControl")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("ParentCaseId")
                         .HasColumnType("int");
 

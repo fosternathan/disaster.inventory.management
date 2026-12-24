@@ -504,6 +504,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         foreach (var item in moving)
         {
             item.DisasterResponseId = drId;
+            item.NationalControl = false;
             if (item.VendorId is { } vendor && foreignVendors.Contains(vendor)) item.VendorId = null;
         }
     }

@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   canEditEquipment: true,
+  role: 'DrUser',
+  national: vi.fn(),
   issuing: true,
   offline: false,
   items: [] as unknown[] | undefined,
@@ -22,12 +24,12 @@ const mocks = vi.hoisted(() => ({
 const mutation = (fn: ReturnType<typeof vi.fn>) => ({ mutate: fn, isPending: false, isError: false, error: null })
 const query = (data: unknown) => ({ data, isLoading: false, isError: false, dataUpdatedAt: 0, isFetching: false, refetch: async () => ({ data }) })
 
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment }) }))
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment, user: { role: mocks.role } }) }))
 vi.mock('../disaster-responses/disasterResponses.api', () => ({ useDrAccess: () => ({ data: { issuing: mocks.issuing } }) }))
 vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ current: { id: 7, drNumber: '466-22' }, options: [] }) }))
 vi.mock('../equipment/equipment.api', () => ({
   useInventory: () => query(mocks.offline ? undefined : mocks.items),
-  useLocations: () => query(mocks.offline ? undefined : [{ id: 1, code: 'HQ', name: 'Headquarters', isLogisticsCenter: false, dateClosed: null }]),
+  useLocations: () => query(mocks.offline ? undefined : [{ id: 1, code: 'HQ', name: 'Headquarters', isLogisticsCenter: false, dateClosed: null }, ...(mocks.role === 'DrUser' ? [] : [{ id: 2, code: 'LFC', name: 'Warehouse', isLogisticsCenter: true, dateClosed: null }])]),
   useItemTypes: () => query(mocks.offline ? undefined : [{ id: 5, name: 'CELL-VS', nameRequiredForIssue: true }, { id: 6, name: 'LT-E5470', nameRequiredForIssue: false }]),
 }))
 vi.mock('./issue.api', () => ({
@@ -42,6 +44,7 @@ vi.mock('./issue.api', () => ({
   useAddStaff: () => mutation(mocks.addStaff),
   useIssueItems: () => mutation(mocks.issue),
   useReturnItems: () => mutation(mocks.giveBack),
+  useMoveToNational: () => mutation(mocks.national),
   useEmailDocument: () => mutation(mocks.sendEmail),
   downloadDocument: mocks.download,
 }))
@@ -57,7 +60,7 @@ const record = (over: object) => ({ id: 40, itemId: 9, itemNumber: 'VZN-0101', d
 beforeEach(() => {
   localStorage.clear()
   vi.clearAllMocks()
-  Object.assign(mocks, { canEditEquipment: true, issuing: true, offline: false, email: 'a@example.org' })
+  Object.assign(mocks, { role: 'DrUser', canEditEquipment: true, issuing: true, offline: false, email: 'a@example.org' })
   mocks.download.mockResolvedValue(undefined)
   mocks.items = [item({}), item({ id: 2, itemNumber: 'PH-0001', serialNumber: 'SN-2', description: 'Phone', itemTypeId: 5 })]
   mocks.records = [record({}), record({ id: 41, itemNumber: 'LT-0009', returnedAtUtc: '2026-12-12T00:00:00Z' })]
@@ -78,6 +81,19 @@ const pickGap = async (user: ReturnType<typeof userEvent.setup>) => {
 const ITEM_FIELD = 'Scan or type an item, serial or asset number'
 
 describe('IssueReturnPage', () => {
+  it('lets the center move issued equipment to national control, and not a DR user', async () => {
+    wrap()
+    expect(screen.queryByRole('button', { name: 'Move VZN-0101 to national control' })).not.toBeInTheDocument()
+    cleanup()
+    mocks.role = 'Logistics'
+    const user = userEvent.setup()
+    wrap()
+    await user.click(screen.getByRole('button', { name: 'Move VZN-0101 to national control' }))
+    await user.click(screen.getByRole('button', { name: 'Move it', hidden: true }))
+
+    expect(mocks.national.mock.calls[0][0]).toEqual({ issueIds: [40], locationId: 2 })
+  })
+
   it('shows what is out now, and returned items only in the history', async () => {
     const user = userEvent.setup()
     wrap()

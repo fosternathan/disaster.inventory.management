@@ -48,6 +48,11 @@ public class ItemType : AuditableEntity
     public List<ItemTypeValidCase> ValidCases { get; set; } = [];
     /// <summary>An admin has set this type's valid cases, so the catalog's defaults are no longer added to it.</summary>
     public bool ValidCasesCustomized { get; set; }
+
+    /// <summary>Size in inches, the inside for a case type. Only used to suggest what fits.</summary>
+    public decimal? LengthInches { get; set; }
+    public decimal? WidthInches { get; set; }
+    public decimal? HeightInches { get; set; }
 }
 
 /// <summary>An item type may be packed in this case type.</summary>

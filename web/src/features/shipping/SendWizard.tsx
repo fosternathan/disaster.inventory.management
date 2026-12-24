@@ -58,6 +58,7 @@ export function SendWizard({ drId, draft, onClose }: { drId: number; draft?: Shi
       const found = await lookupCase(drId, number);
       if (!found) { setMessage(`No case has the number ${number}.`); return; }
       if (found.status !== 'InStock' || found.locationId !== fromId) { setMessage(`Case ${found.itemNumber} is not in stock at ${from?.name ?? 'that location'}.`); return; }
+      if (found.parentCaseNumber) { setMessage(`Case ${found.itemNumber} is inside ${found.parentCaseNumber}. Send that one, or take it out first.`); return; }
       if (draft && !wanted.includes(found.itemNumber)) { setMessage(`Case ${found.itemNumber} is not on this shipment.`); return; }
       setBoxes((list) => (list.some((b) => b.id === found.id) ? list : [...list, found]));
     } catch (e) {

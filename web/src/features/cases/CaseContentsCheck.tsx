@@ -32,11 +32,12 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
     setItems((list) => [...list, extra]);
     setNotes((n) => ({ ...n, [extra.id]: extra.maintenanceNote }));
     setFound((f) => new Set(f).add(extra.id));
-    setMessage(`${extra.itemNumber} was added to the case.`);
+    setMessage(`${extra.itemNumber} was added to the case.${extra.sizeFits === false ? ' By its size it looks too big for this case, so check it.' : ''}`);
   };
 
   const waiting = packing && !intact ? items.filter((i) => !found.has(i.id)).length : 0;
   const inCase = packing ? items : items.filter((i) => found.has(i.id));
+  const suggested = (candidates.data ?? []).filter((c) => c.sizeFits && !items.some((i) => i.id === c.id));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -47,6 +48,9 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
       )}
       {!intact && <ScanField label={packing ? 'Scan each item in the case' : 'Scan or type an item to add it'} onScan={scan} />}
       {message && <MessageBar intent="info" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{message}</MessageBarBody></MessageBar>}
+      {!intact && suggested.length > 0 && (
+        <span>Small enough to go in: {suggested.slice(0, 8).map((c) => c.itemNumber).join(', ')}{suggested.length > 8 ? ` and ${suggested.length - 8} more` : ''}.</span>
+      )}
       {candidates.isLoading && <Spinner size="tiny" label="Loading..." />}
       {items.length === 0 && <span>Nothing is in this case.</span>}
       <ul aria-label={`Items in ${box.itemNumber}`} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
@@ -54,7 +58,7 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
           <li key={i.id} style={{ borderTop: '1px solid var(--colorNeutralStroke2)', padding: '6px 0', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             {packing ? (
               <>
-                <span style={{ flex: 1, minWidth: 180 }}>{i.itemNumber} – {i.description}</span>
+                <span style={{ flex: 1, minWidth: 180 }}>{i.itemNumber} – {i.description}{i.isCase && ' (a case)'}</span>
                 {!intact && <span>{found.has(i.id) ? '✓ Scanned' : 'Not scanned'}</span>}
                 {!intact && <Button size="small" aria-label={`Remove ${i.itemNumber}`} onClick={() => setItems((list) => list.filter((x) => x.id !== i.id))}>Remove</Button>}
               </>

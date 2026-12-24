@@ -25,7 +25,7 @@ function CaseDialog({ drId, box, canEdit, onClose }: { drId: number; box: CaseDe
         <DialogBody>
           <ThemedDialogTitle>{`Case ${current.itemNumber}`}</ThemedDialogTitle>
           <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div>{current.description}. {current.locationName || current.status}. Seal: {sealText(current)}.</div>
+            <div>{current.description}. {current.locationName || current.status}. Seal: {sealText(current)}.{current.parentCaseNumber && ` Inside ${current.parentCaseNumber}.`}</div>
             {opening ? (
               <CaseContentsCheck drId={drId} box={current} mode="open" showMaintenance onDone={(saved) => { setCurrent(saved); setOpening(false); }} />
             ) : (
@@ -34,7 +34,7 @@ function CaseDialog({ drId, box, canEdit, onClose }: { drId: number; box: CaseDe
                 <ul aria-label={`Items in ${current.itemNumber}`} style={{ margin: 0, paddingLeft: 20 }}>
                   {current.items.map((i) => (
                     <li key={i.id}>
-                      {i.itemNumber} – {i.description}{i.serialNumber && `, serial ${i.serialNumber}`}
+                      {i.itemNumber} – {i.description}{i.isCase && ' (a case)'}{i.serialNumber && `, serial ${i.serialNumber}`}
                       {i.maintenanceNote && <div><strong>Maintenance:</strong> {i.maintenanceNote}</div>}
                     </li>
                   ))}
@@ -75,6 +75,7 @@ export function CasesPage() {
   const columns: ColumnDef<CaseDetail>[] = [
     { id: 'number', accessorFn: (c) => c.itemNumber, header: 'Case' },
     { id: 'description', accessorFn: (c) => c.description, header: 'Description' },
+    { id: 'inCase', accessorFn: (c) => c.parentCaseNumber ?? '', header: 'In case' },
     { id: 'location', accessorFn: (c) => c.locationName, header: 'Location' },
     { id: 'status', accessorFn: (c) => c.status, header: 'Status' },
     { id: 'seal', accessorFn: sealText, header: 'Seal' },

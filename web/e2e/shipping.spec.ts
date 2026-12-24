@@ -370,4 +370,38 @@ test.describe('Shipping and receiving', () => {
     expect(await (await api(request).get('/accessories')).json()).toContain(name);
     expect((await api(request, 'Viewer').post('/accessories', { name: 'nope' })).status()).toBe(403);
   });
+
+  for (const width of [375, 768, 1280]) {
+    test(`a case goes in a box, and sizes suggest what fits at ${width}px`, async ({ page, request }) => {
+      const s = await setup(request);
+      const tag = `N${width}-${Date.now()}`;
+      await stockCase(request, s, tag);
+      const inner = (await (await api(request).get(`/disaster-responses/${s.dr}/cases/lookup?number=E2E-${tag}-C`)).json()) as { id: number; locationId: number; items: { id: number }[] };
+      const box = (await (await api(request, 'DrUser').post(`/disaster-responses/${s.dr}/cases`, { locationId: inner.locationId })).json()) as { id: number; itemNumber: string };
+      await api(request).put(`/disaster-responses/${s.dr}/cases/${box.id}/contents`, { itemIds: [inner.id], sealed: false });
+      // It travels with the box, so it cannot be sent by itself.
+      const shown = (await (await api(request).get(`/disaster-responses/${s.dr}/cases/lookup?number=E2E-${tag}-C`)).json()) as { parentCaseNumber: string };
+      expect(shown.parentCaseNumber).toBe(box.itemNumber);
+      const loop = await api(request).put(`/disaster-responses/${s.dr}/cases/${inner.id}/contents`, { itemIds: [box.id], sealed: false });
+      expect(loop.status()).toBe(409);
+
+      await page.setViewportSize({ width, height: 900 });
+      await actAs(page, 'DrUser');
+      await page.goto('/inventory');
+      await expect(page.getByRole('button', { name: `Hide the items in ${box.itemNumber}` })).toBeVisible();
+      await expect(page.getByRole('button', { name: `Hide the items in E2E-${tag}-C` })).toBeVisible();
+
+      await actAs(page, 'Admin');
+      await page.goto('/case-contents');
+      await page.getByRole('button', { name: 'Edit the size and cases for CASE-BOX' }).click();
+      await page.getByLabel('Length (inches)').fill('18');
+      await page.getByLabel('Width (inches)').fill('14');
+      await page.getByLabel('Height (inches)').fill('12');
+      await page.screenshot({ path: `test-results/case-size-${width}.png` });
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      const types = (await (await api(request).get('/item-types')).json()) as { name: string; lengthInches: number | null }[];
+      expect(types.find((t) => t.name === 'CASE-BOX')!.lengthInches).toBe(18);
+    });
+  }
 });

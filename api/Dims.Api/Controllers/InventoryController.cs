@@ -157,6 +157,10 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
             return Conflict("A case that holds items cannot change its type. Unpack it first.");
 
         if (await ApplyAsync(entity, dto, drId, ct) is { } problem) return BadRequest(problem);
+        // What is in a case goes where the case goes.
+        if (entity.Status == ItemStatus.InStock)
+            foreach (var (child, _) in await CaseTree.InsideAsync(Db.InventoryItems.Where(c => c.Status == ItemStatus.InStock), [id], ct))
+                child.LocationId = entity.LocationId;
         try
         {
             await Db.SaveChangesAsync(ct);
@@ -185,7 +189,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         if (location.DateClosed is not null) return BadRequest("That location is closed.");
 
         entity.LocationId = location.Id;
-        foreach (var child in await Db.InventoryItems.Where(c => c.ParentCaseId == id && c.Status == ItemStatus.InStock).ToListAsync(ct)) child.LocationId = location.Id;
+        foreach (var (child, _) in await CaseTree.InsideAsync(Db.InventoryItems.Where(c => c.Status == ItemStatus.InStock), [id], ct)) child.LocationId = location.Id;
         await Db.SaveChangesAsync(ct);
         logger.LogInformation("Item {ItemId} moved to location {LocationId} by {User}.", id, location.Id, currentUser.UserName);
         return await LoadDtoAsync(id, ct);
@@ -225,10 +229,12 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         InventoryItem? parent = null;
         if (dto.ParentCaseId is { } parentId)
         {
-            if (type.IsCase) return "A case cannot be packed inside another case.";
             parent = await Db.InventoryItems.Include(p => p.ItemType).ThenInclude(t => t!.ValidCases)
                 .FirstOrDefaultAsync(p => p.Id == parentId && p.DisasterResponseId == drId, ct);
             if (parent is null) return "The case must be in this Disaster Response.";
+            if (entity.Id != 0 && (parent.Id == entity.Id
+                || (await CaseTree.AroundAsync(Db.InventoryItems.AsNoTracking(), [parent.ParentCaseId], ct)).Any(c => c.Id == entity.Id)))
+                return "A case cannot go inside itself.";
             if (parent.ItemType is not { IsCase: true }) return "That item is not a case.";
             if (parent.Status != ItemStatus.InStock || !parent.IsActive) return "The case must be in stock.";
             // A type with a list of valid cases only fits those cases (legacy: the case validation in the Inventory form).

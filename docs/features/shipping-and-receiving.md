@@ -28,6 +28,14 @@ Equipment > Cases (`/cases`) lists the DR's cases with their location, status, s
 
 Issuing anything takes it out of its case and marks that case open.
 
+## Cases inside cases
+
+Any case can be packed in another, to any depth, but never inside itself. Case Contents settings limit which case types go in which. The outer case is what moves, ships, is received, returned to a vendor or issued, and everything inside goes with it; issuing takes it all apart. A case that is inside another cannot be sent on its own. Checking a case lists only what is directly in it, so check an inner case on the Cases screen first. An incoming shipment added by hand can list a case among a case's contents, but not what is inside that one.
+
+## Sizes and suggestions
+
+Admin > **Case Contents** also records each item type's size in inches (for a case, the space inside). The screen shows which cases are big enough for each type, and packing lists what is small enough to go in and warns about something that looks too big. It is a suggestion only: it compares one thing with an empty case, turned any way square to the sides, and does not add up what is already inside. Sizes are per type, so all cardboard boxes share one size. The catalog ships with no sizes; the test data has made-up ones.
+
 ## What fits in a case
 
 Admin > **Case Contents** (`/case-contents`) sets which case types each item type may be packed in. With none ticked it fits any case, and **a cardboard box takes anything**. The defaults come from the catalog; once an admin changes a type, the defaults are no longer added back to it. Items already packed stay. Packing screens, inventory editing and the API all apply the rule.

@@ -147,6 +147,9 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 132 | A new accessory joins the shared list once; a removed one is not re-added | `CaseControllerTests`, `e2e/shipping.spec.ts` |
 | 133 | Items in a case appear under it in the inventory list and can be hidden | `caseContents.test.tsx`, `e2e/shipping.spec.ts` |
 | 134 | Sheet labels can start part way down a used sheet | `LabelPrintDialog.test.tsx` |
+| 135 | A case in a case ships and arrives with everything inside, and cannot be sent on its own (`VZN-C90` in `BOX-0001` is seeded) | `CaseControllerTests`, `wizards.test.tsx`, `e2e/shipping.spec.ts` |
+| 136 | What is deep inside moves, goes missing, is found and is issued with the outer case | `CaseControllerTests` |
+| 137 | Sizes are checked, show which cases are big enough, and suggest what to pack | `CaseControllerTests`, `caseContents.test.tsx`, `wizards.test.tsx`, `e2e/shipping.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

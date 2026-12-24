@@ -32,9 +32,12 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
                 t.Prefix,
                 t.NameRequiredForIssue,
                 t.IsActive,
+                t.LengthInches,
+                t.WidthInches,
+                t.HeightInches,
                 Valid = t.ValidCases.Select(v => v.CaseItemTypeId).ToList(),
             }).ToListAsync(ct);
-        return types.Select(t => new ItemTypeDto(t.Id, t.Name, t.Description, t.IsCase, t.ItemGroupId, t.Group, t.Container, t.Prefix, t.NameRequiredForIssue, t.IsActive, t.Valid)).ToList();
+        return types.Select(t => new ItemTypeDto(t.Id, t.Name, t.Description, t.IsCase, t.ItemGroupId, t.Group, t.Container, t.Prefix, t.NameRequiredForIssue, t.IsActive, t.Valid, t.LengthInches, t.WidthInches, t.HeightInches)).ToList();
     }
 
     /// <summary>Sets which case types an item type may be packed in; an empty list means any case. What is already packed stays.</summary>
@@ -44,7 +47,6 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
     {
         var type = await db.ItemTypes.Include(t => t.ValidCases).FirstOrDefaultAsync(t => t.Id == id, ct);
         if (type is null) return NotFound();
-        if (type.IsCase) return BadRequest("A case does not go inside another case.");
         var wanted = (dto.CaseTypeIds ?? []).Distinct().ToList();
         if (await db.ItemTypes.CountAsync(t => wanted.Contains(t.Id) && t.IsCase, ct) != wanted.Count) return BadRequest("Choose case types.");
 
@@ -52,6 +54,25 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
         foreach (var caseTypeId in wanted.Where(w => type.ValidCases.All(v => v.CaseItemTypeId != w)))
             db.ItemTypeValidCases.Add(new ItemTypeValidCase { ItemTypeId = id, CaseItemTypeId = caseTypeId });
         type.ValidCasesCustomized = true;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// The size of an item type in inches (the inside of a case type), used only to suggest what fits. All three, or none to clear it.
+    /// </summary>
+    [HttpPut("{id:int}/size")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<IActionResult> SetSize(int id, ItemTypeSizeDto dto, CancellationToken ct)
+    {
+        var type = await db.ItemTypes.FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (type is null) return NotFound();
+        decimal?[] size = [dto.LengthInches, dto.WidthInches, dto.HeightInches];
+        if (size.Any(v => v is null) && size.Any(v => v is not null)) return BadRequest("Give all three measurements, or none.");
+        if (size.Any(v => v is <= 0 or > 500)) return BadRequest("A measurement is more than 0 and at most 500 inches.");
+        type.LengthInches = dto.LengthInches;
+        type.WidthInches = dto.WidthInches;
+        type.HeightInches = dto.HeightInches;
         await db.SaveChangesAsync(ct);
         return NoContent();
     }

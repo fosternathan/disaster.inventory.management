@@ -68,6 +68,15 @@ public static class SeedScenarios
     // 13. A cardboard box of mixed items
     public const string MixedBox = "BOX-0001";
 
+    // 14. A case inside that box, and sample sizes in inches
+    public const string CaseInTheBox = "VZN-C90";
+    public const string PhoneInTheInnerCase = "VZN-C91";
+    public static readonly (string Type, decimal Length, decimal Width, decimal Height)[] SampleSizes =
+    [
+        ("CASE-BOX", 18, 14, 12), ("CASE-VZN", 16, 12, 6), ("CASE-LE548", 22, 18, 14),
+        ("CELL-VS", 6, 3, 1), ("BAR", 7, 4, 3), ("CAM-WEB", 4, 3, 3), ("LT-E5480", 14, 10, 1),
+    ];
+
     // 9. Counts
     public const string CompletedCountName = "Weekly count: Area Chapter HQ";
     public const string OpenCountName = "Shelter spot check";

@@ -134,6 +134,26 @@ describe('SendWizard', () => {
     expect(mocks.setContents.mock.calls[0][0]).toMatchObject({ caseId: 77, itemIds: [103] })
   })
 
+  it('refuses a case that is inside another, and suggests what is small enough to pack', async () => {
+    const user = userEvent.setup()
+    wrap(<SendWizard drId={7} onClose={() => undefined} />)
+    await user.click(screen.getByRole('combobox', { name: /From/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /HQ – Headquarters/, hidden: true }))
+    await user.click(screen.getByRole('combobox', { name: /To/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /LFC/, hidden: true }))
+    await user.click(screen.getByRole('button', { name: 'Next', hidden: true }))
+    mocks.lookup.mockResolvedValueOnce(box({ parentCaseNumber: 'BOX-0001' }))
+    await user.type(screen.getByLabelText('Scan a case'), 'VZN-C01{Enter}')
+    expect(await screen.findByText('Case VZN-C01 is inside BOX-0001. Send that one, or take it out first.')).toBeInTheDocument()
+
+    mocks.candidates = [{ ...item(103, 'P-3'), sizeFits: true }, { ...item(104, 'P-4'), sizeFits: false }]
+    await user.type(screen.getByLabelText('Scan a case'), 'VZN-C01{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Next', hidden: true }))
+    expect(screen.getByText('Small enough to go in: P-3.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Scan each item in the case'), 'P-4{Enter}')
+    expect(screen.getByText(/looks too big for this case/)).toBeInTheDocument()
+  })
+
   it('refuses a case that is not in stock where the shipment starts', async () => {
     mocks.lookup.mockResolvedValue(box({ locationId: 2 }))
     const user = userEvent.setup()

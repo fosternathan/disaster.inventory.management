@@ -260,10 +260,9 @@ public class ShipmentControllerTests
         // A case that is not at the center cannot be sent from it, and expected cases come only from the LFC.
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, [new ShipCaseDto(phoneCase.Id)]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(hq, lfc, ExpectedCases: [Expected("X-C2")]), default)));
-        // Expected cases: the number already exists, the type is not a case, a case inside a case, a duplicate number.
+        // Expected cases: the number already exists, the type is not a case, a duplicate number.
         Assert.Equal(409, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [Expected(PhoneCase)]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [Expected("X-C3", phoneType)]), default)));
-        Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [new("X-C4", caseType, "1", "FedEx", [new ExpectedItemDto("X-I4", caseType)])]), default)));
         Assert.Equal(400, StatusOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [Expected("X-C5"), Expected("x-c5", tracking: "2")]), default)));
         // The same tracking number on two shipments is a mistake.
         ValueOf(await Shipments(db).Create(tornado, new CreateShipmentDto(lfc, hq, ExpectedCases: [Expected("X-C6", tracking: "794600009203")]), default));

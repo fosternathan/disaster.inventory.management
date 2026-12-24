@@ -248,6 +248,9 @@ export interface UpsertVendor {
 }
 
 export interface ItemType {
+  lengthInches?: number | null;
+  widthInches?: number | null;
+  heightInches?: number | null;
   id: number;
   name: string;
   description: string;
@@ -461,6 +464,9 @@ export interface VendorReturnOptions { methods: { code: string; name: string }[]
 export interface CreateVendorReturn { vendorId: number; methodCode: string; lines: { itemId: number; trackingNumber?: string }[]; shipDate?: string; reason?: string }
 
 export interface CaseContent {
+  isCase?: boolean;
+  /** Whether it is small enough for the case it is offered to; null when a size is not recorded. */
+  sizeFits?: boolean | null;
   id: number;
   itemNumber: string;
   description: string;
@@ -471,6 +477,8 @@ export interface CaseContent {
 }
 
 export interface CaseDetail {
+  parentCaseId?: number | null;
+  parentCaseNumber?: string | null;
   id: number;
   itemNumber: string;
   description: string;

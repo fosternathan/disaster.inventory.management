@@ -152,6 +152,10 @@ public static class ScenarioSeeder
         SeedTornado(new Ctx(db, types, drs[SeedScenarios.TornadoDr], lfc, now), nhq, misc);
         SeedWildfire(new Ctx(db, types, drs[SeedScenarios.WildfireDr], lfc, now), nhq);
         SeedFlood(new Ctx(db, types, drs[SeedScenarios.FloodDr], lfc, now), nhq);
+        // Made-up sizes (inches), so there is something to suggest what fits. Sizes already entered are left alone.
+        foreach (var (name, length, width, height) in SeedScenarios.SampleSizes)
+            if (types.TryGetValue(name, out var type) && type.LengthInches is null)
+                (type.LengthInches, type.WidthInches, type.HeightInches) = (length, width, height);
         await db.SaveChangesAsync(ct);
     }
 
@@ -268,6 +272,9 @@ public static class ScenarioSeeder
         var box = c.Item("CASE-BOX", SeedScenarios.MixedBox, "Cardboard box", hq);
         c.Item("BAR", "BAR-0001", "Barcode scanner", hq, parent: box, serial: "SN-BAR-0001", vendor: nhq);
         c.Item("CAM-WEB", "WEB-0001", "USB webcam", hq, parent: box, serial: "SN-WEB-0001", vendor: nhq);
+        // 14. A case packed inside that box, with a phone in it
+        var inner = c.Item("CASE-VZN", SeedScenarios.CaseInTheBox, "Phone case packed in a box", hq, parent: box);
+        c.Item("CELL-VS", SeedScenarios.PhoneInTheInnerCase, "Cell Phone: Verizon smartphone", hq, parent: inner, serial: "SN-VZN-C91", vendor: nhq);
         c.Item("PRN-OKI", SeedScenarios.PrinterFromVendorWithNoAddress, "Okidata Laser Printer", hq, vendor: misc, serial: "SN-OKI-0004");
 
         // 9. A finished count (found, not found, scanned but unknown, scanned but recorded elsewhere) and one still open

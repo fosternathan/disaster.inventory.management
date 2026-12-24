@@ -22,21 +22,22 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
     private IQueryable<InventoryItem> Cases(int drId)
     {
         var center = ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
-        return Db.InventoryItems.Where(i => i.ItemType!.IsCase && i.ParentCaseId == null && i.IsActive
+        return Db.InventoryItems.Where(i => i.ItemType!.IsCase && i.IsActive
             && (i.DisasterResponseId == drId || (center && i.Location!.IsLogisticsCenter)));
     }
 
     private async Task<List<CaseDto>> ToDtosAsync(IQueryable<InventoryItem> query, CancellationToken ct)
     {
-        var cases = await query.AsNoTracking().Include(i => i.Location).Include(i => i.DisasterResponse).OrderBy(i => i.ItemNumber).ToListAsync(ct);
+        var cases = await query.AsNoTracking().Include(i => i.Location).Include(i => i.DisasterResponse).Include(i => i.ParentCase).OrderBy(i => i.ItemNumber).ToListAsync(ct);
         var ids = cases.Select(c => c.Id).ToList();
-        var contents = (await Db.InventoryItems.AsNoTracking()
+        var contents = (await Db.InventoryItems.AsNoTracking().Include(i => i.ItemType)
                 .Where(i => i.ParentCaseId != null && ids.Contains(i.ParentCaseId.Value) && i.IsActive && i.Status != ItemStatus.ReturnedToVendor)
                 .OrderBy(i => i.ItemNumber).ToListAsync(ct))
             .ToLookup(i => i.ParentCaseId!.Value);
         return cases.Select(c => new CaseDto(c.Id, c.ItemNumber, c.Description, c.SerialNumber, c.Status.ToString(), c.LocationId, c.Location?.Name ?? "",
             c.Location?.IsLogisticsCenter ?? false, c.IsSealed, c.DisasterResponse?.DrNumber ?? "",
-            contents[c.Id].Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote)).ToList())).ToList();
+            contents[c.Id].Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote,
+                i.ItemType!.IsCase)).ToList(), c.ParentCaseId, c.ParentCase?.ItemNumber)).ToList();
     }
 
     [HttpGet]
@@ -106,14 +107,18 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         var caseItem = await Cases(drId).AsNoTracking().Include(i => i.ItemType).FirstOrDefaultAsync(i => i.Id == id, ct);
         if (caseItem is null) return NotFound();
-        var anyType = caseItem.ItemType!.Name == CaseFit.BoxTypeName;
-        return await Db.InventoryItems.AsNoTracking()
-            .Where(i => i.DisasterResponseId == caseItem.DisasterResponseId && i.IsActive && !i.ItemType!.IsCase && i.ParentCaseId != id
+        var box = caseItem.ItemType!;
+        var anyType = box.Name == CaseFit.BoxTypeName;
+        // A case can go in a case, but never into itself or into something it holds.
+        var around = (await CaseTree.AroundAsync(Db.InventoryItems.AsNoTracking(), [caseItem.ParentCaseId], ct)).Select(c => c.Id).Append(id).ToList();
+        var found = await Db.InventoryItems.AsNoTracking().Include(i => i.ItemType)
+            .Where(i => i.DisasterResponseId == caseItem.DisasterResponseId && i.IsActive && i.ParentCaseId != id && !around.Contains(i.Id)
                 && ((i.Status == ItemStatus.InStock && i.LocationId == caseItem.LocationId) || i.Status == ItemStatus.Missing)
                 && (anyType || !i.ItemType!.ValidCases.Any() || i.ItemType.ValidCases.Any(v => v.CaseItemTypeId == caseItem.ItemTypeId)))
             .OrderBy(i => i.ItemNumber)
-            .Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote))
             .ToListAsync(ct);
+        return found.Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote,
+            i.ItemType!.IsCase, CaseFit.FitsSize(i.ItemType, box))).ToList();
     }
 
     [HttpPut("{id:int}/contents")]
@@ -135,10 +140,11 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         var incoming = await Db.InventoryItems.Include(i => i.ItemType).ThenInclude(t => t!.ValidCases)
             .Where(i => added.Contains(i.Id) && i.DisasterResponseId == caseItem.DisasterResponseId).ToListAsync(ct);
         if (incoming.Count != added.Count) return BadRequest("Choose items in this Disaster Response.");
+        var around = (await CaseTree.AroundAsync(Db.InventoryItems, [caseItem.ParentCaseId], ct)).Select(c => c.Id).Append(id).ToHashSet();
         foreach (var item in incoming)
         {
-            if (item.ItemType!.IsCase) return Conflict($"{item.ItemNumber} is a case and cannot go inside one.");
-            if (!CaseFit.Fits(caseItem.ItemType!.Name, caseItem.ItemTypeId, item.ItemType.ValidCases.Select(v => v.CaseItemTypeId).ToList()))
+            if (around.Contains(item.Id)) return Conflict($"{item.ItemNumber} cannot go inside itself.");
+            if (!CaseFit.Fits(caseItem.ItemType!.Name, caseItem.ItemTypeId, item.ItemType!.ValidCases.Select(v => v.CaseItemTypeId).ToList()))
                 return Conflict($"A {item.ItemType.Name} does not ship in a {caseItem.ItemType.Name}.");
             // Something recorded as missing that turns up in the box is found.
             if (!item.IsActive || (item.Status != ItemStatus.Missing && (item.Status != ItemStatus.InStock || item.LocationId != caseItem.LocationId)))
@@ -146,6 +152,22 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
             item.ParentCaseId = id;
             item.Status = ItemStatus.InStock;
             item.LocationId = caseItem.LocationId;
+        }
+        // What is inside a case goes where the case goes: onto this shelf, or missing with it (and found with it).
+        var deeper = await CaseTree.InsideAsync(Db.InventoryItems.Where(i => i.IsActive), incoming.Select(i => i.Id), ct);
+        foreach (var (item, _) in deeper.Where(d => d.Item.Status is ItemStatus.InStock or ItemStatus.Missing))
+        {
+            item.Status = ItemStatus.InStock;
+            item.LocationId = caseItem.LocationId;
+        }
+        if (dto.UnfoundAreMissing)
+        {
+            var lost = current.Where(i => !wanted.Contains(i.Id)).Select(i => i.Id).ToList();
+            foreach (var (item, _) in await CaseTree.InsideAsync(Db.InventoryItems.Where(i => i.Status == ItemStatus.InStock && i.IsActive), lost, ct))
+            {
+                item.Status = ItemStatus.Missing;
+                item.LocationId = null;
+            }
         }
         foreach (var item in current.Where(i => !wanted.Contains(i.Id)))
         {

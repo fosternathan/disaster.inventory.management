@@ -45,7 +45,8 @@ function ExpectDialog({ drId, onClose, onCreated }: { drId: number; onClose: () 
     const [itemNumber, serialNumber] = l.split(',').map((x) => x.trim());
     return { itemNumber, itemTypeId: itemTypeId ?? 0, serialNumber: serialNumber || undefined };
   });
-  const typeOptions = (isCase: boolean) => types.filter((t) => t.isActive && t.isCase === isCase)
+  // What is in a case can be another case; its own contents are not listed here.
+  const typeOptions = (casesOnly: boolean) => types.filter((t) => t.isActive && (t.isCase || !casesOnly))
     .map((t) => <Option key={t.id} value={String(t.id)} text={t.name}>{t.name} – {t.description}</Option>);
 
   return (

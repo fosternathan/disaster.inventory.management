@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Textarea,
 } from '@fluentui/react-components';
-import { AddRegular, ArrowDownloadRegular, OpenRegular, PrintRegular, VehicleTruckProfileRegular } from '@fluentui/react-icons';
+import { AddRegular, ArrowDownloadRegular, DocumentArrowUpRegular, OpenRegular, PrintRegular, VehicleTruckProfileRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
 import { Dropdown } from '../../components/Dropdown';
@@ -21,6 +21,7 @@ import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
 import {
   downloadPackingList, fetchShipmentDetail, useCancelShipment, useCreateShipment, useReceiveCase, useSetShipDate, useSetTracking, useShipment, useShipments, useAllDrsShipments,
 } from './shipping.api';
+import { ImportDialog } from './ImportDialog';
 import { ReceiveWizard } from './ReceiveWizard';
 import { SendWizard } from './SendWizard';
 import { CarrierDropdown, LocationDropdown, openLocations, today, wide } from './shippingFields';
@@ -248,7 +249,7 @@ export function ShippingPage() {
   const everyDr = useAllDrsShipments(all);
   const { data, isLoading, isError, dataUpdatedAt, isFetching } = all ? everyDr : one;
   const drNumberOf = (id: number | undefined) => currentDr?.options.find((o) => o.id === id)?.drNumber ?? '';
-  const [dialog, setDialog] = useState<'send' | 'expect' | 'receive' | null>(null);
+  const [dialog, setDialog] = useState<'send' | 'expect' | 'receive' | 'import' | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [receiveId, setReceiveId] = useState<number | null>(null);
   // Cases still on the way, going somewhere this person receives. In All DRs the row's own DR is checked by the API.
@@ -306,6 +307,7 @@ export function ShippingPage() {
             {roleCanEdit && access.data?.receiving !== false && <Button icon={<ArrowDownloadRegular />} onClick={() => setDialog('receive')}>Receive cases</Button>}
             {canEditEquipment && <>
             <Button icon={<AddRegular />} onClick={() => setDialog('expect')}>Expect shipment</Button>
+            <Button icon={<DocumentArrowUpRegular />} onClick={() => setDialog('import')}>Import shipper file</Button>
             <Button appearance="primary" icon={<AddRegular />} onClick={() => setDialog('send')}>Send cases</Button>
             </>}
           </>
@@ -318,6 +320,7 @@ export function ShippingPage() {
       {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={data} columns={columns} getRowId={(s) => String(s.id)} initialSorting={[{ id: 'shipped', desc: true }]} gridId="shipments" fitToColumnSizes exportFileName="shipments.csv" />}
 
       {dialog === 'send' && <SendWizard drId={drId} onClose={() => setDialog(null)} />}
+      {dialog === 'import' && <ImportDialog drId={drId} onClose={() => setDialog(null)} onCreated={(id) => { setDialog(null); open(id); }} />}
       {dialog === 'receive' && <ReceiveWizard drId={drId} onClose={() => setDialog(null)} />}
       {receiveId !== null && dr && <ReceiveWizard drId={dr.id} shipmentId={receiveId} onClose={() => setReceiveId(null)} />}
       {dialog === 'expect' && <ExpectDialog drId={drId} onClose={() => setDialog(null)} onCreated={(id) => { setDialog(null); open(id); }} />}

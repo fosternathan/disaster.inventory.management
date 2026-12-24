@@ -190,6 +190,18 @@ public static class ScenarioSeeder
         }
         await db.SaveChangesAsync(ct);
         await LodgeStaffAsync(db, ct);
+        await SeedImportMappingsAsync(db, ct);
+    }
+
+    /// <summary>What the lines of the sample shipper file mean (docs/features/shipper-import-sample.csv).</summary>
+    private static async Task SeedImportMappingsAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        var types = await db.ItemTypes.Where(t => t.Name == CaseFit.BoxTypeName || t.Name == "LT-E5470").ToDictionaryAsync(t => t.Name, t => t.Id, ct);
+        db.ImportMappings.AddRange(
+            new ImportMapping { Description = "SHIPPING BOX", ItemTypeId = types[CaseFit.BoxTypeName] },
+            new ImportMapping { Description = "DELL LATITUDE E5470", ItemTypeId = types["LT-E5470"] },
+            new ImportMapping { Description = "PACKING SLIP" });
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>Gives one person a full GAP assignment with a hotel and a vehicle, once those have their ids.</summary>

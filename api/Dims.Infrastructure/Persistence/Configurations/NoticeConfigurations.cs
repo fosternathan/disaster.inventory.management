@@ -35,3 +35,13 @@ public class DrOutsidePlaceConfiguration : IEntityTypeConfiguration<DrOutsidePla
         builder.HasOne(p => p.Location).WithMany().HasForeignKey(p => p.LocationId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public class ImportMappingConfiguration : IEntityTypeConfiguration<ImportMapping>
+{
+    public void Configure(EntityTypeBuilder<ImportMapping> builder)
+    {
+        builder.Property(m => m.Description).HasMaxLength(200).IsRequired();
+        builder.HasIndex(m => m.Description).IsUnique();
+        builder.HasOne(m => m.ItemType).WithMany().HasForeignKey(m => m.ItemTypeId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

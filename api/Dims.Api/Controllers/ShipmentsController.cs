@@ -170,7 +170,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (from.IsLogisticsCenter && to.IsLogisticsCenter) return BadRequest("A shipment must go to a different location.");
         if (to.DateClosed is { } closed && closed < DateOnly.FromDateTime(DateTime.UtcNow)) return BadRequest($"{to.Name} is closed.");
 
-        var shipment = new Shipment { DisasterResponseId = drId, FromLocationId = from.Id, ToLocationId = to.Id };
+        var fileName = Clean(dto.ImportFileName);
+        var shipment = new Shipment { DisasterResponseId = drId, FromLocationId = from.Id, ToLocationId = to.Id, ImportFileName = fileName.Length > 200 ? fileName[..200] : fileName };
         var now = DateTime.UtcNow;
 
         if ((dto.ExpectedCases?.Count ?? 0) > 0)

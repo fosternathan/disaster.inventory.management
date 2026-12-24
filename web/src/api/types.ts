@@ -453,6 +453,7 @@ export interface WarehouseCase {
 }
 
 export interface CreateShipment {
+  importFileName?: string;
   shipDate?: string;
   fromLocationId: number;
   toLocationId: number;

@@ -201,6 +201,15 @@ public class DrOutsidePlace : AuditableEntity
     public Location? Location { get; set; }
 }
 
+/// <summary>What a line of a shipper's file means, by its description. Legacy: `IF_Items` and `IF_DoNotImport`.</summary>
+public class ImportMapping : AuditableEntity
+{
+    public string Description { get; set; } = string.Empty;
+    /// <summary>The type such a line is created as; null to leave the line out.</summary>
+    public int? ItemTypeId { get; set; }
+    public ItemType? ItemType { get; set; }
+}
+
 /// <summary>One case on a shipment. Each case travels with its own carrier tracking number.</summary>
 public class ShipmentCase : AuditableEntity
 {

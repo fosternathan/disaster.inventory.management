@@ -612,6 +612,46 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("Hotels", (string)null);
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.ImportMapping", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("ItemTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Description")
+                        .IsUnique();
+
+                    b.HasIndex("ItemTypeId");
+
+                    b.ToTable("ImportMappings");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.InventoryItem", b =>
                 {
                     b.Property<int>("Id")
@@ -2030,6 +2070,16 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("DisasterResponse");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.ImportMapping", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.ItemType", "ItemType")
+                        .WithMany()
+                        .HasForeignKey("ItemTypeId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("ItemType");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.InventoryItem", b =>

@@ -36,6 +36,7 @@ public interface IApplicationDbContext
     DbSet<IssueRecord> IssueRecords { get; }
     DbSet<VendorReturn> VendorReturns { get; }
     DbSet<DrOutsidePlace> DrOutsidePlaces { get; }
+    DbSet<ImportMapping> ImportMappings { get; }
     DbSet<CountSession> CountSessions { get; }
     DbSet<CountLine> CountLines { get; }
     DbSet<OutboundEmail> Outbox { get; }

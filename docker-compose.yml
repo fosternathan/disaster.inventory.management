@@ -30,6 +30,10 @@ services:
       Cors__AllowedOrigins__0: http://localhost:5273
       Database__ApplyMigrationsOnStartup: "true"
       AzureMaps__SubscriptionKey: ${AZURE_MAPS_KEY:-}
+    # Mail settings (Email__*), if any; see docs/running.md.
+    env_file:
+      - path: .env.docker
+        required: false
     ports:
       - "8180:8080"
     volumes:

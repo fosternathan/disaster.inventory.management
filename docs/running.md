@@ -36,6 +36,10 @@ dotnet user-secrets set "Email:SmtpPassword" "<password>" --project api/Dims.Api
 
 In Azure they live in Key Vault as `Email--SmtpHost` and so on; `scripts/Set-AppSecrets.ps1` prompts for them. Mail from a local run is prefixed `[Local]` and from the hosted Test environment `[Test]`.
 
+### Docker
+
+The API container (`task stack:start`) cannot read user secrets, and it does not use Key Vault locally. `task stack:start` first copies your `Email:*` user secrets into `.env.docker`, which Git and the Docker build ignore. It holds the SMTP password in plain text, as the user secrets file does. Without the task, run `task setup:docker-email`, or write the file yourself with lines such as `Email__SmtpHost='<host>'`; a file without the generated header is left alone. Run `task stack:start` again after a change.
+
 ### Sender address
 
 Mail also needs a sender address: an address your SMTP account is allowed to send as. Use the same one as Lodging Ops (on its Settings page, "Email From"). It is not a credential, so locally it is the user secret `Email:FromAddress`:

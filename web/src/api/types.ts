@@ -497,4 +497,6 @@ export interface SetCaseContents {
   sealed: boolean;
   unfoundAreMissing?: boolean;
   maintenance?: Record<number, string>;
+  /** Opening: take the listed items out of the case. */
+  unpack?: boolean;
 }

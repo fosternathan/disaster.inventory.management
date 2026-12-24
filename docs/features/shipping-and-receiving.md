@@ -24,7 +24,7 @@ A shipment that was created but not shipped shows **Check and ship**, which runs
 
 ## Cases and opening them
 
-On Equipment > Inventory each case has an **Open case** icon, and its items are listed under it. Scan or type a case number in **Scan a case to open** to see inside (including a case on the LFC shelf, for those who send from it). **Open this case** lists what is recorded in it: untick what is not there, which becomes **Missing**; scan in anything extra; note maintenance issues. The case is then **Open** (its seal is broken).
+On Equipment > Inventory each case has an **Open case** icon, and its items are listed under it. Scan or type a case number in **Scan a case to open** to see inside (including a case on the LFC shelf, for those who send from it). **Open this case** lists what is recorded in it. Scan each item as you take it out (scan in anything extra too, and note maintenance issues). Anything not scanned becomes **Missing**, after you tick that it is not in the case. The scanned items are then loose stock at the same location, the case is empty and **Open** (its seal is broken). A case taken out keeps its own contents.
 
 Issuing anything takes it out of its case and marks that case open.
 

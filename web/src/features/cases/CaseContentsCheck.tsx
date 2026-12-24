@@ -8,10 +8,11 @@ import { matchScan } from './matchScan';
 
 /**
  * Says what is in one case. Packing: every item is scanned (or removed, or a new one scanned in), unless the seal was never
- * broken, when the list is only confirmed; the case is then sealed. Opening: untick what is not there, which becomes missing.
+ * broken, when the list is only confirmed; the case is then sealed. Opening: every item is scanned as it comes out of the case,
+ * which is left empty; anything not scanned becomes missing, once that is confirmed.
  */
 export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: {
-  drId: number; box: CaseDetail; mode: 'pack' | 'open'; showMaintenance: boolean; onDone: (saved: CaseDetail) => void;
+  drId: number; box: CaseDetail; mode: 'pack' | 'open'; showMaintenance: boolean; onDone: (saved: CaseDetail, counts: { out: number; missing: number }) => void;
 }) {
   const packing = mode === 'pack';
   const recorded = box.items.filter((i) => i.status === 'InStock');
@@ -19,24 +20,31 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
   const save = useSetContents(drId);
   const [intact, setIntact] = useState(false);
   const [items, setItems] = useState<CaseContent[]>(recorded);
-  const [found, setFound] = useState<Set<number>>(() => new Set(packing ? [] : recorded.map((i) => i.id)));
+  const [found, setFound] = useState<Set<number>>(() => new Set());
+  const [confirmMissing, setConfirmMissing] = useState(false);
   const [notes, setNotes] = useState<Record<number, string>>(() => Object.fromEntries(recorded.map((i) => [i.id, i.maintenanceNote])));
   const [message, setMessage] = useState<string | null>(null);
 
   const scan = (number: string) => {
     setMessage(null);
     const held = matchScan(items, number);
-    if (held) { setFound((f) => new Set(f).add(held.id)); return; }
+    if (held) {
+      if (found.has(held.id)) setMessage(`${held.itemNumber} has already been scanned.`);
+      setFound((f) => new Set(f).add(held.id));
+      setConfirmMissing(false);
+      return;
+    }
     const extra = matchScan(candidates.data ?? [], number);
     if (!extra) { setMessage(`${number} is not in this case and cannot be added to it.`); return; }
     setItems((list) => [...list, extra]);
     setNotes((n) => ({ ...n, [extra.id]: extra.maintenanceNote }));
     setFound((f) => new Set(f).add(extra.id));
-    setMessage(`${extra.itemNumber} was added to the case.${extra.sizeFits === false ? ' By its size it looks too big for this case, so check it.' : ''}`);
+    setMessage(`${extra.itemNumber} was ${packing ? 'added to the case' : 'not recorded in this case; it comes out with the rest'}.${extra.sizeFits === false ? ' By its size it looks too big for this case, so check it.' : ''}`);
   };
 
   const waiting = packing && !intact ? items.filter((i) => !found.has(i.id)).length : 0;
   const inCase = packing ? items : items.filter((i) => found.has(i.id));
+  const lost = items.length - inCase.length;
   const suggested = (candidates.data ?? []).filter((c) => c.sizeFits && !items.some((i) => i.id === c.id));
 
   return (
@@ -46,7 +54,7 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
         <Checkbox label="The seal on this case has not been broken" checked={intact}
           onChange={(_, d) => { setIntact(!!d.checked); setItems(recorded); setMessage(null); }} />
       )}
-      {!intact && <ScanField label={packing ? 'Scan each item in the case' : 'Scan or type an item to add it'} onScan={scan} />}
+      {!intact && <ScanField label={packing ? 'Scan each item in the case' : 'Scan each item as you take it out'} onScan={scan} />}
       {message && <MessageBar intent="info" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{message}</MessageBarBody></MessageBar>}
       {packing && !intact && suggested.length > 0 && (
         <span>Small enough to go in: {suggested.slice(0, 8).map((c) => c.itemNumber).join(', ')}{suggested.length > 8 ? ` and ${suggested.length - 8} more` : ''}.</span>
@@ -56,16 +64,9 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
       <ul aria-label={`Items in ${box.itemNumber}`} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {items.map((i) => (
           <li key={i.id} style={{ borderTop: '1px solid var(--colorNeutralStroke2)', padding: '6px 0', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-            {packing ? (
-              <>
-                <span style={{ flex: 1, minWidth: 180 }}>{i.itemNumber} – {i.description}{i.isCase && ' (a case)'}</span>
-                {!intact && <span>{found.has(i.id) ? '✓ Scanned' : 'Not scanned'}</span>}
-                {!intact && <Button size="small" aria-label={`Remove ${i.itemNumber}`} onClick={() => setItems((list) => list.filter((x) => x.id !== i.id))}>Remove</Button>}
-              </>
-            ) : (
-              <Checkbox style={{ flex: 1, minWidth: 180 }} label={`${i.itemNumber} – ${i.description}`} checked={found.has(i.id)}
-                onChange={(_, d) => setFound((f) => { const n = new Set(f); if (d.checked) n.add(i.id); else n.delete(i.id); return n; })} />
-            )}
+            <span style={{ flex: 1, minWidth: 180 }}>{i.itemNumber} – {i.description}{i.isCase && ' (a case)'}</span>
+            {!intact && <span>{found.has(i.id) ? '✓ Scanned' : 'Not scanned'}</span>}
+            {packing && !intact && <Button size="small" aria-label={`Remove ${i.itemNumber}`} onClick={() => setItems((list) => list.filter((x) => x.id !== i.id))}>Remove</Button>}
             {showMaintenance && (
               <Field label={`Maintenance issue for ${i.itemNumber}`} style={{ flexBasis: '100%' }}>
                 <Input maxLength={500} value={notes[i.id] ?? ''} onChange={(_, d) => setNotes((n) => ({ ...n, [i.id]: d.value }))} />
@@ -74,21 +75,21 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
           </li>
         ))}
       </ul>
-      {!packing && items.length > inCase.length && (
-        <MessageBar intent="warning" layout="multiline" style={{ flexShrink: 0 }}>
-          <MessageBarBody>{items.length - inCase.length} item(s) will be marked missing.</MessageBarBody>
-        </MessageBar>
+      {!packing && lost > 0 && (
+        <Checkbox label={`${lost} not scanned: not in the case, mark ${lost === 1 ? 'it' : 'them'} missing`} checked={confirmMissing}
+          onChange={(_, d) => setConfirmMissing(!!d.checked)} />
       )}
       <div>
         <Button
           appearance="primary"
-          disabled={waiting > 0 || save.isPending}
+          disabled={waiting > 0 || (!packing && lost > 0 && !confirmMissing) || save.isPending}
           onClick={() => save.mutate(
             {
               caseId: box.id, itemIds: inCase.map((i) => i.id), sealed: packing, unfoundAreMissing: !packing,
+              ...(packing ? {} : { unpack: true }),
               maintenance: showMaintenance ? Object.fromEntries(inCase.map((i) => [i.id, notes[i.id] ?? ''])) : undefined,
             },
-            { onSuccess: onDone },
+            { onSuccess: (saved) => onDone(saved, { out: inCase.length, missing: packing ? 0 : lost }) },
           )}
         >
           {packing ? `Confirm contents of ${box.itemNumber}` : `Open case ${box.itemNumber}`}

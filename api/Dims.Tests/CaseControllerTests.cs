@@ -213,6 +213,24 @@ public class CaseControllerTests
         Assert.Equal(404, StatusOf(await Cases(db).Get(tornado, scanner.Id, default)));
     }
 
+    [Fact]
+    public async Task Scenario_139_opening_a_case_takes_out_what_was_scanned_and_loses_the_rest()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var box = await ItemAsync(db, MixedBox);
+        var scanner = await ItemAsync(db, "BAR-0001");
+        var inner = await ItemAsync(db, CaseInTheBox);
+
+        Assert.Equal(400, StatusOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto([scanner.Id], Sealed: true, Unpack: true), default)));
+        var opened = ValueOf(await Cases(db).SetContents(tornado, box.Id, new SetCaseContentsDto([scanner.Id, inner.Id], Sealed: false, UnfoundAreMissing: true, Unpack: true), default));
+
+        Assert.Empty(opened.Items);
+        Assert.All(new[] { scanner, inner }, i => Assert.Equal((ItemStatus.InStock, (int?)null, box.LocationId), (i.Status, i.ParentCaseId, i.LocationId)));
+        Assert.Equal(ItemStatus.Missing, (await ItemAsync(db, "WEB-0001")).Status);
+        // The case that came out still holds its phone.
+        Assert.Equal((int?)inner.Id, (await ItemAsync(db, PhoneInTheInnerCase)).ParentCaseId);
+    }
+
     private static Task<InventoryItem> ItemAsync(ApplicationDbContext db, string number) => db.InventoryItems.SingleAsync(i => i.ItemNumber == number);
 
     [Fact]

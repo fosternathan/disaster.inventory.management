@@ -309,15 +309,23 @@ test.describe('Shipping and receiving', () => {
       await page.keyboard.press('Enter');
       await expect(page.getByText('Seal: Sealed.')).toBeVisible();
       await page.getByRole('button', { name: 'Open this case' }).click();
-      await page.getByRole('checkbox', { name: new RegExp(`E2E-${tag}-2`) }).uncheck();
+      const finish = page.getByRole('button', { name: `Open case E2E-${tag}-C` }).last();
+      await expect(finish).toBeDisabled();
+      await page.getByLabel('Scan each item as you take it out').fill(`E2E-${tag}-1`);
+      await page.keyboard.press('Enter');
+      await page.getByRole('checkbox', { name: /1 not scanned/ }).check();
       await page.screenshot({ path: `test-results/case-open-${width}.png` });
-      await page.getByRole('button', { name: `Open case E2E-${tag}-C` }).click();
-      await expect(page.getByText('Seal: Open.')).toBeVisible();
+      await finish.click();
+      await expect(page.getByText(/Case opened\. 1 item is now loose/)).toBeVisible();
+      await expect(page.getByText('Nothing is in this case.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Open this case' })).toHaveCount(0);
       // The row's own icon opens the same thing.
       await page.getByRole('button', { name: 'Close' }).click();
       await page.getByRole('button', { name: `Open case E2E-${tag}-C` }).click();
-      await expect(page.getByText('Seal: Open.')).toBeVisible();
+      await expect(page.getByText('Nothing is in this case.')).toBeVisible();
 
+      const out = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-1`)).json()) as { status: string; parentCaseId: number | null }[];
+      expect(out[0]).toMatchObject({ status: 'InStock', parentCaseId: null });
       const items = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-2`)).json()) as { status: string }[];
       expect(items[0].status).toBe('Missing');
     });

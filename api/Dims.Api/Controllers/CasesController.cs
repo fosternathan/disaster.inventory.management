@@ -136,6 +136,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         if (await LackingAsync(drId, dto.Sealed ? DrPermission.Shipping : DrPermission.Inventory, ct) is { } lacking) return lacking;
         if (dto.ItemIds is null || dto.ItemIds.Count > 500) return BadRequest("List what is in the case (500 items at most).");
+        if (dto.Unpack && dto.Sealed) return BadRequest("A case cannot be sealed while it is being emptied.");
         if (dto.Maintenance?.Values.Any(v => (v?.Trim().Length ?? 0) > 500) == true) return BadRequest("A maintenance issue can be at most 500 characters.");
         var caseItem = await Cases(drId).Include(i => i.Location).Include(i => i.ItemType).FirstOrDefaultAsync(i => i.Id == id, ct);
         if (caseItem is null) return NotFound();
@@ -187,6 +188,9 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         foreach (var item in current.Concat(incoming).Where(i => wanted.Contains(i.Id)))
             if (dto.Maintenance?.TryGetValue(item.Id, out var note) == true) item.MaintenanceNote = Clean(note);
         caseItem.IsSealed = dto.Sealed;
+        // Opening a case empties it: what was found is now loose on the shelf, and a case among it keeps its own contents.
+        if (dto.Unpack)
+            foreach (var item in current.Concat(incoming).Where(i => wanted.Contains(i.Id))) item.ParentCaseId = null;
 
         try
         {

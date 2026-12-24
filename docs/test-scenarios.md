@@ -128,7 +128,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 98 | Group, activity and position must go together (e.g. Technology, Communications, Service Associate) and are kept on the record | `IssueControllerTests`, `OfflineStatus.test.tsx` |
 | 99 | Each number entered is looked up: already assigned (who, where, when), in transit or unknown shows a message; a free item is confirmed | `IssueReturnPage.test.tsx`, `e2e/issue.spec.ts` |
 | 100 | Choosing a person fills in group, activity and position; activity and position offer only what fits the group | `IssueReturnPage.test.tsx` |
-| 101 | The issue document (Form 4611C) lists everything issued together, downloads as a PDF and is emailed to the person's address, also after an offline issue | `IssueControllerTests`, `IssueReturnPage.test.tsx`, `OfflineStatus.test.tsx`, `e2e/issue.spec.ts` |
+| 101 | The issue document lists everything issued together with no form number or revision, downloads as a PDF and is emailed to the person's address, also after an offline issue | `IssueControllerTests`, `IssueReturnPage.test.tsx`, `OfflineStatus.test.tsx`, `e2e/issue.spec.ts` |
 | 103 | Accessories are defined on the inventory item, ticked per item when issuing, and kept on the record and document | `EquipmentControllerTests`, `IssueControllerTests`, `IssueReturnPage.test.tsx`, `e2e/issue.spec.ts` |
 | 104 | Shipping needs each case's contents confirmed; an item not in the case is unpacked and stays in stock | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
 | 105 | The actual ship date is recorded at shipping and can be corrected | `ShipmentControllerTests`, `ShippingPage.test.tsx` |
@@ -138,6 +138,16 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |
 | 111 | History is refused to other roles, and an item is not found under another DR | `ItemHistoryTests`, `equipmentPages.test.tsx` |
+| 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
+| 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
+| 114 | Returning a case returns its contents with the same tracking number | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
+| 115 | A case with something issued or missing inside is listed with the reason and refused | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
+| 116 | An item inside a case, an issued item, a missing FedEx Online number and an unknown method are refused | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
+| 117 | FedEx needs the vendor's address (`OKI-0004`), the date is within 10 days, and the vendor must match | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
+| 118 | A tracking number added later applies to the case and its contents | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
+| 119 | Undoing a case's return puts it and its contents back; contents alone cannot be undone | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
+| 120 | Another DR's items and returns stay out of this DR | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
+| 121 | A DR user has no vendor returns; Logistics Fulfillment does | `VendorReturnControllerTests`, `AppRoutes.test.tsx`, `e2e/vendor-returns.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |
 
 ## Not covered yet

@@ -253,13 +253,26 @@ public class ScenarioSeedTests
         await using var db = await SeededAsync();
         var flood = await db.DisasterResponses.SingleAsync(d => d.DrNumber == FloodDr);
 
-        var items = await db.InventoryItems.Where(i => i.DisasterResponseId == flood.Id).ToListAsync();
+        // What it sent back to the center is covered by scenario 112.
+        var items = await db.InventoryItems.Where(i => i.DisasterResponseId == flood.Id && (i.Location == null || !i.Location.IsLogisticsCenter)).ToListAsync();
 
         Assert.Equal(DisasterResponseStatus.Closed, flood.Status);
         Assert.NotEmpty(items);
         Assert.All(items, i => Assert.Equal(ItemStatus.ReturnedToVendor, i.Status));
         Assert.Empty(await db.IssueRecords.Where(r => r.DisasterResponseId == flood.Id && r.ReturnedAtUtc == null).ToListAsync());
         Assert.NotNull((await db.Locations.SingleAsync(l => l.DisasterResponseId == flood.Id)).DateClosed);
+    }
+
+    [Fact]
+    public async Task Scenario_112_the_center_has_cases_with_contents_on_its_shelf_ready_to_send()
+    {
+        await using var db = await SeededAsync();
+
+        var cases = await db.InventoryItems.Where(i => i.Location!.IsLogisticsCenter && i.ItemType!.IsCase && i.Status == ItemStatus.InStock).OrderBy(i => i.ItemNumber).ToListAsync();
+
+        Assert.Equal([WarehouseLaptopCase, WarehouseHotspotCase], cases.Select(i => i.ItemNumber));
+        Assert.Equal(3, await db.InventoryItems.CountAsync(i => i.ParentCaseId == cases[0].Id));
+        Assert.Equal(5, await db.InventoryItems.CountAsync(i => i.ParentCaseId == cases[1].Id));
     }
 
     [Fact]

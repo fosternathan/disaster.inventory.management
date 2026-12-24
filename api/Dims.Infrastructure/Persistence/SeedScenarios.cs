@@ -58,10 +58,18 @@ public static class SeedScenarios
     public const string PrinterTransferredToWildfire = "OKI-0003";
     public const string VendorReturnTracking = "794600000033";
 
+    // 8, continued: on the shelf and ready to go back (a case with its laptops, and a printer from a vendor with no address)
+    public const string ReadyToReturnCase = "RTV-C01";
+    public const string PrinterFromVendorWithNoAddress = "OKI-0004";
+
     // 9. Counts
     public const string CompletedCountName = "Weekly count: Area Chapter HQ";
     public const string OpenCountName = "Shelter spot check";
     public const string UnknownScannedNumber = "UNKNOWN-9999";
+
+    // 11. Cases on the shelf at the LFC, ready to send; they last belonged to the closed flood DR
+    public const string WarehouseLaptopCase = "LFC-C01";
+    public const string WarehouseHotspotCase = "LFC-C02";
 
     // 10. Staff
     public const string DepartedStaffEmail = "jordan.ellis@example.org";

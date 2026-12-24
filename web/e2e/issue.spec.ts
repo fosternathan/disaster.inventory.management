@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { actAs, api } from './helpers';
 
@@ -86,6 +87,10 @@ test.describe('Issue and return', () => {
       const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Download document' }).click()]);
       expect(download.suggestedFilename()).toMatch(/^loan-record-.*\.pdf$/);
       await download.saveAs(`test-results/loan-record-${width}.pdf`);
+      // The record prints no form number or revision.
+      const pdf = readFileSync(`test-results/loan-record-${width}.pdf`, 'latin1');
+      expect(pdf).toContain('TECHNOLOGY EQUIPMENT LOAN RECORD');
+      expect(pdf).not.toMatch(/4611C|Rev\./);
       await page.screenshot({ path: `test-results/issue-done-${width}.png` });
       await dialog.getByRole('button', { name: 'Done' }).click();
       await expect(dialog).toBeHidden();

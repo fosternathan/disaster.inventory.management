@@ -30,7 +30,7 @@ Each inventory item lists what goes with it (Equipment > Inventory, edit the ite
 
 ## Issue document
 
-Each issue has a document: the Access report `4611C$`, **Form 4611C, Technology Equipment Loan Record**, as a PDF. It lists everything issued in that request with the recipient, group and activity, position, location, accessories, comments, the loan statement and signature lines. Returned dates appear once items come back. Dates are written in the time zone of the device asking.
+Each issue has a document: the **Technology Equipment Loan Record**, as a PDF, based on the Access report `4611C$`. It does not print a form number or revision. It lists everything issued in that request with the recipient, group and activity, position, location, accessories, comments, the loan statement and signature lines. Returned dates appear once items come back. Dates are written in the time zone of the device asking.
 
 - After issuing, the screen offers **Download document** and **Email to <address>**. It can also be ticked in the issue dialog, **Email the issue document to <address>**, to send it straight away. Later, use the document button on a grid row.
 - The email goes only to the address on the person's record; the caller cannot give another. With no named person or no address, email is disabled and the screen says why. **New person** accepts an email address.

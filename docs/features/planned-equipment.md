@@ -5,6 +5,5 @@ Phase 2 (inventory, locations, vendors, counts) and the shipping and receiving p
 | Phase | Screens | Key rules |
 |---|---|---|
 | 3 (rest) | Shipper file import, installable PWA, camera scanning, offline queue with idempotent sync and conflicts | Shipping and receiving itself is built: see [shipping-and-receiving.md](shipping-and-receiving.md) |
-| 4 (rest) | Vendor returns | Case validation before return; methods FedEx Ship Manager, Manual, Transferred. Issue and return is built: see [issue-and-return.md](issue-and-return.md) |
 | 5 | Reports | Dashboards and the Access reports worth keeping |
 | 6 | Staff, vehicles, hotels, SitReps | Per DR; departed staff kept for history |

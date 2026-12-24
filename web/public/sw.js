@@ -1,6 +1,6 @@
 // DIMS service worker: keeps the app itself available offline. API calls are never cached here;
 // shipment data for offline receiving lives in the app's own offline store (src/offline).
-const CACHE = 'dims-shell-v1';
+const CACHE = 'dims-shell-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon-192.png'])).then(() => self.skipWaiting()));

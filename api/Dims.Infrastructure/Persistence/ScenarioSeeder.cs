@@ -135,7 +135,7 @@ public static class ScenarioSeeder
             IsLogisticsCenter = true,
             DateOpened = new DateOnly(1990, 1, 1),
         };
-        var nhq = new Vendor { Code = "NHQ", CompanyName = "National Headquarters", AddressLine1 = "8550 Arlington Blvd, Suite 106", City = "Fairfax", State = "VA", ZipCode = "22031" };
+        var nhq = new Vendor { Code = "NHQ", CompanyName = "Logistics National Headquarters", AddressLine1 = "8550 Arlington Blvd, Suite 106", City = "Fairfax", State = "VA", ZipCode = "22031" };
         var misc = new Vendor { Code = "MISC", CompanyName = "Unknown Vendor", State = "MO", ZipCode = "65801" };
         db.Locations.Add(lfc);
         db.Vendors.AddRange(nhq, misc);
@@ -258,6 +258,11 @@ public static class ScenarioSeeder
             new VendorReturn { DisasterResponse = c.Dr, Item = p2, Vendor = misc, ReturnedAtUtc = c.Now.AddDays(-3), MethodCode = "Manual", Reason = "Defective" },
             new VendorReturn { DisasterResponse = c.Dr, Item = p3, Vendor = nhq, ReturnedAtUtc = c.Now.AddDays(-2), MethodCode = "Transferred", Reason = $"Sent to DR {SeedScenarios.WildfireDr}" });
 
+        // 8, continued: things still on the shelf that can be returned
+        var rtvCase = c.Item("CASE-LE547", SeedScenarios.ReadyToReturnCase, "Dell E5470 Laptop - 6PK", hq, vendor: nhq, manufacturer: "Pelican", model: "1620");
+        for (var i = 1; i <= 2; i++) c.Item("LT-E5470", $"RTV-{i:0000}", "Laptop: Dell E5470", hq, parent: rtvCase, serial: $"SN-RTV-{i:0000}", vendor: nhq);
+        c.Item("PRN-OKI", SeedScenarios.PrinterFromVendorWithNoAddress, "Okidata Laser Printer", hq, vendor: misc, serial: "SN-OKI-0004");
+
         // 9. A finished count (found, not found, scanned but unknown, scanned but recorded elsewhere) and one still open
         var count = new CountSession { DisasterResponse = c.Dr, Location = hq, Name = SeedScenarios.CompletedCountName, StartedAtUtc = c.Now.AddDays(-1), CompletedAtUtc = c.Now.AddDays(-1).AddHours(1) };
         foreach (var number in new[] { SeedScenarios.LaptopWithSerial, SeedScenarios.LaptopAssetOnly, SeedScenarios.LaptopIssuedAndReturned })
@@ -309,6 +314,11 @@ public static class ScenarioSeeder
             c.Issue(item, leaver, hq, daysAgo: 400, returnedDaysAgo: 330);
             c.Db.VendorReturns.Add(new VendorReturn { DisasterResponse = c.Dr, Item = item, Vendor = nhq, ReturnedAtUtc = c.Now.AddDays(-320), MethodCode = "FedExOnline", TrackingNumber = $"794600001{i:000}", Reason = "End of deployment" });
         }
+        // 11. Cases returned to the LFC and now on its shelf, so there is something to send from the center.
+        var laptops = c.Item("CASE-LE548", SeedScenarios.WarehouseLaptopCase, "Dell E5480 Laptop - 6PK", c.Lfc, vendor: nhq, manufacturer: "Pelican", model: "1620");
+        for (var i = 1; i <= 3; i++) c.Item("LT-E5480", $"LFC-LT-{i:000}", "Laptop: Dell E5480", c.Lfc, parent: laptops, serial: $"SN-LFC-LT-{i:000}", vendor: nhq);
+        var hotspots = c.Item("CASE-VZH5", SeedScenarios.WarehouseHotspotCase, "Verizon Hot Spot - 5PK", c.Lfc, vendor: nhq);
+        for (var i = 1; i <= 5; i++) c.Item("HS-V", $"LFC-HS-{i:000}", "Mobile Hotspot: Verizon", c.Lfc, parent: hotspots, serial: $"SN-LFC-HS-{i:000}", vendor: nhq);
         c.Db.SitReps.Add(new SitRep { DisasterResponse = c.Dr, ReportDate = new DateOnly(2025, 12, 15), Summary = "Closing report: all equipment returned." });
     }
 }

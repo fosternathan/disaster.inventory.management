@@ -22,6 +22,14 @@ Imported: `ItemGroup`, `Container`, `ItemType`, `ItemTypeValidCase`, and the loo
 
 Deliberately **not** imported: staff, DST staff, vehicles, hotels, inventory items and shipments. The cloud prototype inventory rows use real phone numbers as item numbers and the staff rows are real people. The sample data uses invented people, `example.org` addresses, `555-01xx` phone numbers and made-up serial numbers. The populated Access databases were used only to check counts and shapes, never copied.
 
+## Warehouse stock
+
+The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Dell E5480 laptops) and `LFC-C02` (5 Verizon hot spots). They last belonged to the closed flood DR. Training data has none.
+
+## Ready to return
+
+The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `VZH5-C01` shows a case that cannot go back.
+
 ## Training scenario
 
 Same as Lodging Ops. `SeedTrainingAsync(count)` clears the feature data, ensures lookups and the catalog, and creates `count` open DRs named "Training Disaster Response {n}" numbered `99{n}-{FY}` (fiscal year July 1 to June 30, named for the end year, so `991-27` from July 2026). Each has only a headquarters location, and the national Logistics Fulfillment Center is shared, so trainees start with an empty DR and build it up. The sample users and bootstrap admin stay.

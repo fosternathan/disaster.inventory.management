@@ -10,6 +10,7 @@ import { CountsPage } from '../features/equipment/CountsPage';
 import { ShippingPage } from '../features/shipping/ShippingPage';
 import { IssueReturnPage } from '../features/issue/IssueReturnPage';
 import { DrTeamPage } from '../features/disaster-responses/DrTeamPage';
+import { VendorReturnsPage } from '../features/vendor-returns/VendorReturnsPage';
 import { PlannedScreen } from '../features/planned/PlannedScreen';
 import { CurrentDrProvider } from '../features/disaster-responses/CurrentDrContext';
 import { DisasterResponsesListPage } from '../features/disaster-responses/DisasterResponsesListPage';
@@ -26,7 +27,6 @@ import { AuditLogsPage } from '../features/audit-logs/AuditLogsPage';
  * each is replaced by its real page in the phase named here (see docs/web-app-plan.html).
  */
 const PLANNED: { path: string; title: string; phase: number; summary: string }[] = [
-  { path: 'vendor-returns', title: 'Vendor Returns', phase: 4, summary: 'Return equipment to its vendor and track the return.' },
   { path: 'staff', title: 'Staff', phase: 6, summary: 'Disaster staff, their assignments and qualifications.' },
   { path: 'vehicles', title: 'Vehicles', phase: 6, summary: 'Vehicles assigned to the Disaster Response.' },
   { path: 'hotels', title: 'Hotels', phase: 6, summary: 'Hotels used by the Disaster Response.' },
@@ -34,8 +34,8 @@ const PLANNED: { path: string; title: string; phase: number; summary: string }[]
   { path: 'reports', title: 'Reports', phase: 5, summary: 'Dashboards and the printed reports of the legacy Access app.' },
 ];
 
-/** The built equipment screens. A DR user reaches all of them (inside their assigned DRs). */
-function equipmentRoutes() {
+/** The built equipment screens. A DR user reaches all but vendor returns (inside their assigned DRs). */
+function equipmentRoutes(vendorReturns: boolean) {
   return (
     <>
       <Route path="inventory" element={<InventoryPage />} />
@@ -44,6 +44,7 @@ function equipmentRoutes() {
       <Route path="counts" element={<CountsPage />} />
       <Route path="shipping-receiving" element={<ShippingPage />} />
       <Route path="issue-return" element={<IssueReturnPage />} />
+      {vendorReturns && <Route path="vendor-returns" element={<VendorReturnsPage />} />}
       <Route path="dr-team" element={<DrTeamPage />} />
     </>
   );
@@ -64,7 +65,7 @@ export function AppRoutes() {
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<HomePage />} />
-            {equipmentRoutes()}
+            {equipmentRoutes(user.role === 'Logistics')}
             <Route path="reset-settings" element={<ResetSettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
@@ -77,7 +78,7 @@ export function AppRoutes() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
-          {equipmentRoutes()}
+          {equipmentRoutes(true)}
           {plannedRoutes()}
           <Route path="disaster-responses" element={<DisasterResponsesListPage />} />
           <Route path="settings" element={<SettingsPage />} />

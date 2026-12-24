@@ -143,7 +143,7 @@ public class EquipmentControllerTests
 
         var list = ValueOf(await Vendors(db).GetAll(tornado, default));
 
-        Assert.Contains(list, v => v.Code == "NHQ" && v.DisasterResponseId == null);
+        Assert.Contains(list, v => v.Code == "NHQ" && v.CompanyName == "Logistics National Headquarters" && v.DisasterResponseId == null);
         Assert.Contains(list, v => v.Code == "VZW");
         Assert.Equal(404, StatusOf(await Vendors(db).Update(tornado, national, new UpsertVendorDto("NHQ", "Changed"), default)));
         Assert.Equal(200, StatusOf(await Vendors(db).Update(tornado, own, new UpsertVendorDto("VZW", "Verizon Wireless Inc", IsActive: false), default)));

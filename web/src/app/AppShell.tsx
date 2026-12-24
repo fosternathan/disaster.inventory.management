@@ -318,6 +318,12 @@ const DR_USER_NAV: { section: string; items: NavItem[] }[] = [
   },
 ];
 
+/** Logistics Fulfillment staff also return equipment to vendors; a DR user does not. */
+const scopedNav = (role: Role): { section: string; items: NavItem[] }[] => (role !== 'Logistics' ? DR_USER_NAV : DR_USER_NAV.map((g) => ({
+  ...g,
+  items: g.items.flatMap((i): NavItem[] => (i.to === '/issue-return' ? [i, { to: '/vendor-returns', label: 'Vendor Returns', icon: <ArrowUndoRegular /> }] : [i])),
+})));
+
 export function AppShell() {
   const styles = useStyles();
   const location = useLocation();
@@ -503,7 +509,7 @@ export function AppShell() {
               </Tooltip>
             </div>
           )}
-          {(isEquipmentOnlyRole(user.role) ? DR_USER_NAV : navGroups).map((group) => {
+          {(isEquipmentOnlyRole(user.role) ? scopedNav(user.role) : navGroups).map((group) => {
             const items = group.items.filter(
               (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined),
             );

@@ -199,6 +199,20 @@ public class CaseControllerTests
         Assert.Equal((int?)404, await Size(999999, 1, 1, 1));
     }
 
+    [Fact]
+    public async Task Scenario_138_a_case_is_read_by_its_id_only_by_those_who_may_see_it()
+    {
+        var (db, tornado, wildfire) = await SeededAsync();
+        var box = await ItemAsync(db, PhoneCase);
+        var warehouse = await ItemAsync(db, WarehouseLaptopCase);
+
+        Assert.Equal(PhoneCase, ValueOf(await Cases(db).Get(tornado, box.Id, default)).ItemNumber);
+        Assert.Equal(404, StatusOf(await Cases(db, AppRole.DrUser).Get(wildfire, box.Id, default)));
+        Assert.Equal(404, StatusOf(await Cases(db, AppRole.DrUser).Get(tornado, warehouse.Id, default)));
+        var scanner = await ItemAsync(db, "BAR-0001");
+        Assert.Equal(404, StatusOf(await Cases(db).Get(tornado, scanner.Id, default)));
+    }
+
     private static Task<InventoryItem> ItemAsync(ApplicationDbContext db, string number) => db.InventoryItems.SingleAsync(i => i.ItemNumber == number);
 
     [Fact]

@@ -24,13 +24,13 @@ A shipment that was created but not shipped shows **Check and ship**, which runs
 
 ## Cases and opening them
 
-Equipment > Cases (`/cases`) lists the DR's cases with their location, status, seal and contents. Scan or type a case number to see inside (including a case on the LFC shelf, for those who send from it). **Open this case** lists what is recorded in it: untick what is not there, which becomes **Missing**; scan in anything extra; note maintenance issues. The case is then **Open** (its seal is broken).
+On Equipment > Inventory each case has an **Open case** icon, and its items are listed under it. Scan or type a case number in **Scan a case to open** to see inside (including a case on the LFC shelf, for those who send from it). **Open this case** lists what is recorded in it: untick what is not there, which becomes **Missing**; scan in anything extra; note maintenance issues. The case is then **Open** (its seal is broken).
 
 Issuing anything takes it out of its case and marks that case open.
 
 ## Cases inside cases
 
-Any case can be packed in another, to any depth, but never inside itself. Case Contents settings limit which case types go in which. The outer case is what moves, ships, is received, returned to a vendor or issued, and everything inside goes with it; issuing takes it all apart. A case that is inside another cannot be sent on its own. Checking a case lists only what is directly in it, so check an inner case on the Cases screen first. An incoming shipment added by hand can list a case among a case's contents, but not what is inside that one.
+Any case can be packed in another, to any depth, but never inside itself. Case Contents settings limit which case types go in which. The outer case is what moves, ships, is received, returned to a vendor or issued, and everything inside goes with it; issuing takes it all apart. A case that is inside another cannot be sent on its own. Checking a case lists only what is directly in it, so check an inner case from Inventory first. An incoming shipment added by hand can list a case among a case's contents, but not what is inside that one.
 
 ## Sizes and suggestions
 

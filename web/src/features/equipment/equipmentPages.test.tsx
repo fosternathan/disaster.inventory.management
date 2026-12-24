@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   complete: vi.fn(),
   start: vi.fn(),
   lastInventoryFilter: undefined as unknown,
+  fetchCase: vi.fn(),
+  lookupCase: vi.fn(),
 }))
 
 const mutation = (fn: ReturnType<typeof vi.fn>) => ({ mutate: fn, reset: vi.fn(), isPending: false, isError: false, error: null })
@@ -31,6 +33,12 @@ const query = (data: unknown) => ({ data, isLoading: false, isError: false, data
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment, isAdmin: true, canEdit: true }) }))
 vi.mock('../disaster-responses/disasterResponses.api', () => ({ useDrAccess: () => ({ data: mocks.access }) }))
 vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ current: mocks.dr, options: [mocks.dr], select: vi.fn(), canViewAll: mocks.all, allSelected: mocks.all, selectAll: vi.fn() }) }))
+vi.mock('../cases/cases.api', () => ({
+  fetchCase: (...args: unknown[]) => mocks.fetchCase(...args),
+  lookupCase: (...args: unknown[]) => mocks.lookupCase(...args),
+  useCandidates: () => ({ data: [], isLoading: false }),
+  useSetContents: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
+}))
 vi.mock('./accessories.api', () => ({
   useAccessories: () => ['Mouse', 'Power Supply'],
   useAddAccessory: () => ({ mutateAsync: vi.fn(async (n: string) => n), isPending: false, isError: false, error: null }),
@@ -271,6 +279,26 @@ describe('LocationsPage', () => {
     fireEvent.change(within(dialog).getByLabelText('Closed'), { target: { value: '2026-05-01' } })
     expect(within(dialog).getByText('Cannot be before the opened date.')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+})
+
+describe('InventoryPage cases', () => {
+  const box = { id: 9, itemNumber: 'VZN-C01', description: 'Verizon case', status: 'InStock', locationName: 'HQ', isSealed: true, items: [] }
+
+  it('opens a case from its row, and by scanning its number', async () => {
+    mocks.inventory = [item({ id: 9, itemNumber: 'VZN-C01', isCase: true })]
+    mocks.fetchCase.mockResolvedValue(box)
+    mocks.lookupCase.mockResolvedValue(null)
+    const user = userEvent.setup()
+    wrap(<InventoryPage />)
+    await user.click(screen.getByRole('button', { name: 'Open case VZN-C01' }))
+    expect(mocks.fetchCase).toHaveBeenCalledWith(7, 9)
+    expect(await screen.findByText(/Seal: Sealed/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close', hidden: true }))
+
+    await user.type(screen.getByLabelText('Scan a case to open'), 'NOPE{Enter}')
+    expect(mocks.lookupCase).toHaveBeenCalledWith(7, 'NOPE')
+    expect(await screen.findByText('No case has the number NOPE.')).toBeInTheDocument()
   })
 })
 

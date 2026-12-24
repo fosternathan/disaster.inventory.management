@@ -88,6 +88,14 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         return (await ToDtosAsync(Cases(drId).Where(i => i.Id == box.Id), ct))[0];
     }
 
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<CaseDto>> Get(int drId, int id, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        var found = await ToDtosAsync(Cases(drId).Where(i => i.Id == id), ct);
+        return found.Count == 0 ? NotFound() : found[0];
+    }
+
     /// <summary>The case a scanned item number, serial number or asset number belongs to.</summary>
     [HttpGet("lookup")]
     public async Task<ActionResult<CaseDto>> Lookup(int drId, [FromQuery] string number, CancellationToken ct)

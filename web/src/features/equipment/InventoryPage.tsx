@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Tooltip,
 } from '@fluentui/react-components';
-import { AddRegular, ArchiveRegular, ArrowRedoRegular, BoxRegular, ChevronDownRegular, ChevronRightRegular, EditRegular, ArrowUndoRegular, HistoryRegular, LockClosedRegular, PrintRegular } from '@fluentui/react-icons';
+import { AddRegular, ArchiveRegular, ArrowRedoRegular, BoxRegular, ChevronDownRegular, ChevronRightRegular, EditRegular, ArrowUndoRegular, HistoryRegular, LockClosedRegular, OpenRegular, PrintRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
 import { Dropdown } from '../../components/Dropdown';
@@ -20,6 +20,10 @@ import { useAllDrsInventory, useInventory, useLocations, useMoveInventoryItem, u
 import { useRequiredDr } from './NoCurrentDr';
 import { useDrAccess } from '../disaster-responses/disasterResponses.api';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
+import { ScanField } from '../../components/ScanField';
+import type { CaseDetail } from '../../api/types';
+import { CaseDialog } from '../cases/CaseDialog';
+import { fetchCase, lookupCase } from '../cases/cases.api';
 
 const STATUSES = Object.keys(ITEM_STATUS_LABELS) as ItemStatus[];
 
@@ -81,6 +85,19 @@ export function InventoryPage() {
     return { top: (data ?? []).filter((i) => !i.parentCaseId || !listed.has(i.parentCaseId)), inside };
   }, [data]);
 
+  // Looking in a case and opening it. A case is read in its own DR; a scanned one in the current DR, or on the center's shelf.
+  const [opened, setOpened] = useState<{ drId: number; box: CaseDetail } | null>(null);
+  const [caseMessage, setCaseMessage] = useState<string | null>(null);
+  const showCase = async (caseDrId: number, find: () => Promise<CaseDetail | null>, notFound: string) => {
+    setCaseMessage(null);
+    try {
+      const box = await find();
+      if (box) setOpened({ drId: caseDrId, box }); else setCaseMessage(notFound);
+    } catch (e) {
+      setCaseMessage(getErrorMessage(e));
+    }
+  };
+
   const drNumberOf = (id: number) => currentDr?.options.find((o) => o.id === id)?.drNumber ?? '';
   const columns: ColumnDef<InventoryItem>[] = [
     ...(all ? [{ id: 'dr', accessorFn: (i: InventoryItem) => drNumberOf(i.disasterResponseId), header: 'DR' } satisfies ColumnDef<InventoryItem>] : []),
@@ -105,13 +122,18 @@ export function InventoryPage() {
     { id: 'case', accessorFn: (i) => i.parentCaseNumber ?? (i.isCase ? `holds ${i.childCount}` : ''), header: 'In case' },
     { id: 'vendor', accessorFn: (i) => i.vendorName ?? '', header: 'Vendor' },
     { id: 'accessories', accessorFn: (i) => i.accessories ?? '', header: 'Accessories' },
-    ...(canChange || canSeeHistory
+    ...(canChange || canSeeHistory || data?.some((i) => i.isCase)
       ? [{
-          id: 'actions', size: 176, header: '', enableSorting: false, enableColumnFilter: false,
+          id: 'actions', size: 212, header: '', enableSorting: false, enableColumnFilter: false,
           cell: ({ row }) => {
             const i = row.original;
             return (
               <div style={{ display: 'flex', gap: 4 }}>
+                {i.isCase && (
+                  <Tooltip content={`Open case ${i.itemNumber}`} relationship="label">
+                    <Button appearance="subtle" icon={<OpenRegular />} onClick={() => void showCase(i.disasterResponseId, () => fetchCase(i.disasterResponseId, i.id), `${i.itemNumber} could not be opened.`)} />
+                  </Tooltip>
+                )}
                 {canSeeHistory && (
                   <Tooltip content={`History of ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<HistoryRegular />} onClick={() => setHistoryOf(i)} /></Tooltip>
                 )}
@@ -155,6 +177,11 @@ export function InventoryPage() {
             {STATUSES.map((s) => <Option key={s} value={s}>{ITEM_STATUS_LABELS[s]}</Option>)}
           </Dropdown>
         </Field>
+        {dr && (
+          <div style={{ minWidth: 220 }}>
+            <ScanField label="Scan a case to open" onScan={(n) => void showCase(dr.id, () => lookupCase(dr.id, n), `No case has the number ${n}.`)} />
+          </div>
+        )}
         <Button appearance={showRetired ? 'primary' : 'secondary'} onClick={() => setShowRetired((v) => !v)}>{showRetired ? 'Hide retired' : 'Show retired'}</Button>
       </div>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
@@ -162,10 +189,14 @@ export function InventoryPage() {
         <span>{labels.length === 0 ? 'Tick items to print their barcode labels.' : `${labels.length} ticked`}</span>
         {labels.length > 0 && <Button appearance="subtle" onClick={() => setTicked({ scope, items: new Map() })}>Clear</Button>}
       </div>
+      {caseMessage && <MessageBar intent="warning" layout="multiline"><MessageBarBody>{caseMessage}</MessageBarBody></MessageBar>}
       {isLoading && <Spinner label="Loading inventory..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load the inventory. Is the API running?</MessageBarBody></MessageBar>}
       {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={tree.top} getSubRows={(i) => tree.inside.get(i.id)} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" fitToColumnSizes exportFileName="inventory.csv"
         selection={{ isSelected: (id) => picked.has(id), set: tick, label: (i) => i.itemNumber }} />}
+      {opened && (
+        <CaseDialog key={opened.box.id} drId={opened.drId} box={opened.box} canEdit={canChange && (opened.drId !== drId || access.data?.inventory !== false)} onClose={() => setOpened(null)} />
+      )}
       {historyOf && <ItemHistoryDialog item={historyOf} onClose={() => setHistoryOf(null)} />}
       {printing && <LabelPrintDialog items={labels} onClose={() => setPrinting(false)} />}
 

@@ -134,8 +134,8 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 105 | The actual ship date is recorded at shipping and can be corrected | `ShipmentControllerTests`, `ShippingPage.test.tsx` |
 | 106 | The center sends from its stock; the DR sees it inbound and the equipment becomes the DR's when it ships | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
 | 107 | A DR user cannot list or send the center's stock, or change a shipment it is packing | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
-| 122 | A scanned case number shows what is in it and whether it is sealed (`LFC-C01`) | `CaseControllerTests`, `CasesPage.test.tsx` |
-| 123 | Opening a case marks what is not there Missing and breaks the seal | `CaseControllerTests`, `CasesPage.test.tsx`, `e2e/shipping.spec.ts` |
+| 122 | A scanned case number shows what is in it and whether it is sealed (`LFC-C01`) | `CaseControllerTests`, `CaseDialog.test.tsx` |
+| 123 | Opening a case marks what is not there Missing and breaks the seal | `CaseControllerTests`, `CaseDialog.test.tsx`, `e2e/shipping.spec.ts` |
 | 124 | Packing needs every item scanned or removed, takes a scanned extra, and an unbroken seal only needs confirming | `CaseControllerTests`, `wizards.test.tsx`, `e2e/shipping.spec.ts` |
 | 125 | A case takes only stock on its own shelf (or a missing item) and never another case | `CaseControllerTests` |
 | 126 | A DR user sees no other DR's cases and no warehouse case | `CaseControllerTests` |
@@ -150,6 +150,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 135 | A case in a case ships and arrives with everything inside, and cannot be sent on its own (`VZN-C90` in `BOX-0001` is seeded) | `CaseControllerTests`, `wizards.test.tsx`, `e2e/shipping.spec.ts` |
 | 136 | What is deep inside moves, goes missing, is found and is issued with the outer case | `CaseControllerTests` |
 | 137 | Sizes are checked, show which cases are big enough, and suggest what to pack | `CaseControllerTests`, `caseContents.test.tsx`, `wizards.test.tsx`, `e2e/shipping.spec.ts` |
+| 138 | A case is opened from its Inventory row or by scanning it, only by those who may see it | `CaseControllerTests`, `equipmentPages.test.tsx`, `CaseDialog.test.tsx`, `e2e/shipping.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

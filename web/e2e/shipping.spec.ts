@@ -304,13 +304,17 @@ test.describe('Shipping and receiving', () => {
 
       await page.setViewportSize({ width, height: 900 });
       await actAs(page, 'DrUser');
-      await page.goto('/cases');
-      await page.getByLabel('Scan a case to see inside').fill(`E2E-${tag}-C`);
+      await page.goto('/inventory');
+      await page.getByLabel('Scan a case to open').fill(`E2E-${tag}-C`);
       await page.keyboard.press('Enter');
       await expect(page.getByText('Seal: Sealed.')).toBeVisible();
       await page.getByRole('button', { name: 'Open this case' }).click();
       await page.getByRole('checkbox', { name: new RegExp(`E2E-${tag}-2`) }).uncheck();
       await page.screenshot({ path: `test-results/case-open-${width}.png` });
+      await page.getByRole('button', { name: `Open case E2E-${tag}-C` }).click();
+      await expect(page.getByText('Seal: Open.')).toBeVisible();
+      // The row's own icon opens the same thing.
+      await page.getByRole('button', { name: 'Close' }).click();
       await page.getByRole('button', { name: `Open case E2E-${tag}-C` }).click();
       await expect(page.getByText('Seal: Open.')).toBeVisible();
 

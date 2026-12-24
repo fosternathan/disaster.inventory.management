@@ -17,6 +17,8 @@ public enum LookupCategory
     StaffingCategory,
     VehicleColor,
     DocumentType,
+    // What can go with an item (mouse, charger...), offered as ticks on an inventory item.
+    Accessory,
 }
 
 /// <summary>

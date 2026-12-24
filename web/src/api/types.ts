@@ -85,7 +85,7 @@ export interface AuditLogEntry {
 
 export type LookupCategory =
   | 'State' | 'ShippingCarrier' | 'SimCarrier' | 'ReturnMethod'
-  | 'Activity' | 'FunctionalGroup' | 'PersonnelClass' | 'StaffPosition' | 'StaffingCategory' | 'VehicleColor' | 'DocumentType';
+  | 'Activity' | 'FunctionalGroup' | 'PersonnelClass' | 'StaffPosition' | 'StaffingCategory' | 'VehicleColor' | 'DocumentType' | 'Accessory';
 
 export interface LookupValue {
   id: number;
@@ -459,3 +459,34 @@ export interface VendorReturn {
 export interface Returnable { id: number; itemNumber: string; description: string; serialNumber: string; vendorId: number | null; isCase: boolean; contentCount: number; blocker: string }
 export interface VendorReturnOptions { methods: { code: string; name: string }[]; items: Returnable[] }
 export interface CreateVendorReturn { vendorId: number; methodCode: string; lines: { itemId: number; trackingNumber?: string }[]; shipDate?: string; reason?: string }
+
+export interface CaseContent {
+  id: number;
+  itemNumber: string;
+  description: string;
+  serialNumber: string;
+  assetNumber: string;
+  status: string;
+  maintenanceNote: string;
+}
+
+export interface CaseDetail {
+  id: number;
+  itemNumber: string;
+  description: string;
+  serialNumber: string;
+  status: string;
+  locationId: number | null;
+  locationName: string;
+  atLogisticsCenter: boolean;
+  isSealed: boolean;
+  drNumber: string;
+  items: CaseContent[];
+}
+
+export interface SetCaseContents {
+  itemIds: number[];
+  sealed: boolean;
+  unfoundAreMissing?: boolean;
+  maintenance?: Record<number, string>;
+}

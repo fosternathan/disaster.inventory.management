@@ -1,0 +1,22 @@
+namespace Dims.Application.Dtos;
+
+public record NewBoxDto(int LocationId);
+
+public record NewAccessoryDto(string? Name);
+
+/// <summary>The case types an item type may ship in; none means any case.</summary>
+public record ItemTypeCasesDto(List<int> CaseTypeIds);
+
+public record CaseContentDto(int Id, string ItemNumber, string Description, string SerialNumber, string AssetNumber, string Status, string MaintenanceNote);
+
+/// <summary>A case and what is recorded as being in it.</summary>
+public record CaseDto(int Id, string ItemNumber, string Description, string SerialNumber, string Status, int? LocationId, string LocationName,
+    bool AtLogisticsCenter, bool IsSealed, string DrNumber, List<CaseContentDto> Items);
+
+/// <summary>
+/// What was found in a case. <c>ItemIds</c> is everything now in it: others are taken out, and any listed that were not in it are
+/// put in. <c>Sealed</c> closes the case again for shipping; otherwise it is left open. With <c>UnfoundAreMissing</c> (opening a
+/// case that arrived) what is not found is Missing; without it (packing) it stays in stock. Maintenance notes are replaced for the
+/// items listed.
+/// </summary>
+public record SetCaseContentsDto(List<int> ItemIds, bool Sealed, bool UnfoundAreMissing = false, Dictionary<int, string>? Maintenance = null);

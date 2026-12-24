@@ -24,11 +24,11 @@ Deliberately **not** imported: staff, DST staff, vehicles, hotels, inventory ite
 
 ## Warehouse stock
 
-The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Dell E5480 laptops) and `LFC-C02` (5 Verizon hot spots). They last belonged to the closed flood DR. Training data has none.
+The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Dell E5480 laptops) and `LFC-C02` (5 Verizon hot spots). They last belonged to the closed flood DR and are still sealed. Training data has none.
 
 ## Ready to return
 
-The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `VZH5-C01` shows a case that cannot go back.
+The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `RTV-C01` has not been opened since it arrived, and `RTV-0001` has a cracked screen noted, for the packing list. `BOX-0001` at the tornado HQ is a cardboard box holding a barcode scanner and a webcam. `VZH5-C01` shows a case that cannot go back.
 
 ## Training scenario
 

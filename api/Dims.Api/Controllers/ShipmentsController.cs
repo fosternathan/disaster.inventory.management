@@ -1,5 +1,6 @@
 using Dims.Api.Auth;
 using Dims.Application.Abstractions;
+using Dims.Application.Documents;
 using Dims.Application.Dtos;
 using Dims.Application.Validation;
 using Dims.Domain.Entities;
@@ -102,6 +103,13 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
             .Where(c => c.TrackingNumber == tracking && c.Shipment!.DisasterResponseId == drId)
             .OrderBy(c => c.IsReceived).ThenByDescending(c => c.Id)
             .Select(c => new ShipmentCaseRefDto(c.ShipmentId, c.Id, c.IsReceived)).ToListAsync(ct);
+        if (matches.Count == 0)
+        {
+            // A case can be on its way before anyone has its tracking number, so the number on the case works too.
+            matches = await Db.ShipmentCases.AsNoTracking()
+                .Where(c => c.CaseItem!.ItemNumber == tracking && c.IsShipped && !c.IsReceived && c.Shipment!.DisasterResponseId == drId)
+                .OrderByDescending(c => c.Id).Select(c => new ShipmentCaseRefDto(c.ShipmentId, c.Id, c.IsReceived)).ToListAsync(ct);
+        }
         return matches.Count == 0 ? NotFound() : matches[0];
     }
 
@@ -167,7 +175,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         return CreatedAtAction(nameof(GetById), new { drId, id = shipment.Id }, await DetailAsync(drId, shipment.Id, ct));
     }
 
-    /// <summary>Corrects a case's tracking number or carrier, before or after it ships.</summary>
+    /// <summary>Adds or corrects a case's tracking number and carrier, at any time: before it ships, on the way or after it arrives.</summary>
     [HttpPut("{id:int}/cases/{caseId:int}/tracking")]
     [Authorize(Policy = Policies.CanEditEquipment)]
     public async Task<ActionResult<ShipmentDetailDto>> SetTracking(int drId, int id, int caseId, CaseTrackingDto dto, CancellationToken ct)
@@ -179,9 +187,6 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var shipmentCase = shipment?.Cases.FirstOrDefault(c => c.Id == caseId);
         if (shipment is null || shipmentCase is null) return NotFound();
         if (shipment.ShippedAtUtc is null && !MaySend(shipment.FromLocation)) return CenterOnly();
-        // A number that was never recorded can still be added after the case arrives; a recorded one is then part of its history.
-        if (shipmentCase.IsReceived && shipmentCase.TrackingNumber.Length > 0) return Conflict("This case is already received.");
-
         shipmentCase.TrackingNumber = Clean(dto.TrackingNumber);
         shipmentCase.CarrierCode = Clean(dto.CarrierCode);
         if (await DuplicateTrackingAsync(drId, shipment, ct) is { } duplicate) return Conflict(duplicate);
@@ -209,8 +214,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
     }
 
     /// <summary>
-    /// Sends a drafted shipment: every case needs a tracking number and a carrier, and its contents checked. Items checked as not in
-    /// the case are taken out of it and stay on the shelf. The cases and what is in them go in transit.
+    /// Sends a drafted shipment: every case's contents must have been checked. Items checked as not in the case are taken out of it
+    /// and stay on the shelf. The cases and what is in them go in transit. Tracking numbers can be added now or at any time later.
     /// </summary>
     [HttpPost("{id:int}/ship")]
     [Authorize(Policy = Policies.CanEditEquipment)]
@@ -224,8 +229,6 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (shipment.ShippedAtUtc is not null) return Detail(shipment, drId); // already shipped: replaying the request changes nothing
         if (!MaySend(shipment.FromLocation)) return CenterOnly();
         if (shipment.Cases.Count == 0) return BadRequest("Add at least one case.");
-        var untracked = shipment.Cases.FirstOrDefault(c => c.TrackingNumber.Length == 0 || c.CarrierCode.Length == 0);
-        if (untracked is not null) return BadRequest($"Case {untracked.CaseItem?.ItemNumber} needs a tracking number and a carrier before it ships.");
 
         if (ShipDateProblem(dto?.ShipDate) is { } badDate) return BadRequest(badDate);
 
@@ -302,6 +305,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var now = DateTime.UtcNow;
         var caseItem = shipmentCase.CaseItem!;
         Land(caseItem, shipment.ToLocationId, now);
+        // It arrives as it was packed; nobody has looked inside until the case is opened.
+        caseItem.IsSealed = true;
         var missing = 0;
         foreach (var line in shipmentCase.Items)
         {
@@ -326,6 +331,28 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         await Db.SaveChangesAsync(ct);
         logger.LogInformation("Case {CaseId} of shipment {ShipmentId} received by {User}; {Missing} item(s) missing.", caseId, id, currentUser.UserName, missing);
         return Detail(shipment, drId);
+    }
+
+    /// <summary>
+    /// The paper that goes in the box, as a PDF. Coming from a DR it lists each case's contents and their maintenance issues; coming
+    /// from the Logistics Fulfillment Center, which is not on a DR, it is an inventory list only.
+    /// </summary>
+    [HttpGet("{id:int}/packing-list")]
+    public async Task<IActionResult> PackingList(int drId, int id, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        var shipment = await Loaded(drId).AsNoTracking().AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (shipment is null) return NotFound();
+        var detail = await CurrentDetailAsync(shipment, drId, ct);
+        var itemIds = detail.Cases.SelectMany(c => c.Items.Select(i => i.ItemId)).ToList();
+        var items = await Db.InventoryItems.AsNoTracking().Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+        var dr = await Db.DisasterResponses.AsNoTracking().FirstAsync(d => d.Id == drId, ct);
+        var fromDr = shipment.FromLocation is { IsLogisticsCenter: false };
+        var list = new PackingList(dr.DrNumber, dr.Name, detail.Shipment.FromName, detail.Shipment.ToName, shipment.ShippedAtUtc, fromDr,
+            detail.Cases.Select(c => new PackingListCase(c.CaseItemNumber, c.Description, c.TrackingNumber,
+                c.Items.Select(i => new PackingListItem(i.ItemNumber, i.Description, items.GetValueOrDefault(i.ItemId)?.SerialNumber ?? "",
+                    items.GetValueOrDefault(i.ItemId)?.MaintenanceNote ?? "")).ToList())).ToList());
+        return File(PackingListDocument.Create(list), "application/pdf", $"packing-list-{dr.DrNumber}-{shipment.Id}.pdf");
     }
 
     /// <summary>Cancels a shipment that has not shipped. The cases stay where they are.</summary>

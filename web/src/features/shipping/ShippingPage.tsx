@@ -1,12 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Textarea,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Textarea,
 } from '@fluentui/react-components';
-import { AddRegular, CameraRegular, OpenRegular, VehicleTruckProfileRegular } from '@fluentui/react-icons';
+import { AddRegular, ArrowDownloadRegular, OpenRegular, PrintRegular, VehicleTruckProfileRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
-import { BarcodeScanner } from '../../components/BarcodeScanner';
-import { cameraAvailable } from '../../offline/camera';
 import { DataTable } from '../../components/DataTable';
 import { Dropdown } from '../../components/Dropdown';
 import { PageHeader } from '../../components/PageHeader';
@@ -14,114 +12,18 @@ import { ShipmentStatusPill } from '../../components/Pills';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { useAuth } from '../../auth/AuthContext';
 import { getErrorMessage } from '../../api/errors';
-import type { Location, Shipment, ShipmentCase, ShipShipment } from '../../api/types';
+import type { Shipment, ShipmentCase } from '../../api/types';
 import { enqueueReceive, getQueueSnapshot, getSnapshot, isNetworkError, isOffline, isReceive, subscribeQueue } from '../../offline/offlineStore';
-import { useInventory, useItemTypes, useLocations } from '../equipment/equipment.api';
+import { useItemTypes, useLocations } from '../equipment/equipment.api';
 import { useRequiredDr } from '../equipment/NoCurrentDr';
 import { useDrAccess } from '../disaster-responses/disasterResponses.api';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
-import { useLookupCategory } from '../lookups/lookups.api';
 import {
-  fetchShipmentDetail, findByTracking, useCancelShipment, useCreateShipment, useReceiveCase, useSetShipDate, useSetTracking, useWarehouseCases, useShip, useShipment, useShipments, useAllDrsShipments,
+  downloadPackingList, fetchShipmentDetail, useCancelShipment, useCreateShipment, useReceiveCase, useSetShipDate, useSetTracking, useShipment, useShipments, useAllDrsShipments,
 } from './shipping.api';
-
-const CARRIER_FALLBACK = { FedEx: 'FedEx', Ups: 'UPS', Usps: 'USPS', Other: 'Other' };
-const wide = { width: 'min(900px, 96vw)', maxWidth: 'min(900px, 96vw)' } as const;
-/** Today as a date input writes it, in this device's time zone. */
-const today = () => new Date().toLocaleDateString('en-CA');
-const openLocations = (locations: Location[]) => locations.filter((l) => !l.dateClosed);
-
-function CarrierDropdown({ value, onChange, label = 'Carrier' }: { value: string; onChange: (code: string) => void; label?: string }) {
-  const carriers = useLookupCategory('ShippingCarrier', CARRIER_FALLBACK);
-  return (
-    <Field label={label}>
-      <Dropdown value={carriers.labelFor(value)} selectedOptions={value ? [value] : []} onOptionSelect={(_, d) => onChange(d.optionValue ?? '')}>
-        {carriers.optionsFor(value).map((c) => <Option key={c.code} value={c.code} text={c.name}>{c.name}</Option>)}
-      </Dropdown>
-    </Field>
-  );
-}
-
-function LocationDropdown({ label, value, locations, onChange }: { label: string; value: number | null; locations: Location[]; onChange: (id: number | null) => void }) {
-  return (
-    <Field label={label} required>
-      <Dropdown
-        value={locations.find((l) => l.id === value)?.name ?? ''}
-        selectedOptions={value ? [String(value)] : []}
-        onOptionSelect={(_, d) => onChange(d.optionValue ? Number(d.optionValue) : null)}
-      >
-        {locations.map((l) => <Option key={l.id} value={String(l.id)} text={l.name}>{l.code} – {l.name}</Option>)}
-      </Dropdown>
-    </Field>
-  );
-}
-
-/** Pack cases that are in stock at one of the DR's locations and send them, each with its own tracking number. */
-function SendDialog({ drId, onClose, onCreated }: { drId: number; onClose: () => void; onCreated: (id: number) => void }) {
-  const locations = useLocations(drId).data ?? [];
-  const create = useCreateShipment(drId);
-  const [fromId, setFromId] = useState<number | null>(null);
-  const [toId, setToId] = useState<number | null>(null);
-  const [picked, setPicked] = useState<Record<number, { tracking: string; carrier: string }>>({});
-  const inStock = useInventory(drId, { status: 'InStock', locationId: fromId ?? undefined });
-  // The center's staff send from its stock; what is on that shelf may have last belonged to any DR.
-  const { user } = useAuth();
-  const sendsFromCenter = user?.role === 'Admin' || user?.role === 'FullAccess' || user?.role === 'Logistics';
-  const fromCenter = locations.some((l) => l.id === fromId && l.isLogisticsCenter);
-  const warehouse = useWarehouseCases(drId, fromCenter);
-  const cases = fromCenter
-    ? (warehouse.data ?? []).filter((c) => c.locationId === fromId).map((c) => ({ id: c.id, itemNumber: c.itemNumber, description: c.description, childCount: c.itemCount, drNumber: c.drNumber }))
-    : (inStock.data ?? []).filter((i) => i.isCase && i.parentCaseId === null && fromId !== null).map((i) => ({ ...i, drNumber: '' }));
-  const loading = fromCenter ? warehouse.isLoading : inStock.isLoading;
-  const chosen = Object.keys(picked).map(Number);
-
-  const toggle = (id: number, on: boolean) => setPicked((p) => {
-    const next = { ...p };
-    if (on) next[id] = { tracking: '', carrier: 'FedEx' }; else delete next[id];
-    return next;
-  });
-
-  return (
-    <Dialog open onOpenChange={(_, d) => !d.open && onClose()}>
-      <DialogSurface style={wide}>
-        <DialogBody>
-          <ThemedDialogTitle>Send cases</ThemedDialogTitle>
-          <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {create.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(create.error)}</MessageBarBody></MessageBar>}
-            <LocationDropdown label="From" value={fromId} locations={openLocations(locations).filter((l) => sendsFromCenter || !l.isLogisticsCenter)} onChange={(id) => { setFromId(id); setToId(null); setPicked({}); }} />
-            <LocationDropdown label="To" value={toId} locations={openLocations(locations).filter((l) => l.id !== fromId && !(fromCenter && l.isLogisticsCenter))} onChange={setToId} />
-            {fromId !== null && cases.length === 0 && !loading && <span>No cases are in stock at this location.</span>}
-            {warehouse.isError && fromCenter && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(warehouse.error)}</MessageBarBody></MessageBar>}
-            {cases.map((c) => (
-              <div key={c.id} style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                <Checkbox label={`${c.itemNumber} – ${c.description} (${c.childCount} items)${c.drNumber ? ` · last on DR ${c.drNumber}` : ''}`} checked={c.id in picked} onChange={(_, d) => toggle(c.id, !!d.checked)} />
-                {c.id in picked && (
-                  <>
-                    <Field label="Tracking number"><Input value={picked[c.id].tracking} onChange={(_, d) => setPicked((p) => ({ ...p, [c.id]: { ...p[c.id], tracking: d.value } }))} /></Field>
-                    <CarrierDropdown value={picked[c.id].carrier} onChange={(code) => setPicked((p) => ({ ...p, [c.id]: { ...p[c.id], carrier: code } }))} />
-                  </>
-                )}
-              </div>
-            ))}
-          </DialogContent>
-          <DialogActions>
-            <Button appearance="secondary" onClick={onClose}>Cancel</Button>
-            <Button
-              appearance="primary"
-              disabled={!fromId || !toId || chosen.length === 0 || create.isPending}
-              onClick={() => create.mutate(
-                { fromLocationId: fromId!, toLocationId: toId!, cases: chosen.map((id) => ({ caseItemId: id, trackingNumber: picked[id].tracking, carrierCode: picked[id].carrier })) },
-                { onSuccess: (d) => onCreated(d.shipment.id) },
-              )}
-            >
-              Create shipment
-            </Button>
-          </DialogActions>
-        </DialogBody>
-      </DialogSurface>
-    </Dialog>
-  );
-}
+import { ReceiveWizard } from './ReceiveWizard';
+import { SendWizard } from './SendWizard';
+import { CarrierDropdown, LocationDropdown, openLocations, today, wide } from './shippingFields';
 
 /** Enter a case the Logistics Fulfillment Center has shipped to the DR (its packing list), so it can be received when it arrives. */
 function ExpectDialog({ drId, onClose, onCreated }: { drId: number; onClose: () => void; onCreated: (id: number) => void }) {
@@ -197,32 +99,21 @@ function ExpectDialog({ drId, onClose, onCreated }: { drId: number; onClose: () 
   );
 }
 
-/** Tick what came out of the box. Anything left unticked is marked missing. */
+/** Receives one case without opening it: everything recorded in it is received. */
 function ReceivePanel({ drId, shipmentId, shipmentCase }: { drId: number; shipmentId: number; shipmentCase: ShipmentCase }) {
   const receive = useReceiveCase(drId, shipmentId);
-  const [arrived, setArrived] = useState<Set<number>>(() => new Set(shipmentCase.items.map((i) => i.itemId)));
   const [note, setNote] = useState('');
-  const missing = shipmentCase.items.length - arrived.size;
   // With no signal the receipt is kept on this device and sent when the connection returns (the API ignores a repeat);
   // the case then shows as "Saved, waiting to send" and the offline banner lists it.
   const submit = () => {
-    const body = { caseId: shipmentCase.id, receivedItemIds: [...arrived], note };
-    const keep = () => { enqueueReceive({ drId, shipmentId, caseId: shipmentCase.id, caseNumber: shipmentCase.caseItemNumber, receivedItemIds: body.receivedItemIds, note }); };
+    const body = { caseId: shipmentCase.id, receivedItemIds: shipmentCase.items.map((i) => i.itemId), note };
+    const keep = () => { enqueueReceive({ drId, shipmentId, caseNumber: shipmentCase.caseItemNumber, ...body }); };
     if (isOffline()) { keep(); return; }
     receive.mutate(body, { onError: (e) => { if (isNetworkError(e)) keep(); } });
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 0 8px 16px' }}>
       {receive.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(receive.error)}</MessageBarBody></MessageBar>}
-      {shipmentCase.items.map((i) => (
-        <Checkbox
-          key={i.id}
-          label={`${i.itemNumber} – ${i.description}`}
-          checked={arrived.has(i.itemId)}
-          onChange={(_, d) => setArrived((a) => { const n = new Set(a); if (d.checked) n.add(i.itemId); else n.delete(i.itemId); return n; })}
-        />
-      ))}
-      {missing > 0 && <MessageBar intent="warning"><MessageBarBody>{missing} item{missing === 1 ? '' : 's'} will be marked missing.</MessageBarBody></MessageBar>}
       <Field label="Receiving note"><Input value={note} onChange={(_, d) => setNote(d.value)} /></Field>
       <div>
         <Button appearance="primary" disabled={receive.isPending} onClick={submit}>
@@ -268,50 +159,6 @@ function CaseRow({ drId, shipmentId, c, canEdit, canCorrect, open, onToggle, wai
   );
 }
 
-/** Before it leaves: the day it ships and a check of what is in each case. Anything unticked stays behind on the shelf. */
-function ShipPanel({ cases, pending, onShip }: { cases: ShipmentCase[]; pending: boolean; onShip: (dto: ShipShipment) => void }) {
-  const [shipDate, setShipDate] = useState(today);
-  const [out, setOut] = useState<Set<number>>(() => new Set());
-  const [checkedCases, setCheckedCases] = useState<Set<number>>(() => new Set());
-  const flip = (set: (f: (c: Set<number>) => Set<number>) => void, id: number, on: boolean) =>
-    set((current) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; });
-  const unchecked = cases.some((c) => c.items.length > 0 && !checkedCases.has(c.id));
-  const staying = cases.flatMap((c) => c.items).filter((i) => out.has(i.itemId));
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0, borderTop: '1px solid var(--colorNeutralStroke2)', paddingTop: 8 }}>
-      <strong>Check the contents, then ship</strong>
-      {cases.filter((c) => c.items.length > 0).map((c) => (
-        <div key={c.id} role="group" aria-label={`Contents of ${c.caseItemNumber}`} style={{ display: 'flex', flexDirection: 'column' }}>
-          <span>{c.caseItemNumber}</span>
-          {c.items.map((i) => (
-            <Checkbox key={i.itemId} label={`${i.itemNumber} – ${i.description}`} checked={!out.has(i.itemId)} onChange={(_, d) => flip(setOut, i.itemId, !d.checked)} />
-          ))}
-          <Checkbox label={<strong>I have checked what is in {c.caseItemNumber}</strong>} checked={checkedCases.has(c.id)} onChange={(_, d) => flip(setCheckedCases, c.id, !!d.checked)} />
-        </div>
-      ))}
-      {staying.length > 0 && (
-        <MessageBar intent="warning" layout="multiline" style={{ flexShrink: 0 }}>
-          <MessageBarBody>{staying.map((i) => i.itemNumber).join(', ')} will be taken out of the case and stay in stock here.</MessageBarBody>
-        </MessageBar>
-      )}
-      <Field label="Ship date" required style={{ maxWidth: 220 }}><Input type="date" max={today()} value={shipDate} onChange={(_, d) => setShipDate(d.value)} /></Field>
-      <div>
-        <Button
-          appearance="primary"
-          disabled={pending || unchecked || !shipDate}
-          onClick={() => onShip({
-            shipDate,
-            cases: cases.map((c) => ({ caseId: c.id, itemIds: c.items.filter((i) => !out.has(i.itemId)).map((i) => i.itemId), leftOutIds: c.items.filter((i) => out.has(i.itemId)).map((i) => i.itemId) })),
-          })}
-        >
-          Ship
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 /** The day it actually left, which can be corrected. */
 function ShippedOn({ drId, id, shippedAtUtc, canEdit }: { drId: number; id: number; shippedAtUtc: string; canEdit: boolean }) {
   const save = useSetShipDate(drId, id);
@@ -327,7 +174,7 @@ function ShippedOn({ drId, id, shippedAtUtc, canEdit }: { drId: number; id: numb
   );
 }
 
-function ShipmentDialog({ drId, id, focusCaseId, onClose }: { drId: number; id: number; focusCaseId: number | null; onClose: () => void }) {
+function ShipmentDialog({ drId, id, onClose }: { drId: number; id: number; onClose: () => void }) {
   const { canEditEquipment: roleCanEdit } = useAuth();
   // A DR user's shipping and receiving permissions on this DR are separate (the Lead sets them).
   const access = useDrAccess(drId);
@@ -335,9 +182,10 @@ function ShipmentDialog({ drId, id, focusCaseId, onClose }: { drId: number; id: 
   const { data: live } = useShipment(drId, id);
   const data = live ?? getSnapshot(drId, id) ?? undefined;
   const queue = useSyncExternalStore(subscribeQueue, getQueueSnapshot);
-  const ship = useShip(drId, id);
+  const [packing, setPacking] = useState(false);
+  const [printError, setPrintError] = useState<string | null>(null);
   const cancel = useCancelShipment(drId);
-  const [openCase, setOpenCase] = useState<number | null>(focusCaseId);
+  const [openCase, setOpenCase] = useState<number | null>(null);
   const shipment = data?.shipment;
   const draft = shipment?.status === 'Draft';
   // A shipment the center is packing is only its staff's to change; the DR just sees it coming.
@@ -364,16 +212,20 @@ function ShipmentDialog({ drId, id, focusCaseId, onClose }: { drId: number; id: 
                 Your role cannot receive this shipment. Shipments going to the Logistics Fulfillment Center are received by Logistics Fulfillment staff; shipments going to a Disaster Response location are received there.
               </MessageBarBody></MessageBar>
             )}
-            {ship.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(ship.error)}</MessageBarBody></MessageBar>}
+            {printError && <MessageBar intent="error"><MessageBarBody>{printError}</MessageBarBody></MessageBar>}
             {cancel.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(cancel.error)}</MessageBarBody></MessageBar>}
             {data?.cases.map((c) => (
-              <CaseRow key={c.id} drId={drId} shipmentId={id} c={c} canEdit={mayReceive} canCorrect={(draft ? mayPack : canEditEquipment) && (!c.isReceived || !c.trackingNumber)}
+              <CaseRow key={c.id} drId={drId} shipmentId={id} c={c} canEdit={mayReceive} canCorrect={draft ? mayPack : canEditEquipment}
                 open={openCase === c.id} waiting={queue.some((q) => q.status === 'pending' && isReceive(q) && q.caseId === c.id)} onToggle={() => setOpenCase(openCase === c.id ? null : c.id)} />
             ))}
-            {draft && mayPack && data && <ShipPanel cases={data.cases} pending={ship.isPending} onShip={(dto) => ship.mutate(dto)} />}
+            {packing && data && <SendWizard drId={drId} draft={data} onClose={() => setPacking(false)} />}
           </DialogContent>
           <DialogActions>
             <Button appearance="secondary" onClick={onClose}>Close</Button>
+            {data && (
+              <Button icon={<PrintRegular />} onClick={() => { setPrintError(null); downloadPackingList(drId, id).catch((e) => setPrintError(getErrorMessage(e))); }}>Print list</Button>
+            )}
+            {draft && mayPack && data && <Button appearance="primary" onClick={() => setPacking(true)}>Check and ship</Button>}
             {draft && mayPack && <Button disabled={cancel.isPending} onClick={() => cancel.mutate(id, { onSuccess: onClose })}>Cancel shipment</Button>}
           </DialogActions>
         </DialogBody>
@@ -395,12 +247,16 @@ export function ShippingPage() {
   const everyDr = useAllDrsShipments(all);
   const { data, isLoading, isError, dataUpdatedAt, isFetching } = all ? everyDr : one;
   const drNumberOf = (id: number | undefined) => currentDr?.options.find((o) => o.id === id)?.drNumber ?? '';
-  const [dialog, setDialog] = useState<'send' | 'expect' | null>(null);
+  const [dialog, setDialog] = useState<'send' | 'expect' | 'receive' | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
-  const [focusCase, setFocusCase] = useState<number | null>(null);
-  const [scan, setScan] = useState('');
-  const [scanMessage, setScanMessage] = useState<string | null>(null);
-  const [camera, setCamera] = useState(false);
+  const [receiveId, setReceiveId] = useState<number | null>(null);
+  // Cases still on the way, going somewhere this person receives. In All DRs the row's own DR is checked by the API.
+  const canReceiveRow = (s: Shipment) => roleCanEdit && (all || access.data?.receiving !== false) && s.canReceive !== false
+    && (s.status === 'InTransit' || s.status === 'PartlyReceived');
+  const receiveRow = (s: Shipment) => {
+    if (all && s.disasterResponseId !== undefined) currentDr?.select(s.disasterResponseId);
+    setReceiveId(s.id);
+  };
   const queryClient = useQueryClient();
 
   // Keep a copy of every shipment on its way on this device so its boxes can be scanned and received with no signal.
@@ -411,25 +267,9 @@ export function ShippingPage() {
     }
   }, [data, drId, queryClient]);
 
-  const open = (id: number, caseId: number | null = null, inDr?: number) => {
+  const open = (id: number, inDr?: number) => {
     if (all && inDr !== undefined) currentDr?.select(inDr);
-    setFocusCase(caseId);
     setOpenId(id);
-  };
-
-  // Scan the label on the box: the tracking number opens its shipment with the case ready to receive.
-  const find = async (scanned?: string) => {
-    const number = (scanned ?? scan).trim();
-    if (!number || !dr) return;
-    setScanMessage(null);
-    try {
-      const ref = await findByTracking(dr.id, number);
-      if (!ref) { setScanMessage(`No case on a shipment has tracking number ${number}.`); return; }
-      setScan('');
-      open(ref.shipmentId, ref.isReceived ? null : ref.shipmentCaseId);
-    } catch (e) {
-      setScanMessage(getErrorMessage(e));
-    }
   };
 
   const columns: ColumnDef<Shipment>[] = [
@@ -443,47 +283,44 @@ export function ShippingPage() {
     { id: 'tracking', accessorFn: (s) => s.trackingNumbers, header: 'Tracking numbers' },
     { id: 'shipped', accessorFn: (s) => s.shippedAtUtc ?? '', header: 'Shipped', cell: ({ row }) => (row.original.shippedAtUtc ? new Date(row.original.shippedAtUtc).toLocaleDateString() : ''), enableColumnFilter: false },
     {
-      id: 'actions', size: 64, header: '', enableSorting: false, enableColumnFilter: false,
-      cell: ({ row }) => <Button appearance="subtle" aria-label={`Open shipment to ${row.original.toName}`} icon={<OpenRegular />} onClick={() => open(row.original.id, null, row.original.disasterResponseId)} />,
+      id: 'actions', size: 150, header: '', enableSorting: false, enableColumnFilter: false,
+      cell: ({ row }) => (
+        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <Button appearance="subtle" aria-label={`Open shipment to ${row.original.toName}`} icon={<OpenRegular />} onClick={() => open(row.original.id, row.original.disasterResponseId)} />
+          {canReceiveRow(row.original) && (
+            <Button size="small" icon={<ArrowDownloadRegular />} aria-label={`Receive shipment from ${row.original.fromName}`} onClick={() => receiveRow(row.original)}>Receive</Button>
+          )}
+        </div>
+      ),
     },
   ];
 
   return (
     <div>
-      {camera && <BarcodeScanner onClose={() => setCamera(false)} onScan={(value) => { setCamera(false); setScan(value); void find(value); }} />}
       <PageHeader
         title="Shipping and Receiving"
         icon={<VehicleTruckProfileRegular />}
-        actions={canEditEquipment && dr && !all && (
+        actions={dr && !all && (
           <>
+            {roleCanEdit && access.data?.receiving !== false && <Button icon={<ArrowDownloadRegular />} onClick={() => setDialog('receive')}>Receive cases</Button>}
+            {canEditEquipment && <>
             <Button icon={<AddRegular />} onClick={() => setDialog('expect')}>Expect shipment</Button>
             <Button appearance="primary" icon={<AddRegular />} onClick={() => setDialog('send')}>Send cases</Button>
+            </>}
           </>
         )}
       />
       {notice}
       {all && <MessageBar intent="info"><MessageBarBody>Showing every Disaster Response. Open a shipment to work on it in its DR, or choose a DR in the header to send or expect one.</MessageBarBody></MessageBar>}
-      {dr && !all && (
-        <div style={{ margin: '8px 0', maxWidth: 420, display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <Field label="Scan a tracking number to receive" style={{ flex: 1, minWidth: 220 }}>
-            <Input
-              value={scan}
-              onChange={(_, d) => setScan(d.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void find(); } }}
-              contentAfter={<Button appearance="transparent" size="small" disabled={!scan.trim()} onClick={() => void find()}>Find</Button>}
-            />
-          </Field>
-          {cameraAvailable() && <Button icon={<CameraRegular />} onClick={() => setCamera(true)}>Scan with camera</Button>}
-          {scanMessage && <MessageBar intent="warning" style={{ flexBasis: '100%' }}><MessageBarBody>{scanMessage}</MessageBarBody></MessageBar>}
-        </div>
-      )}
       {isLoading && <Spinner label="Loading shipments..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load shipments. Is the API running?</MessageBarBody></MessageBar>}
       {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={data} columns={columns} getRowId={(s) => String(s.id)} initialSorting={[{ id: 'shipped', desc: true }]} gridId="shipments" fitToColumnSizes exportFileName="shipments.csv" />}
 
-      {dialog === 'send' && <SendDialog drId={drId} onClose={() => setDialog(null)} onCreated={(id) => { setDialog(null); open(id); }} />}
+      {dialog === 'send' && <SendWizard drId={drId} onClose={() => setDialog(null)} />}
+      {dialog === 'receive' && <ReceiveWizard drId={drId} onClose={() => setDialog(null)} />}
+      {receiveId !== null && dr && <ReceiveWizard drId={dr.id} shipmentId={receiveId} onClose={() => setReceiveId(null)} />}
       {dialog === 'expect' && <ExpectDialog drId={drId} onClose={() => setDialog(null)} onCreated={(id) => { setDialog(null); open(id); }} />}
-      {openId !== null && dr && <ShipmentDialog drId={dr.id} id={openId} focusCaseId={focusCase} onClose={() => setOpenId(null)} />}
+      {openId !== null && dr && <ShipmentDialog drId={dr.id} id={openId} onClose={() => setOpenId(null)} />}
     </div>
   );
 }

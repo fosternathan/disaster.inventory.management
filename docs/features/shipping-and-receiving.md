@@ -10,17 +10,31 @@ Worked out from the cases, never stored: **Being packed** (not shipped), **In tr
 
 ## Sending cases out (Send cases)
 
-1. Choose **From** (one of the DR's open locations) and **To** (any open location, including the LFC). The list shows the cases in stock at the From location.
-2. Tick the cases and give each its tracking number and carrier. The shipment is created as **Being packed**; nothing has moved yet.
-3. Open it. Tracking number and carrier can be added or changed on each case here. **Check the contents**: each case lists what the system says is in it; untick anything that is not (it is taken out of the case and stays in stock), then tick **I have checked what is in** the case. Give the actual **Ship date** (today unless changed) and press **Ship**. Every case needs a tracking number and carrier first. The cases and what is in them become **In transit** and leave the shelf (no location). Shipping twice does nothing. If the case's contents changed while you were checking, the request is refused and you check again.
-4. The ship date can be corrected afterwards (not in the future, not more than a year back, not after receipt).
-5. Before it ships a shipment can be **cancelled**. A case's tracking can be corrected until it is received, and a case received with no tracking number can still have one added.
+A wizard:
 
-A case must be a case, in stock at the From location, with no other open shipment.
+1. **Where**: choose From (one of the DR's open locations) and To (any open location, including the LFC).
+2. **Scan the cases**: scan or type each case's number. What is in stock there is listed. A case must be in stock at the From location. **Pack a new box** starts an empty cardboard box (`CASE-BOX`, numbered `BOX-0001` and up) for things with no case; write the number on it. A box started and not sent stays in inventory, empty.
+3. **Check the contents**, one case at a time. Scan every item (item, serial or asset number). Remove one that is not there (it stays in stock, out of the case), or scan in a loose item that is (from the same shelf, or one recorded as Missing). If **the seal on this case has not been broken**, only confirm the list; nothing is scanned or changed. Coming from a DR, a maintenance issue can be noted against each item. Confirming saves the contents and marks the case sealed.
+4. **Ship**: tracking number and carrier per case (optional) and the ship date. The cases and what is in them become **In transit** and leave the shelf.
+5. **Print**: from a DR, a **packing list** of each case's contents with their maintenance issues; from the LFC, which is not on a DR, an **inventory list** only. The same button (**Print list**) is on every shipment.
+
+**Tracking numbers can be added or corrected at any time**, including after the case arrives: open the shipment.
+
+A shipment that was created but not shipped shows **Check and ship**, which runs the same scan and check, and can be **cancelled**. The ship date can be corrected afterwards (not in the future, not more than a year back, not after receipt).
+
+## Cases and opening them
+
+Equipment > Cases (`/cases`) lists the DR's cases with their location, status, seal and contents. Scan or type a case number to see inside (including a case on the LFC shelf, for those who send from it). **Open this case** lists what is recorded in it: untick what is not there, which becomes **Missing**; scan in anything extra; note maintenance issues. The case is then **Open** (its seal is broken).
+
+Issuing anything takes it out of its case and marks that case open.
+
+## What fits in a case
+
+Admin > **Case Contents** (`/case-contents`) sets which case types each item type may be packed in. With none ticked it fits any case, and **a cardboard box takes anything**. The defaults come from the catalog; once an admin changes a type, the defaults are no longer added back to it. Items already packed stay. Packing screens, inventory editing and the API all apply the rule.
 
 ## Sending from the Logistics Fulfillment Center
 
-Logistics Fulfillment staff, Full Access and Admin can send from the center's stock. Choose the DR in the header, then **Send cases** with **From** set to the Logistics Fulfillment Center. The list is every case on the center's shelf, with the DR it last belonged to.
+Logistics Fulfillment staff, Full Access and Admin can send from the center's stock. Choose the DR in the header, then **Send cases** with **From** set to the Logistics Fulfillment Center. The wizard lists the numbers of the cases on the center's shelf, whichever DR they last belonged to.
 
 - The DR sees the shipment at once as inbound, **Being packed**, and **In transit** once it ships. Nobody types a packing list. The DR cannot pack, ship, change or cancel it, only receive it.
 - **When it ships**, the case and what is in it become the receiving DR's equipment. Anything unticked stays at the center, unpacked. A vendor that belongs to another DR is dropped from the item. Issue history stays with the DR it happened on.
@@ -34,20 +48,21 @@ For equipment from the LFC that is not in its stock in this app (new purchases, 
 
 ## Receiving
 
-- **By tracking number**: type or scan the number in the box above the grid. The shipment opens with that case ready to receive.
-- Tick each item that came out of the box. Anything left unticked is marked **Missing** (no location) and the case keeps a note (type your own, or "3 of 5 items arrived.").
-- Receiving puts the case and the ticked items **in stock at the destination**. When every case is received the shipment is **Received**.
+- **Receive cases**: scan each box (tracking number, or the number on the case when there is no tracking number yet), then receive them all, with an optional note. A tracking number shared by several cases of a shipment takes all of them. The items are not scanned, because the boxes are not opened.
+- A row in the grid with cases on the way has its own **Receive** button: the same screen with that shipment's cases already listed. Take off any that did not come.
+- A case can also be received from its shipment (**Receive**).
+- The case and everything recorded in it go **in stock at the destination**, and the case is marked sealed. Anything not there is found when the case is [opened](#cases-and-opening-them). When every case is received the shipment is **Received**. The API still accepts a shorter list of items and marks the rest Missing.
 - Receiving the same case twice returns the same result and changes nothing, so a phone replaying its offline queue is safe.
 - A closed destination is refused.
-- **Receiving is by role and by where the shipment is going.** A shipment going to the Logistics Fulfillment Center (for example a case returned from a DR) can be received only by Logistics Fulfillment staff, Full Access and Admin. A DR user cannot receive it: the Receive button is not offered, the screen says why, and the API answers 403. A shipment going to a DR location is received by that DR's users, Full Access and Admin; Logistics Fulfillment staff cannot receive it. Each shipment the API returns carries `canReceive` for the signed-in role, and the rule is `ReceivingRules`.
+- **Receiving is by role and by where the shipment is going.** A shipment going to the Logistics Fulfillment Center (for example a case returned from a DR) can be received only by Logistics Fulfillment staff, Full Access and Admin. A DR user cannot receive it: the screen says why and the API answers 403. A shipment going to a DR location is received by that DR's users, Full Access and Admin; Logistics Fulfillment staff cannot receive it. Each shipment the API returns carries `canReceive` for the signed-in role, and the rule is `ReceivingRules`.
 
 ## On a phone: install, camera and no signal
 
 - **Install**: the app is a PWA (`manifest.webmanifest`, `sw.js`). On iPhone use Share > Add to Home Screen; on Android use Install app. It opens full screen and the app files are kept on the device, so it starts with no signal. The service worker is registered in production builds only and never caches API calls.
-- **Scan with camera**: the button beside the tracking box opens the back camera and reads Code 128, Code 39, ITF, EAN/UPC, QR and Data Matrix. Chrome on Android uses the browser's own detector; Safari on iPhone uses a bundled reader (ZXing) that loads only when the camera is first opened. A label can encode more than the tracking number (USPS adds `420` and the ZIP; FedEx labels are longer), so the usual tracking numbers inside the scan are tried in turn. If camera access is blocked the dialog says so and the box can still be typed into.
-- **No signal**: every shipment on its way is saved on the device (up to 100) whenever the list loads. Offline, a scanned or typed tracking number is found in those copies, the shipment opens, and **Receive case** saves the receipt in a queue on the device instead of sending it. The case shows **Saved, waiting to send** and the banner above the screen lists what is waiting. When the connection returns (or every 30 seconds, or with **Send now**) the queue is sent oldest first; a failure to connect or a server error stops the run and keeps the rest.
-- **Conflicts**: if the server refuses a queued receipt (the case was changed meanwhile, the DR was closed, or the person lost access) it is kept as a red banner with the server's reason and is not retried. Open the shipment, check what is on the shelf and receive it again if needed. Receiving a case twice changes nothing, so a replay that is sent twice is safe.
-- Limits: the queue and the saved shipments live in the browser's local storage on that device, so clearing site data loses unsent receipts. The shipments grid itself is not kept offline; use the tracking box. Sending, expecting and tracking changes need a connection; [issue and return](issue-and-return.md) also works offline and shares the queue.
+- **Scan with camera**: the button beside each scan box opens the back camera and reads Code 128, Code 39, ITF, EAN/UPC, QR and Data Matrix. Chrome on Android uses the browser's own detector; Safari on iPhone uses a bundled reader (ZXing) that loads only when the camera is first opened. A label can encode more than the tracking number (USPS adds `420` and the ZIP; FedEx labels are longer), so the usual tracking numbers inside the scan are tried in turn. If camera access is blocked the dialog says so and the box can still be typed into.
+- **No signal**: every shipment on its way is saved on the device (up to 100) whenever the list loads. Offline, **Receive cases** finds a scanned or typed number in those copies and saves the receipt in a queue on the device instead of sending it. The case shows **Saved, waiting to send** and the banner above the screen lists what is waiting. When the connection returns (or every 30 seconds, or with **Send now**) the queue is sent oldest first; a failure to connect or a server error stops the run and keeps the rest.
+- **Conflicts**: if the server refuses a queued receipt (the case was changed meanwhile, the DR was closed, or the person lost access) it is kept as a red banner with the server's reason and is not retried. Open the shipment, check what is on the shelf and receive it again if needed. Sending and opening cases need a connection. Receiving a case twice changes nothing, so a replay that is sent twice is safe.
+- Limits: the queue and the saved shipments live in the browser's local storage on that device, so clearing site data loses unsent receipts. The shipments grid itself is not kept offline; use Receive cases. Sending, expecting and tracking changes need a connection; [issue and return](issue-and-return.md) also works offline and shares the queue.
 
 ## Who can do what
 
@@ -55,8 +70,10 @@ Everyone signed in reads the shipments of the DRs they can reach. Writing (creat
 
 ## API
 
-`api/disaster-responses/{drId}/shipments`: `GET` (filters `q`, `status`), `GET {id}`, `GET by-tracking?number=`, `POST`, `PUT {id}/cases/{caseId}/tracking`, `POST {id}/ship` (ship date and checked contents), `PUT {id}/ship-date`, `POST {id}/cases/{caseId}/receive`, `DELETE {id}`.
+`api/disaster-responses/{drId}/shipments`: `GET` (filters `q`, `status`), `GET {id}`, `GET by-tracking?number=`, `POST`, `PUT {id}/cases/{caseId}/tracking`, `POST {id}/ship` (ship date and checked contents), `PUT {id}/ship-date`, `POST {id}/cases/{caseId}/receive`, `GET {id}/packing-list` (PDF), `DELETE {id}`.
+
+`api/disaster-responses/{drId}/cases`: `GET`, `GET lookup?number=`, `GET {id}/candidates`, `PUT {id}/contents`.
 
 Not yet built: the shipper-file import. A shipment between two DRs (transfer) is not built; the sample data's transferred printer is a vendor-return method (phase 4).
 
-Scenarios 4 to 7, 43 to 53 and 104 to 107.
+Scenarios 4 to 7, 43 to 53, 104 to 107 and 122 to 128.

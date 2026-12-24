@@ -98,32 +98,38 @@ describe('ShippingPage', () => {
     mocks.canEditEquipment = false
     wrap(<ShippingPage />)
     expect(screen.queryByRole('button', { name: /Send cases/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Expect shipment/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Expect shipment/, hidden: true })).toBeNull()
   })
 
-  it('opens the case for a scanned tracking number and receives it with an item left out', async () => {
-    mocks.find.mockResolvedValue({ shipmentId: 1, shipmentCaseId: 11, isReceived: false })
+  it('receives a case from its shipment without listing its items', async () => {
     const user = userEvent.setup()
     wrap(<ShippingPage />)
+    await user.click(screen.getAllByRole('button', { name: /Open shipment/ })[0])
+    await user.click(await screen.findByRole('button', { name: 'Receive', hidden: true }))
+    expect(screen.queryByLabelText('CPK-0002 – Router')).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Receive case CPK-C01', hidden: true }))
 
-    await user.type(screen.getByLabelText('Scan a tracking number to receive'), '794600000022{Enter}')
+    expect(mocks.receive).toHaveBeenCalledWith({ caseId: 11, receivedItemIds: [101, 102], note: '' }, expect.anything())
+  })
 
-    expect(mocks.find).toHaveBeenCalledWith(7, '794600000022')
-    await screen.findByRole('button', { name: 'Receive case CPK-C01', hidden: true })
-    await user.click(screen.getByLabelText('CPK-0002 – Router'))
-    expect(screen.getByText('1 item will be marked missing.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Receive case CPK-C01', hidden: true }))
+  it('offers Receive on a row with cases on the way, and not on a finished one or to someone who cannot edit', async () => {
+    const user = userEvent.setup()
+    wrap(<ShippingPage />)
+    expect(screen.getAllByRole('button', { name: /^Receive shipment from/ })).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Receive shipment from Logistics Fulfillment Center' }))
+    expect(await screen.findByRole('button', { name: 'Receive 1 case', hidden: true })).toBeInTheDocument()
+    cleanup()
 
-    expect(mocks.receive).toHaveBeenCalledWith({ caseId: 11, receivedItemIds: [101], note: '' }, expect.anything())
+    mocks.canEditEquipment = false
+    wrap(<ShippingPage />)
+    expect(screen.queryByRole('button', { name: /^Receive shipment from/ })).toBeNull()
   })
 
   it('does not offer Receive when the role cannot receive at the destination, and says why', async () => {
     mocks.detail = { ...detail(), shipment: shipment({ toName: 'Logistics Fulfillment Center', canReceive: false }) }
-    mocks.find.mockResolvedValue({ shipmentId: 1, shipmentCaseId: 11, isReceived: false })
     const user = userEvent.setup()
     wrap(<ShippingPage />)
-
-    await user.type(screen.getByLabelText('Scan a tracking number to receive'), '794600000022{Enter}')
+    await user.click(screen.getAllByRole('button', { name: /Open shipment/ })[0])
 
     expect(await screen.findByText(/Your role cannot receive this shipment/, undefined, { timeout: 3000 })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Receive', hidden: true })).not.toBeInTheDocument()
@@ -131,13 +137,13 @@ describe('ShippingPage', () => {
   })
 
   it('keeps a receipt on the device when there is no signal and shows the case as waiting to send', async () => {
-    mocks.find.mockResolvedValue({ shipmentId: 1, shipmentCaseId: 11, isReceived: false })
     const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     localStorage.clear()
     const user = userEvent.setup()
     wrap(<ShippingPage />)
 
-    await user.type(screen.getByLabelText('Scan a tracking number to receive'), '794600000022{Enter}')
+    await user.click(screen.getAllByRole('button', { name: /Open shipment/ })[0])
+    await user.click(await screen.findByRole('button', { name: 'Receive', hidden: true }))
     await user.click(await screen.findByRole('button', { name: 'Receive case CPK-C01', hidden: true }))
 
     expect(mocks.receive).not.toHaveBeenCalled()
@@ -147,43 +153,28 @@ describe('ShippingPage', () => {
   })
 
   it('queues the receipt when the request fails because the network dropped', async () => {
-    mocks.find.mockResolvedValue({ shipmentId: 1, shipmentCaseId: 11, isReceived: false })
     mocks.receive.mockImplementationOnce((_body: unknown, opts: { onError: (e: unknown) => void }) => opts.onError(new Error('Network Error')))
     localStorage.clear()
     const user = userEvent.setup()
     wrap(<ShippingPage />)
 
-    await user.type(screen.getByLabelText('Scan a tracking number to receive'), '794600000022{Enter}')
+    await user.click(screen.getAllByRole('button', { name: /Open shipment/ })[0])
+    await user.click(await screen.findByRole('button', { name: 'Receive', hidden: true }))
     await user.click(await screen.findByRole('button', { name: 'Receive case CPK-C01', hidden: true }))
 
     expect(await screen.findByText('Saved, waiting to send')).toBeInTheDocument()
   })
 
-  it('says so when a scanned tracking number matches nothing', async () => {
-    mocks.find.mockResolvedValue(null)
-    const user = userEvent.setup()
-    wrap(<ShippingPage />)
-    await user.type(screen.getByLabelText('Scan a tracking number to receive'), 'NOPE{Enter}')
-    expect(await screen.findByText('No case on a shipment has tracking number NOPE.')).toBeInTheDocument()
-  })
-
-  it('ships or cancels a shipment that is still being packed', async () => {
+  it('cancels a shipment still being packed, which ships only through the check', async () => {
     mocks.detail = detail('Draft')
     mocks.shipments = [shipment({ status: 'Draft', isInbound: false, shippedAtUtc: null })]
     const user = userEvent.setup()
     wrap(<ShippingPage />)
     await user.click(screen.getByRole('button', { name: /Open shipment/ }))
 
-    // Nothing ships until the contents of each case have been checked.
-    const ship = await screen.findByRole('button', { name: 'Ship' })
-    expect(ship).toBeDisabled()
-    await user.click(screen.getByRole('checkbox', { name: /CPK-0002/ }))
-    expect(screen.getByText('CPK-0002 will be taken out of the case and stay in stock here.')).toBeInTheDocument()
-    await user.click(screen.getByRole('checkbox', { name: 'I have checked what is in CPK-C01' }))
-    fireEvent.change(screen.getByLabelText(/Ship date/), { target: { value: '2026-12-20' } })
-    await user.click(ship)
-    expect(mocks.ship).toHaveBeenCalledWith({ shipDate: '2026-12-20', cases: [{ caseId: 11, itemIds: [101], leftOutIds: [102] }] })
-    await user.click(screen.getByRole('button', { name: 'Cancel shipment' }))
+    expect(await screen.findByRole('button', { name: 'Check and ship', hidden: true })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ship', hidden: true })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel shipment', hidden: true }))
     expect(mocks.cancel).toHaveBeenCalledWith(1, expect.anything())
   })
 
@@ -194,45 +185,25 @@ describe('ShippingPage', () => {
 
     const input = await screen.findByLabelText('Tracking number')
     fireEvent.change(input, { target: { value: '794600000099' } })
-    await user.click(screen.getByRole('button', { name: 'Save tracking' }))
+    await user.click(screen.getByRole('button', { name: 'Save tracking', hidden: true }))
 
     expect(mocks.setTracking).toHaveBeenCalledWith({ caseId: 11, trackingNumber: '794600000099', carrierCode: 'FedEx' })
-  })
-
-  it('sends a case in stock with its own tracking number', async () => {
-    mocks.inventory = [{ id: 40, itemNumber: 'VZN-0001', description: 'Verizon case', isCase: true, parentCaseId: null, childCount: 7 }]
-    const user = userEvent.setup()
-    wrap(<ShippingPage />)
-    await user.click(screen.getByRole('button', { name: /Send cases/ }))
-
-    await user.click(screen.getByRole('combobox', { name: /From/ }))
-    await user.click(await screen.findByRole('option', { name: /HQ – Headquarters/ }))
-    await user.click(screen.getByRole('combobox', { name: /To/ }))
-    await user.click(await screen.findByRole('option', { name: /LFC/ }))
-    await user.click(await screen.findByLabelText(/VZN-0001/))
-    fireEvent.change(screen.getAllByLabelText('Tracking number').at(-1)!, { target: { value: '794600009001' } })
-    await user.click(screen.getByRole('button', { name: 'Create shipment' }))
-
-    await waitFor(() => expect(mocks.create).toHaveBeenCalled())
-    expect(mocks.create.mock.calls[0][0]).toEqual({
-      fromLocationId: 1, toLocationId: 2, cases: [{ caseItemId: 40, trackingNumber: '794600009001', carrierCode: 'FedEx' }],
-    })
   })
 
   it('expects a case from the LFC with its contents', async () => {
     const user = userEvent.setup()
     wrap(<ShippingPage />)
-    await user.click(screen.getByRole('button', { name: /Expect shipment/ }))
+    await user.click(screen.getByRole('button', { name: /Expect shipment/, hidden: true }))
 
-    await user.click(screen.getByRole('combobox', { name: /Arriving at/ }))
-    await user.click(await screen.findByRole('option', { name: /HQ/ }))
+    await user.click(screen.getByRole('combobox', { name: /Arriving at/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /HQ/, hidden: true }))
     fireEvent.change(screen.getByLabelText(/Case number/), { target: { value: 'WF-C01' } })
-    await user.click(screen.getByRole('combobox', { name: /Case type/ }))
-    await user.click(await screen.findByRole('option', { name: /CASE-VZN/ }))
-    await user.click(screen.getByRole('combobox', { name: /Item type of what is inside/ }))
-    await user.click(await screen.findByRole('option', { name: /CELL-VS/ }))
+    await user.click(screen.getByRole('combobox', { name: /Case type/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /CASE-VZN/, hidden: true }))
+    await user.click(screen.getByRole('combobox', { name: /Item type of what is inside/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /CELL-VS/, hidden: true }))
     fireEvent.change(screen.getByLabelText(/Items in the case/), { target: { value: 'WF-P01, SN-1\nWF-P02' } })
-    await user.click(screen.getByRole('button', { name: 'Add shipment' }))
+    await user.click(screen.getByRole('button', { name: 'Add shipment', hidden: true }))
 
     await waitFor(() => expect(mocks.create).toHaveBeenCalled())
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
@@ -248,24 +219,8 @@ describe('ShippingPage', () => {
     const date = await screen.findByLabelText('Ship date')
     expect(date).toHaveValue('2026-12-01')
     fireEvent.change(date, { target: { value: '2026-11-30' } })
-    await user.click(screen.getByRole('button', { name: 'Save date' }))
+    await user.click(screen.getByRole('button', { name: 'Save date', hidden: true }))
     expect(mocks.setShipDate).toHaveBeenCalledWith('2026-11-30')
-  })
-
-  it('sends a case from the center stock to a DR location', async () => {
-    const user = userEvent.setup()
-    mocks.role = 'Logistics'
-    mocks.warehouse = [{ id: 300, locationId: 2, itemNumber: 'E548-C01', description: 'Verizon case', drNumber: '511-22', itemCount: 4 }]
-    wrap(<ShippingPage />)
-    await user.click(screen.getByRole('button', { name: 'Send cases' }))
-    await user.click(screen.getByRole('combobox', { name: /From/ }))
-    await user.click(screen.getByRole('option', { name: /Logistics Fulfillment Center/ }))
-    await user.click(screen.getByRole('combobox', { name: /To/ }))
-    expect(screen.queryByRole('option', { name: /Logistics Fulfillment Center/ })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('option', { name: /Headquarters/ }))
-    await user.click(screen.getByRole('checkbox', { name: /E548-C01.*last on DR 511-22/ }))
-    await user.click(screen.getByRole('button', { name: 'Create shipment' }))
-    expect(mocks.create).toHaveBeenCalledWith({ fromLocationId: 2, toLocationId: 1, cases: [{ caseItemId: 300, trackingNumber: '', carrierCode: 'FedEx' }] }, expect.anything())
   })
 
   it('does not let a DR user send from the center, or change a shipment it is packing', async () => {
@@ -278,9 +233,9 @@ describe('ShippingPage', () => {
     expect(await screen.findByText(/is packing this shipment/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ship' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel shipment' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Close' }))
-    await user.click(screen.getByRole('button', { name: 'Send cases' }))
-    await user.click(screen.getByRole('combobox', { name: /From/ }))
-    expect(screen.queryByRole('option', { name: /Logistics Fulfillment Center/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close', hidden: true }))
+    await user.click(screen.getByRole('button', { name: 'Send cases', hidden: true }))
+    await user.click(screen.getByRole('combobox', { name: /From/, hidden: true }))
+    expect(screen.queryByRole('option', { name: /Logistics Fulfillment Center/, hidden: true })).not.toBeInTheDocument()
   })
 })

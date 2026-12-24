@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import {
   flexRender,
   getCoreRowModel,
+  getExpandedRowModel,
   getFilteredRowModel,
   getSortedRowModel,
   useReactTable,
@@ -10,6 +11,7 @@ import {
   type VisibilityState,
   type ColumnDef,
   type RowData,
+  type ExpandedState,
   type SortingState,
 } from '@tanstack/react-table';
 import { Button, Option, makeStyles, mergeClasses, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, TableSelectionCell, tokens } from '@fluentui/react-components';
@@ -30,6 +32,8 @@ interface DataTableProps<TData extends RowData> {
   columns: ColumnDef<TData>[];
   data: TData[];
   getRowId: (originalRow: TData, index: number, parent?: { id: string }) => string;
+  /** Rows shown nested under a row (the items in a case). Open to start with; a column's cell draws the toggle. */
+  getSubRows?: (row: TData) => TData[] | undefined;
   initialSorting: SortingState;
   exportFileName: string;
   reverseColumns?: boolean;
@@ -86,7 +90,7 @@ const useStyles = makeStyles({
   },
 });
 
-export function DataTable<TData extends RowData>({ columns, data, getRowId, initialSorting, exportFileName, reverseColumns = false, fitToColumnSizes = false, columnOrder: requestedColumnOrder, onRowReorder, gridId, updatedAt, isRefreshing, onColumnFiltersActive, resetFiltersKey, selection }: DataTableProps<TData>) {
+export function DataTable<TData extends RowData>({ columns, data, getRowId, initialSorting, exportFileName, reverseColumns = false, fitToColumnSizes = false, columnOrder: requestedColumnOrder, onRowReorder, gridId, updatedAt, isRefreshing, onColumnFiltersActive, resetFiltersKey, selection, getSubRows }: DataTableProps<TData>) {
   const styles = useStyles();
   const [dragRowId, setDragRowId] = useState<string | null>(null);
   const [dropRowId, setDropRowId] = useState<string | null>(null);
@@ -114,9 +118,14 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, init
     if (reverseColumns) dataColumnIds.reverse();
     return columnIds.includes('actions') ? ['actions', ...dataColumnIds] : dataColumnIds;
   });
+  const [expanded, setExpanded] = useState<ExpandedState>(true);
   const table = useReactTable({
     columns,
     data,
+    // Only grids with nested rows do any expanding. Fresh data must not close what was open.
+    ...(getSubRows ? { getSubRows, getExpandedRowModel: getExpandedRowModel(), onExpandedChange: setExpanded, autoResetExpanded: false } : {}),
+    // A match inside a case keeps the case in the list.
+    filterFromLeafRows: true,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getRowId,
@@ -128,14 +137,14 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, init
     onColumnFiltersChange: setColumnFilters,
     onColumnSizingChange: setColumnSizing,
     onColumnVisibilityChange: setColumnVisibility,
-    state: { columnFilters, columnOrder, columnSizing, columnVisibility, sorting },
+    state: { columnFilters, columnOrder, columnSizing, columnVisibility, sorting, expanded },
   });
   const exportCsv = () => {
     const exportColumns = table.getVisibleLeafColumns().filter((column) => column.id !== 'actions');
     downloadCsv(
       exportFileName,
       exportColumns.map((column) => typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id),
-      table.getRowModel().rows.map((row) => exportColumns.map((column) => row.getValue(column.id) as string | number | null | undefined)),
+      table.getSortedRowModel().flatRows.map((row) => exportColumns.map((column) => row.getValue(column.id) as string | number | null | undefined)),
     );
   };
 

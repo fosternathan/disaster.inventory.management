@@ -27,6 +27,15 @@ export function useItemTypes() {
   });
 }
 
+/** Which case types an item type ships in; none means any case. Admin only. */
+export function useSetItemTypeCases() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, caseTypeIds }: { id: number; caseTypeIds: number[] }) => { await apiClient.put(`/item-types/${id}/cases`, { caseTypeIds }); },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['item-types'] }),
+  });
+}
+
 /** `all` (Admin only) lists every Disaster Response's locations, each with its DR number. */
 export function useLocations(drId: number | undefined) {
   return useQuery({

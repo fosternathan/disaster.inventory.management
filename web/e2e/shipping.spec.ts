@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { actAs, api, API_URL, authHeaders } from './helpers';
 
 // Scenarios 43 to 53 in docs/test-scenarios.md, through the real API on SQL Server, plus the screen a receiver uses.
@@ -94,7 +94,7 @@ test.describe('Shipping and receiving', () => {
     const caseItem = ((await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-C`)).json()) as { id: number }[])[0];
 
     const draft = (await (await api(request).post(`/disaster-responses/${s.dr}/shipments`, { fromLocationId: s.hq, toLocationId: s.lfc, cases: [{ caseItemId: caseItem.id }] })).json()) as Detail;
-    expect((await api(request).post(`/disaster-responses/${s.dr}/shipments/${draft.shipment.id}/ship`, {})).status()).toBe(400); // no tracking yet
+    expect((await api(request).post(`/disaster-responses/${s.dr}/shipments/${draft.shipment.id}/ship`, {})).status()).toBe(400); // contents not checked
     await api(request).put(`/disaster-responses/${s.dr}/shipments/${draft.shipment.id}/cases/${draft.cases[0].id}/tracking`, { trackingNumber: `E2E-OUT-${tag}`, carrierCode: 'Ups' });
     const shipped = (await (await api(request).post(`/disaster-responses/${s.dr}/shipments/${draft.shipment.id}/ship`, checkedContents(draft))).json()) as Detail;
     expect(shipped.shipment.status).toBe('InTransit');
@@ -137,22 +137,40 @@ test.describe('Shipping and receiving', () => {
     expect((await api(request, 'DrUser').get(`/disaster-responses/${s.dr}/shipments`)).status()).toBe(200);
   });
 
-  test('a receiver scans the tracking number on the screen and receives the case', async ({ page, request }) => {
+  test('a receiver scans boxes in and receives them without opening them', async ({ page, request }) => {
     const s = await setup(request);
-    const tag = `C${Date.now()}`;
-    await expectCase(request, s, tag);
+    const tag = `R${Date.now()}`;
+    const created = await expectCase(request, s, tag);
 
     await actAs(page, 'DrUser');
     await page.goto('/shipping-receiving');
-    await page.getByLabel('Scan a tracking number to receive').fill(`E2E${tag}`);
+    await page.getByRole('button', { name: 'Receive cases' }).click();
+    await page.getByLabel('Scan a tracking number or case').fill(`E2E${tag}`);
     await page.keyboard.press('Enter');
-    // The scan opens the shipment with the case already open for receiving.
-    await page.getByLabel(`E2E-${tag}-2`).uncheck();
-    await expect(page.getByText('1 item will be marked missing.')).toBeVisible();
-    await page.getByRole('button', { name: `Receive case E2E-${tag}-C` }).click();
-    await expect(page.getByText('1 of 2 items arrived.')).toBeVisible();
-    await expect(page.getByText('Received', { exact: true }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Receive 1 case' }).click();
+    await expect(page.getByText(`E2E-${tag}-C: Received`)).toBeVisible();
+
+    const after = (await (await api(request).get(`/disaster-responses/${s.dr}/shipments/${created.shipment.id}`)).json()) as Detail;
+    expect(after.cases[0].items.map((x) => x.isReceived)).toEqual([true, true]);
   });
+
+  for (const width of [375, 768, 1280]) {
+    test(`a shipment on the way is received from its row in the grid at ${width}px`, async ({ page, request }) => {
+      const s = await setup(request);
+      const tag = `G${width}-${Date.now()}`;
+      const created = await expectCase(request, s, tag);
+
+      await page.setViewportSize({ width, height: 900 });
+      await actAs(page, 'DrUser');
+      await page.goto('/shipping-receiving');
+      await page.getByRole('row', { name: new RegExp(`E2E${tag}`) }).getByRole('button', { name: /^Receive shipment from/ }).click();
+      await page.getByRole('button', { name: 'Receive 1 case' }).click();
+      await expect(page.getByText(`E2E-${tag}-C: Received`)).toBeVisible();
+
+      const after = (await (await api(request).get(`/disaster-responses/${s.dr}/shipments/${created.shipment.id}`)).json()) as Detail;
+      expect(after.shipment.status).toBe('Received');
+    });
+  }
 
   test('a receipt taken offline is saved on the device and sent when the network returns', async ({ page, context, request }) => {
     const s = await setup(request);
@@ -167,11 +185,11 @@ test.describe('Shipping and receiving', () => {
 
     await context.setOffline(true);
     await expect(page.getByText("You're offline.")).toBeVisible();
-    await page.getByLabel('Scan a tracking number to receive').fill(`E2E${tag}`);
+    await page.getByRole('button', { name: 'Receive cases' }).click();
+    await page.getByLabel('Scan a tracking number or case').fill(`E2E${tag}`);
     await page.keyboard.press('Enter');
-    await page.getByLabel(`E2E-${tag}-2`).uncheck();
-    await page.getByRole('button', { name: `Receive case E2E-${tag}-C` }).click();
-    await expect(page.getByText('Saved, waiting to send')).toBeVisible();
+    await page.getByRole('button', { name: 'Receive 1 case' }).click();
+    await expect(page.getByText(`E2E-${tag}-C: Saved, waiting to send`)).toBeVisible();
     await expect(page.getByText(/1 receipt waiting to send/)).toBeVisible();
 
     // Nothing reached the server while offline.
@@ -182,52 +200,72 @@ test.describe('Shipping and receiving', () => {
     await expect(page.getByText(/1 saved receipt was sent/)).toBeVisible();
     const after = (await (await api(request).get(`/disaster-responses/${s.dr}/shipments/${created.shipment.id}`)).json()) as Detail;
     expect(after.shipment.status).toBe('Received');
-    expect(after.cases[0].items.map((x) => x.isReceived)).toEqual([true, false]);
+    expect(after.cases[0].items.map((x) => x.isReceived)).toEqual([true, true]);
   });
 
+  /** A case of two phones in stock at the DR. */
+  async function stockCase(request: Parameters<typeof api>[0], s: Awaited<ReturnType<typeof setup>>, tag: string) {
+    const out = await expectCase(request, s, tag);
+    const c = out.cases[0];
+    await api(request).post(`/disaster-responses/${s.dr}/shipments/${out.shipment.id}/cases/${c.id}/receive`, { receivedItemIds: c.items.map((i) => i.itemId) });
+  }
+
+  /** Walks the send wizard as far as scanning the case. */
+  async function startSend(page: Page, from: RegExp, to: RegExp, caseNumber: string) {
+    await page.getByRole('button', { name: 'Send cases' }).click();
+    await page.getByRole('combobox', { name: /From/ }).click();
+    await page.getByRole('option', { name: from }).click();
+    await page.getByRole('combobox', { name: /To/ }).click();
+    await page.getByRole('option', { name: to }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByLabel('Scan a case').fill(caseNumber);
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+
   for (const width of [375, 768, 1280]) {
-    test(`contents are checked and the ship date chosen on the screen at ${width}px`, async ({ page, request }) => {
+    test(`a case is scanned, its items checked, shipped and the list printed at ${width}px`, async ({ page, request }) => {
       const s = await setup(request);
       const tag = `S${width}-${Date.now()}`;
-      const created = await expectCase(request, s, tag);
-      const c = created.cases[0];
-      await api(request).post(`/disaster-responses/${s.dr}/shipments/${created.shipment.id}/cases/${c.id}/receive`, { receivedItemIds: c.items.map((i) => i.itemId) });
-      const caseItem = ((await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-C`)).json()) as { id: number }[])[0];
-      const draft = (await (await api(request).post(`/disaster-responses/${s.dr}/shipments`, {
-        fromLocationId: s.hq, toLocationId: s.lfc, cases: [{ caseItemId: caseItem.id, trackingNumber: `E2E-UI-${tag}`, carrierCode: 'Ups' }],
-      })).json()) as Detail;
+      await stockCase(request, s, tag);
 
       await page.setViewportSize({ width, height: 900 });
       await actAs(page, 'DrUser');
       await page.goto('/shipping-receiving');
-      await page.getByLabel('Scan a tracking number to receive').fill(`E2E-UI-${tag}`);
+      await startSend(page, /DROHQ/, /Logistics Fulfillment Center/, `E2E-${tag}-C`);
+      const confirm = page.getByRole('button', { name: `Confirm contents of E2E-${tag}-C` });
+      await expect(confirm).toBeDisabled();
+      await page.getByLabel('Scan each item in the case').fill(`E2E-${tag}-1`);
       await page.keyboard.press('Enter');
-      const ship = page.getByRole('button', { name: 'Ship', exact: true });
-      await expect(ship).toBeDisabled();
-      await page.getByRole('checkbox', { name: new RegExp(`E2E-${tag}-2`) }).uncheck();
-      await page.getByRole('checkbox', { name: `I have checked what is in E2E-${tag}-C` }).check();
+      await page.getByRole('button', { name: `Remove E2E-${tag}-2` }).click();
+      await page.getByLabel(`Maintenance issue for E2E-${tag}-1`).fill('Battery swollen');
+      await page.screenshot({ path: `test-results/shipping-check-${width}.png` });
+      await confirm.click();
       const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
       await page.getByLabel('Ship date').fill(yesterday);
-      await page.screenshot({ path: `test-results/shipping-check-${width}.png` });
-      await ship.click();
-      await expect(page.getByRole('button', { name: 'Save date' })).toBeVisible();
-      await expect(page.getByLabel('Ship date')).toHaveValue(yesterday);
+      await page.getByRole('button', { name: 'Ship', exact: true }).click();
+      const download = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Print packing list' }).click();
+      expect((await download).suggestedFilename()).toMatch(/^packing-list-466-22-\d+\.pdf$/);
       await page.screenshot({ path: `test-results/shipping-shipped-${width}.png` });
 
-      const after = (await (await api(request).get(`/disaster-responses/${s.dr}/shipments/${draft.shipment.id}`)).json()) as Detail;
+      // No tracking number yet: the case number finds it, and the number is added afterwards.
+      const found = (await (await api(request).get(`/disaster-responses/${s.dr}/shipments/by-tracking?number=E2E-${tag}-C`)).json()) as { shipmentId: number; shipmentCaseId: number };
+      const tracked = await api(request).put(`/disaster-responses/${s.dr}/shipments/${found.shipmentId}/cases/${found.shipmentCaseId}/tracking`, { trackingNumber: `E2E-LATE-${tag}`, carrierCode: 'Ups' });
+      const after = (await tracked.json()) as Detail;
       expect(after.shipment.status).toBe('InTransit');
       expect(after.cases[0].items).toHaveLength(1);
+      const pdf = await api(request).get(`/disaster-responses/${s.dr}/shipments/${found.shipmentId}/packing-list`);
+      expect((await pdf.body()).toString('latin1')).toContain('Battery swollen');
     });
   }
 
   for (const width of [375, 768, 1280]) {
-    test(`the center sends from its stock and the DR sees it coming at ${width}px`, async ({ page, request }) => {
+    test(`the center sends a sealed case without scanning its items at ${width}px`, async ({ page, request }) => {
       const s = await setup(request);
       const tag = `L${width}-${Date.now()}`;
       // A case goes out to the DR and comes back, so it is on the center's shelf.
-      const out = await expectCase(request, s, tag);
-      const c = out.cases[0];
-      await api(request).post(`/disaster-responses/${s.dr}/shipments/${out.shipment.id}/cases/${c.id}/receive`, { receivedItemIds: c.items.map((i) => i.itemId) });
+      await stockCase(request, s, tag);
       const caseItem = ((await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-C`)).json()) as { id: number }[])[0];
       const back = (await (await api(request).post(`/disaster-responses/${s.dr}/shipments`, {
         fromLocationId: s.hq, toLocationId: s.lfc, cases: [{ caseItemId: caseItem.id, trackingNumber: `E2E-RET-${tag}`, carrierCode: 'Ups' }],
@@ -243,22 +281,93 @@ test.describe('Shipping and receiving', () => {
       // The center's staff start on every DR; sending is done inside the DR it is going to.
       await page.getByRole('combobox', { name: 'Disaster Response' }).click();
       await page.getByRole('option', { name: /466-22/ }).click();
-      await page.getByRole('button', { name: 'Send cases' }).click();
-      await page.getByRole('combobox', { name: /From/ }).click();
-      await page.getByRole('option', { name: /Logistics Fulfillment Center/ }).click();
-      await page.getByRole('combobox', { name: /To/ }).click();
-      await page.getByRole('option', { name: /DROHQ/ }).click();
-      await page.getByRole('checkbox', { name: new RegExp(`E2E-${tag}-C`) }).check();
-      await page.getByRole('dialog').getByRole('textbox', { name: 'Tracking number' }).fill(`E2E-LFC-${tag}`);
+      await startSend(page, /Logistics Fulfillment Center/, /DROHQ/, `E2E-${tag}-C`);
+      await page.getByLabel('The seal on this case has not been broken').check();
+      await expect(page.getByLabel('Scan each item in the case')).toHaveCount(0);
       await page.screenshot({ path: `test-results/shipping-center-${width}.png` });
-      await page.getByRole('button', { name: 'Create shipment' }).click();
-      await page.getByRole('checkbox', { name: `I have checked what is in E2E-${tag}-C` }).check();
+      await page.getByRole('button', { name: `Confirm contents of E2E-${tag}-C` }).click();
+      await page.getByLabel(`Tracking number for E2E-${tag}-C`).fill(`E2E-LFC-${tag}`);
       await page.getByRole('button', { name: 'Ship', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Save date' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Print inventory list' })).toBeVisible();
 
       const found = (await (await api(request, 'DrUser').get(`/disaster-responses/${s.dr}/shipments/by-tracking?number=E2E-LFC-${tag}`)).json()) as { shipmentId: number };
       const inbound = (await (await api(request, 'DrUser').get(`/disaster-responses/${s.dr}/shipments/${found.shipmentId}`)).json()) as { shipment: { status: string; canReceive: boolean; isInbound: boolean } };
       expect(inbound.shipment).toMatchObject({ status: 'InTransit', canReceive: true, isInbound: true });
     });
   }
+
+  for (const width of [375, 768, 1280]) {
+    test(`a received case is opened and what is not in it is marked missing at ${width}px`, async ({ page, request }) => {
+      const s = await setup(request);
+      const tag = `O${width}-${Date.now()}`;
+      await stockCase(request, s, tag);
+
+      await page.setViewportSize({ width, height: 900 });
+      await actAs(page, 'DrUser');
+      await page.goto('/cases');
+      await page.getByLabel('Scan a case to see inside').fill(`E2E-${tag}-C`);
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Seal: Sealed.')).toBeVisible();
+      await page.getByRole('button', { name: 'Open this case' }).click();
+      await page.getByRole('checkbox', { name: new RegExp(`E2E-${tag}-2`) }).uncheck();
+      await page.screenshot({ path: `test-results/case-open-${width}.png` });
+      await page.getByRole('button', { name: `Open case E2E-${tag}-C` }).click();
+      await expect(page.getByText('Seal: Open.')).toBeVisible();
+
+      const items = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-2`)).json()) as { status: string }[];
+      expect(items[0].status).toBe('Missing');
+    });
+  }
+
+  for (const width of [375, 768, 1280]) {
+    test(`a new box is packed with a loose item and shown under it in inventory at ${width}px`, async ({ page, request }) => {
+      const s = await setup(request);
+      const tag = `X${width}-${Date.now()}`;
+      // A phone in stock at the DR with no case: it arrives in one, which is then opened and the phone issued out of it.
+      await stockCase(request, s, tag);
+      const boxed = (await (await api(request).get(`/disaster-responses/${s.dr}/cases/lookup?number=E2E-${tag}-C`)).json()) as { id: number; items: { id: number }[] };
+      await api(request).put(`/disaster-responses/${s.dr}/cases/${boxed.id}/contents`, { itemIds: [boxed.items[0].id], sealed: false });
+
+      await page.setViewportSize({ width, height: 900 });
+      await actAs(page, 'DrUser');
+      await page.goto('/shipping-receiving');
+      await page.getByRole('button', { name: 'Send cases' }).click();
+      await page.getByRole('combobox', { name: /From/ }).click();
+      await page.getByRole('option', { name: /DROHQ/ }).click();
+      await page.getByRole('combobox', { name: /To/ }).click();
+      await page.getByRole('option', { name: /Logistics Fulfillment Center/ }).click();
+      await page.getByRole('button', { name: 'Next' }).click();
+      await page.getByRole('button', { name: 'Pack a new box' }).click();
+      const number = (await page.getByText(/is ready\. Write that number on the box\./).textContent())!.split(' ')[0];
+      await page.getByRole('button', { name: 'Next' }).click();
+      await page.getByLabel('Scan each item in the case').fill(`E2E-${tag}-2`);
+      await page.keyboard.press('Enter');
+      await page.screenshot({ path: `test-results/box-${width}.png` });
+      await page.getByRole('button', { name: `Confirm contents of ${number}` }).click();
+      await expect(page.getByLabel('Ship date')).toBeVisible();
+
+      await page.goto('/inventory');
+      await page.getByLabel('Search').fill(number.slice(0, 3));
+      await page.getByLabel('Search').fill('');
+      await expect(page.getByRole('button', { name: `Hide the items in ${number}` })).toBeVisible();
+      await expect(page.getByText(`E2E-${tag}-2`, { exact: true })).toBeVisible();
+      await page.screenshot({ path: `test-results/inventory-nested-${width}.png` });
+      await page.getByRole('button', { name: `Hide the items in ${number}` }).click();
+      await expect(page.getByText(`E2E-${tag}-2`, { exact: true })).toHaveCount(0);
+    });
+  }
+
+  test('an admin chooses where an item type ships, and a new accessory joins the list', async ({ request }) => {
+    const types = (await (await api(request).get('/item-types')).json()) as { id: number; name: string; validCaseTypeIds: number[] }[];
+    const scanner = types.find((t) => t.name === 'BAR')!;
+    const box = types.find((t) => t.name === 'CASE-VZN')!.id;
+    expect((await api(request).put(`/item-types/${scanner.id}/cases`, { caseTypeIds: [...scanner.validCaseTypeIds, box] })).status()).toBe(204);
+    expect((await api(request, 'DrUser').put(`/item-types/${scanner.id}/cases`, { caseTypeIds: [] })).status()).toBe(403);
+    await api(request).put(`/item-types/${scanner.id}/cases`, { caseTypeIds: scanner.validCaseTypeIds });
+
+    const name = `E2E acc ${Date.now()}`;
+    expect((await api(request, 'DrUser').post('/accessories', { name })).status()).toBe(200);
+    expect(await (await api(request).get('/accessories')).json()).toContain(name);
+    expect((await api(request, 'Viewer').post('/accessories', { name: 'nope' })).status()).toBe(403);
+  });
 });

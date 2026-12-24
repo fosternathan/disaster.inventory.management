@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, MessageBar, MessageBarBody, Option,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option,
 } from '@fluentui/react-components';
 import { PrintRegular } from '@fluentui/react-icons';
 import { code128 } from '../../components/code128';
@@ -43,7 +43,11 @@ function Label({ item }: { item: InventoryItem }) {
 export function LabelPrintDialog({ items, onClose }: { items: InventoryItem[]; onClose: () => void }) {
   const [layout, setLayout] = useState<Layout>(savedLayout);
   const { perPage, page } = LAYOUTS[layout];
-  const pages = Array.from({ length: Math.ceil(items.length / perPage) }, (_, i) => items.slice(i * perPage, (i + 1) * perPage));
+  // A part-used sheet: leave the places already peeled off blank. Not saved, since the next sheet is usually different.
+  const [start, setStart] = useState('1');
+  const first = layout === 'sheet' ? Math.min(Math.max(Math.trunc(Number(start)) || 1, 1), perPage) : 1;
+  const places: (InventoryItem | null)[] = [...Array<null>(first - 1).fill(null), ...items];
+  const pages = Array.from({ length: Math.ceil(places.length / perPage) }, (_, i) => places.slice(i * perPage, (i + 1) * perPage));
   const unprintable = items.filter((i) => !code128(i.itemNumber));
 
   return (
@@ -58,6 +62,11 @@ export function LabelPrintDialog({ items, onClose }: { items: InventoryItem[]; o
                 {Object.entries(LAYOUTS).map(([key, l]) => <Option key={key} value={key}>{l.name}</Option>)}
               </Dropdown>
             </Field>
+            {layout === 'sheet' && (
+              <Field label="Start at label" hint="For a part-used sheet. Count across, then down: 1 is top left, 4 starts the second row." style={{ maxWidth: 260 }}>
+                <Input type="number" min={1} max={perPage} value={start} onChange={(_, d) => setStart(d.value)} />
+              </Field>
+            )}
             <span>{items.length} label{items.length === 1 ? '' : 's'}{layout === 'sheet' ? ` on ${pages.length} sheet${pages.length === 1 ? '' : 's'}` : ''}. In the print window, set the scale to 100%.</span>
             {unprintable.length > 0 && (
               <MessageBar intent="warning" layout="multiline" style={{ flexShrink: 0 }}>
@@ -76,7 +85,7 @@ export function LabelPrintDialog({ items, onClose }: { items: InventoryItem[]; o
       {createPortal(
         <div className={`label-print label-print-${layout}`}>
           <style>{`@page { size: ${page}; margin: 0; }`}</style>
-          {pages.map((onPage, n) => <div className="label-page" key={n}>{onPage.map((i) => <Label key={i.id} item={i} />)}</div>)}
+          {pages.map((onPage, n) => <div className="label-page" key={n}>{onPage.map((i, at) => (i ? <Label key={i.id} item={i} /> : <div className="label label-blank" key={`blank-${at}`} />))}</div>)}
         </div>,
         document.body,
       )}

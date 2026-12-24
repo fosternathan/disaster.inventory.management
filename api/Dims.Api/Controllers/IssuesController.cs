@@ -14,7 +14,7 @@ namespace Dims.Api.Controllers;
 
 /// <summary>
 /// Issue and return: handing equipment to a person or a function at a location, and taking it back. Legacy: the `Property Issue` and
-/// `Property Return` forms and the `History` table. Issuing a case issues what is in it too; a type marked orphanable leaves the case.
+/// `Property Return` forms and the `History` table. Issuing a case issues what is in it too, and everything issued leaves its case.
 /// </summary>
 [ApiController]
 [Route("api/disaster-responses/{drId:int}/issues")]
@@ -149,7 +149,11 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
             });
             item.Status = ItemStatus.Issued;
             item.LocationId = null;
-            if (item.ItemType!.Orphanable) item.ParentCaseId = null;
+            // Taking something out of a case breaks its seal.
+            if (item.ParentCaseId is { } from && await Db.InventoryItems.FirstOrDefaultAsync(i => i.Id == from, ct) is { } opened) opened.IsSealed = false;
+            // Issued equipment is in no case; it is packed again when it next goes into one.
+            item.ParentCaseId = null;
+            item.IsSealed = false;
         }
         Db.IssueRecords.AddRange(records);
 

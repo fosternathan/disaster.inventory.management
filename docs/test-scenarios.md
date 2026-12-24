@@ -72,7 +72,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 42 | The queries translate to SQL and a count runs end to end | `The_equipment_endpoints_translate_to_SQL...` |
 | 43 | The shipment list shows status, direction and tracking numbers; filters by status and tracking or case number | `ShipmentControllerTests.Scenario_43_...`; e2e `the shipment list...` |
 | 44 | A scanned tracking number opens its case; unknown and other-DR numbers find nothing | `Scenario_44_...` |
-| 45 | Sending a case out needs tracking per case, then puts the case and its contents in transit (shipping twice is harmless) | `Scenario_45_...`; e2e `a case in stock ships...` |
+| 45 | Sending a case out needs its contents checked (tracking can come later), then puts the case and its contents in transit (shipping twice is harmless) | `Scenario_45_...`; e2e `a case in stock ships...` |
 | 46 | A draft can be cancelled, a shipped shipment cannot | `Scenario_46_...` |
 | 47 | Receiving puts the case and ticked items in stock at the destination | `Scenario_47_...` |
 | 48 | An item that did not arrive becomes Missing and the case keeps a note | `Scenario_48_...`; e2e `an expected case is received...`, screen test |
@@ -115,7 +115,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 85 | All DRs shipments carry their DR and filter by status; All DRs inventory filters by text | `AllDrsTests` |
 | 86 | The location details set a national location and the warehouse mark; a DR's own location cannot be a warehouse; only warehouse access sets either | `WarehouseAccessTests`, `equipmentPages.test.tsx` |
 | 87 | Issuing a case issues its contents, and orphanable items leave the case | `IssueControllerTests` |
-| 88 | Items that are not orphanable stay in the case and come back in it | `IssueControllerTests` |
+| 88 | Anything issued leaves its case, opens it, and comes back loose | `IssueControllerTests` |
 | 89 | A type that needs a name cannot be issued to a function alone | `IssueControllerTests`, `IssueReturnPage.test.tsx` |
 | 90 | Only items in stock can be issued; if one cannot, nothing is issued | `IssueControllerTests` |
 | 91 | Returning twice changes nothing; return comments are kept | `IssueControllerTests` |
@@ -134,6 +134,19 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 105 | The actual ship date is recorded at shipping and can be corrected | `ShipmentControllerTests`, `ShippingPage.test.tsx` |
 | 106 | The center sends from its stock; the DR sees it inbound and the equipment becomes the DR's when it ships | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
 | 107 | A DR user cannot list or send the center's stock, or change a shipment it is packing | `ShipmentControllerTests`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
+| 122 | A scanned case number shows what is in it and whether it is sealed (`LFC-C01`) | `CaseControllerTests`, `CasesPage.test.tsx` |
+| 123 | Opening a case marks what is not there Missing and breaks the seal | `CaseControllerTests`, `CasesPage.test.tsx`, `e2e/shipping.spec.ts` |
+| 124 | Packing needs every item scanned or removed, takes a scanned extra, and an unbroken seal only needs confirming | `CaseControllerTests`, `wizards.test.tsx`, `e2e/shipping.spec.ts` |
+| 125 | A case takes only stock on its own shelf (or a missing item) and never another case | `CaseControllerTests` |
+| 126 | A DR user sees no other DR's cases and no warehouse case | `CaseControllerTests` |
+| 127 | The list from a DR shows maintenance issues (`RTV-0001`); the one from the warehouse is an inventory list; a tracking number can be added later | `CaseControllerTests`, `wizards.test.tsx`, `e2e/shipping.spec.ts` |
+| 128 | Receiving scans boxes and receives them whole, offline too | `wizards.test.tsx`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
+| 129 | A grid row with cases on the way has a Receive button that lists them; finished shipments and people who cannot receive have none | `wizards.test.tsx`, `ShippingPage.test.tsx`, `e2e/shipping.spec.ts` |
+| 130 | A new box takes the next number (`BOX-0001` is seeded with mixed items) and holds anything | `CaseControllerTests`, `wizards.test.tsx`, `e2e/shipping.spec.ts` |
+| 131 | An item goes only in the cases its type allows; an admin changes that and the defaults do not come back | `CaseControllerTests`, `caseContents.test.tsx`, `e2e/shipping.spec.ts` |
+| 132 | A new accessory joins the shared list once; a removed one is not re-added | `CaseControllerTests`, `e2e/shipping.spec.ts` |
+| 133 | Items in a case appear under it in the inventory list and can be hidden | `caseContents.test.tsx`, `e2e/shipping.spec.ts` |
+| 134 | Sheet labels can start part way down a used sheet | `LabelPrintDialog.test.tsx` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

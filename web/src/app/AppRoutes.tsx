@@ -8,6 +8,7 @@ import { LocationsPage } from '../features/equipment/LocationsPage';
 import { VendorsPage } from '../features/equipment/VendorsPage';
 import { CountsPage } from '../features/equipment/CountsPage';
 import { ShippingPage } from '../features/shipping/ShippingPage';
+import { CasesPage } from '../features/cases/CasesPage';
 import { IssueReturnPage } from '../features/issue/IssueReturnPage';
 import { DrTeamPage } from '../features/disaster-responses/DrTeamPage';
 import { VendorReturnsPage } from '../features/vendor-returns/VendorReturnsPage';
@@ -17,6 +18,7 @@ import { DisasterResponsesListPage } from '../features/disaster-responses/Disast
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { TestDataPage } from '../features/settings/TestDataPage';
 import { LookupsPage } from '../features/lookups/LookupsPage';
+import { CaseContentsPage } from '../features/equipment/CaseContentsPage';
 import { UsersPage } from '../features/users/UsersPage';
 import { LogsPage } from '../features/logs/LogsPage';
 import { ResetSettingsPage } from '../features/settings/ResetSettingsPage';
@@ -43,6 +45,7 @@ function equipmentRoutes(vendorReturns: boolean) {
       <Route path="vendors" element={<VendorsPage />} />
       <Route path="counts" element={<CountsPage />} />
       <Route path="shipping-receiving" element={<ShippingPage />} />
+      <Route path="cases" element={<CasesPage />} />
       <Route path="issue-return" element={<IssueReturnPage />} />
       {vendorReturns && <Route path="vendor-returns" element={<VendorReturnsPage />} />}
       <Route path="dr-team" element={<DrTeamPage />} />
@@ -87,6 +90,7 @@ export function AppRoutes() {
           <Route path="audit-logs" element={<AuditLogsPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="lookups" element={<LookupsPage />} />
+          <Route path="case-contents" element={<CaseContentsPage />} />
           <Route path="test-data" element={<TestDataPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

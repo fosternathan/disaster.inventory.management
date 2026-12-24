@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../api/errors';
 import { useMemo, useState } from 'react';
 import {
   Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option,
@@ -5,7 +6,8 @@ import {
 import { Dropdown } from '../../components/Dropdown';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import type { DisasterResponse, UpsertInventoryItem } from '../../api/types';
-import { COMMON_ACCESSORIES, splitAccessories } from './accessories';
+import { splitAccessories } from './accessories';
+import { useAccessories, useAddAccessory } from './accessories.api';
 import { useInventory, useItemTypes, useLocations, useVendors } from './equipment.api';
 
 const EMPTY: UpsertInventoryItem = { itemNumber: '', itemTypeId: 0, assetNumber: '', serialNumber: '', description: '', manufacturer: '', modelNumber: '', parentCaseId: null, locationId: null, vendorId: null, purchasePrice: null, receivedVia: '', accessories: '' };
@@ -36,15 +38,30 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
   const vendors = useVendors(drId);
   const inventory = useInventory(drId, {});
   // The ticks and the typed "other" text are kept apart so a comma being typed is not tidied away under the cursor.
-  const [ticked, setTicked] = useState(() => splitAccessories(form.accessories).filter((a) => COMMON_ACCESSORIES.includes(a)));
-  const [other, setOther] = useState(() => splitAccessories(form.accessories).filter((a) => !COMMON_ACCESSORIES.includes(a)).join(', '));
-  const accessories = [...COMMON_ACCESSORIES.filter((a) => ticked.includes(a)), ...splitAccessories(other)].join(', ');
+  const listed = useAccessories();
+  const addAccessory = useAddAccessory();
+  // What the item already has is ticked whether or not it is on the shared list.
+  const [ticked, setTicked] = useState(() => splitAccessories(form.accessories));
+  const [other, setOther] = useState('');
+  const choices = [...listed, ...ticked.filter((a) => !listed.includes(a))];
+  const accessories = [...new Set([...choices.filter((a) => ticked.includes(a)), ...splitAccessories(other)])].join(', ');
+  // Saves what is typed to the shared list, so it is a tick on every item from now on.
+  const addToList = async () => {
+    try {
+      const added: string[] = [];
+      for (const name of splitAccessories(other)) added.push(await addAccessory.mutateAsync(name));
+      setTicked((t) => [...new Set([...t, ...added])]);
+      setOther('');
+    } catch {
+      // The mutation holds the message.
+    }
+  };
   const set = <K extends keyof UpsertInventoryItem>(key: K, value: UpsertInventoryItem[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const type = types.data?.find((t) => t.id === form.itemTypeId);
   const cases = useMemo(
     () => (inventory.data ?? []).filter((i) => i.isCase && i.status === 'InStock' && i.isActive && i.id !== itemId
-      && (!type || type.validCaseTypeIds.length === 0 || type.validCaseTypeIds.includes(i.itemTypeId))),
+      && (!type || type.validCaseTypeIds.length === 0 || type.validCaseTypeIds.includes(i.itemTypeId) || i.itemTypeName === 'CASE-BOX')),
     [inventory.data, type, itemId],
   );
   const canSave = form.itemNumber.trim().length > 0 && form.itemTypeId > 0 && !isSubmitting
@@ -137,12 +154,14 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
               </div>
               <Field label="Accessories" hint="What goes with this item. These are offered as ticks when it is issued.">
                 <div role="group" aria-label="Accessories" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-                  {COMMON_ACCESSORIES.map((name) => (
+                  {choices.map((name) => (
                     <Checkbox key={name} label={name} checked={ticked.includes(name)} onChange={(_, d) => setTicked((t) => (d.checked ? [...t, name] : t.filter((a) => a !== name)))} />
                   ))}
                 </div>
               </Field>
-              <Field label="Other accessories" hint="Separate several with commas."><Input value={other} maxLength={300} onChange={(_, d) => setOther(d.value)} /></Field>
+              <Field label="Other accessories" hint="Separate several with commas. Add to the list to offer them on every item."><Input value={other} maxLength={300} onChange={(_, d) => setOther(d.value)} /></Field>
+              <div><Button type="button" disabled={!other.trim() || addAccessory.isPending} onClick={() => void addToList()}>Add to the list</Button></div>
+              {addAccessory.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(addAccessory.error)}</MessageBarBody></MessageBar>}
             </DialogContent>
             <DialogActions>
               <Button appearance="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>

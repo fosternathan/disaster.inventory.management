@@ -31,6 +31,10 @@ const query = (data: unknown) => ({ data, isLoading: false, isError: false, data
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment, isAdmin: true, canEdit: true }) }))
 vi.mock('../disaster-responses/disasterResponses.api', () => ({ useDrAccess: () => ({ data: mocks.access }) }))
 vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ current: mocks.dr, options: [mocks.dr], select: vi.fn(), canViewAll: mocks.all, allSelected: mocks.all, selectAll: vi.fn() }) }))
+vi.mock('./accessories.api', () => ({
+  useAccessories: () => ['Mouse', 'Power Supply'],
+  useAddAccessory: () => ({ mutateAsync: vi.fn(async (n: string) => n), isPending: false, isError: false, error: null }),
+}))
 vi.mock('./equipment.api', () => ({
   useItemTypes: () => query([{ id: 1, name: 'LT-E5470', description: 'Laptop: Dell E5470', isCase: false, itemGroupId: 1, itemGroupName: 'Laptops', containerName: null, prefix: 'E547', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [] }]),
   useLocations: () => query(mocks.locations),

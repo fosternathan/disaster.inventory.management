@@ -27,8 +27,8 @@ A new feature adds its scenarios here **and** to the seed, in the same change, w
 | 5 | Shipment partly received | `GALT-C01` on the shelf; `CPK-C01` (`794600000022`) still in transit | `Scenario_5_...` | Shipping and receiving (3, built) |
 | 6 | Received with a discrepancy | `VZH5-C01` arrived with 4 of 5 hotspots; `VHS-0005` is Missing, with a receiving note | `Scenario_6_...` | Shipping and receiving (3, built) |
 | 7 | Return shipment DR to LFC in transit | `E548-C01`, UPS `1Z999AA10123456784` | `Scenario_7_...` | Shipping and receiving (3, built) |
-| 8 | Vendor returns by each method | `OKI-0001` FedEx Ship Manager, `OKI-0002` Manual, `OKI-0003` Transferred | `Scenario_8_...` | Vendor returns (4) |
-| 8b | Transferred item arrives in another DR under the same number | `OKI-0003` in the wildfire DR, "Transfer from DR 466-22" | `Scenario_8b_...` | Vendor returns (4) |
+| 8 | Vendor returns by each method | `OKI-0001` FedEx Ship Manager, `OKI-0002` Manual, `OKI-0003` Transferred | `Scenario_8_...` | Vendor returns (history only) |
+| 8b | Transferred item arrives in another DR under the same number | `OKI-0003` in the wildfire DR, "Transfer from DR 466-22" | `Scenario_8b_...` | Vendor returns (history only) |
 | 9 | Counts: found, not found, unexpected, and an unfinished count | Completed count (3 found, 1 not found so Missing, 2 unexpected) and an open one | `Scenario_9_...` | Counts (2) |
 | 10 | Staff, including someone who has left | Four active staff and `jordan.ellis@example.org` departed | `Scenario_10_...` | Staff (6) |
 | 11 | Locations: parent and child, storage spot (not a site), closed site, national center | `DROHQ` > `SHELTER`, `CLOSET`, `OLDSITE` closed, `LFC` with no DR | `Scenario_11_...` | Locations (2) |
@@ -167,20 +167,15 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 152 | Equipment is issued at the warehouse, listed there and returned there | `NationalControlTests`, `issue.spec.ts` |
 | 153 | Issued equipment moves to national control and leaves the DR's inventory | `NationalControlTests`, `IssueReturnPage.test.tsx`, `issue.spec.ts` |
 | 154 | An Admin creates a DR user while adding them to a DR; a DR Lead cannot create accounts | `DrNewUserTests`, `DisasterResponseUsersPanel.test.tsx`, `disaster-responses.spec.ts` |
+| 155 | A DR ships only to outside places listed on it; new DRs list none | `OutsidePlaceTests`, `outside.test.tsx`, `outside.spec.ts` |
+| 156 | What is shipped to an outside place leaves the DR's inventory | `OutsidePlaceTests`, `outside.spec.ts` |
+| 157 | Only the center brings equipment back into a DR | `OutsidePlaceTests`, `outside.test.tsx`, `outside.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |
 | 111 | History is refused to other roles, and an item is not found under another DR | `ItemHistoryTests`, `equipmentPages.test.tsx` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
-| 114 | Returning a case returns its contents with the same tracking number | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 115 | A case with something issued or missing inside is listed with the reason and refused | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 116 | An item inside a case, an issued item, a missing FedEx Online number and an unknown method are refused | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 117 | FedEx needs the vendor's address (`OKI-0004`), the date is within 10 days, and the vendor must match | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 118 | A tracking number added later applies to the case and its contents | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 119 | Undoing a case's return puts it and its contents back; contents alone cannot be undone | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 120 | Another DR's items and returns stay out of this DR | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 121 | A DR user has no vendor returns; Logistics Fulfillment does | `VendorReturnControllerTests`, `AppRoutes.test.tsx`, `e2e/vendor-returns.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |
 
 ## Not covered yet

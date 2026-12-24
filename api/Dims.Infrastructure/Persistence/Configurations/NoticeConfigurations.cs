@@ -25,3 +25,13 @@ public sealed class ItemConfirmationConfiguration : IEntityTypeConfiguration<Ite
         builder.HasIndex(e => new { e.DisasterResponseId, e.ResolvedAtUtc });
     }
 }
+
+public class DrOutsidePlaceConfiguration : IEntityTypeConfiguration<DrOutsidePlace>
+{
+    public void Configure(EntityTypeBuilder<DrOutsidePlace> builder)
+    {
+        builder.HasIndex(p => new { p.DisasterResponseId, p.LocationId }).IsUnique();
+        builder.HasOne(p => p.DisasterResponse).WithMany().HasForeignKey(p => p.DisasterResponseId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(p => p.Location).WithMany().HasForeignKey(p => p.LocationId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

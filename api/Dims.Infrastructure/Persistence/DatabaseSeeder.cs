@@ -122,6 +122,7 @@ public static class DatabaseSeeder
         db.CountLines.RemoveRange(await db.CountLines.ToListAsync(ct));
         db.CountSessions.RemoveRange(await db.CountSessions.ToListAsync(ct));
         db.VendorReturns.RemoveRange(await db.VendorReturns.ToListAsync(ct));
+        db.DrOutsidePlaces.RemoveRange(await db.DrOutsidePlaces.ToListAsync(ct));
         db.IssueRecords.RemoveRange(await db.IssueRecords.ToListAsync(ct));
         db.ShipmentCaseItems.RemoveRange(await db.ShipmentCaseItems.ToListAsync(ct));
         db.ShipmentCases.RemoveRange(await db.ShipmentCases.ToListAsync(ct));

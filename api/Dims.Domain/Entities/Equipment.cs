@@ -187,6 +187,15 @@ public class Shipment : AuditableEntity
     public List<ShipmentCase> Cases { get; set; } = [];
 }
 
+/// <summary>An outside place a Disaster Response may send to. A new DR starts with none.</summary>
+public class DrOutsidePlace : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public int LocationId { get; set; }
+    public Location? Location { get; set; }
+}
+
 /// <summary>One case on a shipment. Each case travels with its own carrier tracking number.</summary>
 public class ShipmentCase : AuditableEntity
 {

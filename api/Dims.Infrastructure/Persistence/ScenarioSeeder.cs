@@ -285,6 +285,12 @@ public static class ScenarioSeeder
         var shipD = c.Ship(hq, c.Lfc, shippedDaysAgo: 1, receivedDaysAgo: null);
         c.Pack(shipD, returnCase, SeedScenarios.ReturnTracking, "Ups", shipped: true, received: false);
 
+        // Outside places, and an item already sent to one.
+        var microsoft = new Location { Code = SeedScenarios.OutsideVendorPlace, Name = "Microsoft", City = "Redmond", State = "WA", IsSite = true };
+        c.Db.Locations.AddRange(microsoft, new Location { Code = SeedScenarios.OutsideChapterPlace, Name = "Springfield Chapter", City = "Springfield", State = "IL", IsSite = true });
+        c.Db.DrOutsidePlaces.Add(new DrOutsidePlace { DisasterResponse = c.Dr, Location = microsoft });
+        c.Item("LT-E5480", SeedScenarios.SentOutsideItem, "Laptop: Dell E5480", null, ItemStatus.ReturnedToVendor, serial: "SN-OUT-0001").Location = microsoft;
+
         // 8. Vendor returns, one per method
         var p1 = c.Item("PRN-OKI", SeedScenarios.PrinterReturnedFedExShipManager, "Okidata Laser Printer", null, ItemStatus.ReturnedToVendor, vendor: nhq, serial: "SN-OKI-0001");
         var p2 = c.Item("PRN-OKI", SeedScenarios.PrinterReturnedManually, "Okidata Laser Printer", null, ItemStatus.ReturnedToVendor, vendor: misc, serial: "SN-OKI-0002");

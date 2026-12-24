@@ -40,9 +40,31 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         s.ShippedAtUtc, s.ReceivedAtUtc, s.ImportFileName, s.Cases.Count, s.Cases.Count(c => c.IsReceived), s.Cases.Sum(c => c.Items.Count),
         string.Join(", ", s.Cases.Select(c => c.TrackingNumber).Where(t => t.Length > 0).Distinct()), s.CreatedAtUtc, s.CreatedBy,
         ReceivingRules.CanReceive(currentUser.Role, s.ToLocation?.IsLogisticsCenter ?? false), s.DisasterResponseId,
-        MaySend(s.FromLocation));
+        MaySend(s.FromLocation, s.ToLocation));
 
     private bool MaySend(Location? from) => from is not { IsLogisticsCenter: true } || ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
+
+    private static bool IsOutside(Location? place) => place is { DisasterResponseId: null, IsLogisticsCenter: false };
+
+    /// <summary>Sending from the center, or away to an outside place, is for the center's staff.</summary>
+    private bool MaySend(Location? from, Location? to) => MaySend(from) && (!IsOutside(to) || ShippingRules.CanSendFromLogisticsCenter(currentUser.Role));
+
+    /// <summary>Nobody at an outside place receives in the app: what is sent there arrives at once and leaves the DR's inventory.</summary>
+    private static void Depart(Shipment shipment)
+    {
+        foreach (var c in shipment.Cases)
+        {
+            c.IsReceived = true;
+            foreach (var line in c.Items) line.IsReceived = true;
+            foreach (var item in c.Items.Select(i => i.Item).Append(c.CaseItem))
+            {
+                if (item is null) continue;
+                item.Status = ItemStatus.ReturnedToVendor;
+                item.LocationId = shipment.ToLocationId;
+            }
+        }
+        shipment.ReceivedAtUtc = shipment.ShippedAtUtc;
+    }
 
     private ObjectResult CenterOnly() => StatusCode(StatusCodes.Status403Forbidden, "Only Logistics Fulfillment staff can send from the Logistics Fulfillment Center.");
 
@@ -141,7 +163,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (FirstError(CreateValidator, dto) is { } error) return BadRequest(error);
 
         var from = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.FromLocationId && (l.DisasterResponseId == drId || l.IsLogisticsCenter), ct);
-        var to = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.ToLocationId && (l.DisasterResponseId == drId || l.IsLogisticsCenter), ct);
+        var to = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.ToLocationId && (l.DisasterResponseId == drId || l.IsLogisticsCenter
+            || Db.DrOutsidePlaces.Any(p => p.LocationId == l.Id && p.DisasterResponseId == drId)), ct);
         if (from is null || to is null) return BadRequest("Choose locations in this Disaster Response, or the Logistics Fulfillment Center.");
         if (ShipDateProblem(dto.ShipDate) is { } badDate) return BadRequest(badDate);
         if (from.IsLogisticsCenter && to.IsLogisticsCenter) return BadRequest("A shipment must go to a different location.");
@@ -153,6 +176,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if ((dto.ExpectedCases?.Count ?? 0) > 0)
         {
             if (!from.IsLogisticsCenter) return BadRequest("Expected cases come from the Logistics Fulfillment Center.");
+            if (IsOutside(to)) return BadRequest("Expected cases are only for a shipment coming to this Disaster Response.");
             var failure = await AddExpectedCasesAsync(drId, shipment, dto.ExpectedCases!, ct);
             if (failure is not null) return failure;
             // The center has already shipped these: the shipment starts on the truck.
@@ -161,7 +185,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         }
         else
         {
-            if (!MaySend(from)) return CenterOnly();
+            if (!MaySend(from, to)) return CenterOnly();
             var failure = await AddStockCasesAsync(drId, from, shipment, dto.Cases!, ct);
             if (failure is not null) return failure;
         }
@@ -204,12 +228,13 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var shipment = await Loaded(drId).AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
         if (shipment is null) return NotFound();
         // The day it left belongs to whoever sent it: a DR cannot rewrite when the center shipped to it.
-        if (!MaySend(shipment.FromLocation)) return CenterOnly();
+        if (!MaySend(shipment.FromLocation, shipment.ToLocation)) return CenterOnly();
         if (shipment.ShippedAtUtc is null) return Conflict("This shipment has not shipped yet.");
         if (ShipDateProblem(dto.ShipDate) is { } badDate) return BadRequest(badDate);
-        if (shipment.ReceivedAtUtc is { } received && dto.ShipDate > DateOnly.FromDateTime(received))
+        if (!IsOutside(shipment.ToLocation) && shipment.ReceivedAtUtc is { } received && dto.ShipDate > DateOnly.FromDateTime(received))
             return BadRequest("The ship date cannot be after it was received.");
         shipment.ShippedAtUtc = ShippedAt(dto.ShipDate, DateTime.UtcNow);
+        if (IsOutside(shipment.ToLocation)) shipment.ReceivedAtUtc = shipment.ShippedAtUtc;
         await Db.SaveChangesAsync(ct);
         logger.LogInformation("Ship date of shipment {ShipmentId} set by {User}.", id, currentUser.UserName);
         return Detail(shipment, drId);
@@ -229,7 +254,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var shipment = await Loaded(drId).AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
         if (shipment is null) return NotFound();
         if (shipment.ShippedAtUtc is not null) return Detail(shipment, drId); // already shipped: replaying the request changes nothing
-        if (!MaySend(shipment.FromLocation)) return CenterOnly();
+        if (!MaySend(shipment.FromLocation, shipment.ToLocation)) return CenterOnly();
         if (shipment.Cases.Count == 0) return BadRequest("Add at least one case.");
 
         if (ShipDateProblem(dto?.ShipDate) is { } badDate) return BadRequest(badDate);
@@ -286,6 +311,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         }
         shipment.ShippedAtUtc = ShippedAt(dto?.ShipDate, DateTime.UtcNow);
         MarkInTransit(shipment);
+        if (IsOutside(shipment.ToLocation)) Depart(shipment);
         await Db.SaveChangesAsync(ct);
         logger.LogInformation("Shipment {ShipmentId} shipped by {User}.", id, currentUser.UserName);
         return Detail(shipment, drId);

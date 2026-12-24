@@ -61,7 +61,7 @@ public static class Screens
         new("inventory", "Inventory"),
         new("shipping-receiving", "Shipping and Receiving"),
         new("issue-return", "Issue and Return"),
-        new("vendor-returns", "Return to Vendor"),
+        new("vendor-returns", "Outside Places"),
         new("counts", "Inventory Counts"),
         new("locations", "Locations"),
         new("vendors", "Vendors"),

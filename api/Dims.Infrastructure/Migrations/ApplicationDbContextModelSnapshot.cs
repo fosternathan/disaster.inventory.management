@@ -473,6 +473,44 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("DisasterResponseUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.DrOutsidePlace", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DisasterResponseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("DisasterResponseId", "LocationId")
+                        .IsUnique();
+
+                    b.ToTable("DrOutsidePlaces");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.EmailSignInCode", b =>
                 {
                     b.Property<int>("Id")
@@ -1951,6 +1989,25 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("DisasterResponse");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.DrOutsidePlace", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.DisasterResponse", "DisasterResponse")
+                        .WithMany()
+                        .HasForeignKey("DisasterResponseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dims.Domain.Entities.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DisasterResponse");
+
+                    b.Navigation("Location");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.Hotel", b =>

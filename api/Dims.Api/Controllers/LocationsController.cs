@@ -21,15 +21,16 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
     private static readonly UpsertLocationValidator Validator = new();
 
     /// <summary>
-    /// This DR's locations and the national ones (the warehouse). An Admin can pass <c>all=true</c> to list every Disaster Response's
+    /// This DR's locations and the warehouse; <c>includeOutside=true</c> adds the outside places listed on the DR, for shipping. An Admin can pass <c>all=true</c> to list every Disaster Response's
     /// locations, each with its DR number, to see which DR a location is on.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<List<LocationDto>>> GetAll(int drId, [FromQuery] bool all = false, CancellationToken ct = default)
+    public async Task<ActionResult<List<LocationDto>>> GetAll(int drId, [FromQuery] bool all = false, CancellationToken ct = default, [FromQuery] bool includeOutside = false)
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         if (all && !currentUser.IsAdmin) return StatusCode(StatusCodes.Status403Forbidden, "Only an Admin can list every Disaster Response's locations.");
-        var query = Db.Locations.AsNoTracking().Where(l => all || l.DisasterResponseId == drId || l.DisasterResponseId == null);
+        var query = Db.Locations.AsNoTracking().Where(l => all || l.DisasterResponseId == drId
+            || (l.DisasterResponseId == null && (l.IsLogisticsCenter || (includeOutside && Db.DrOutsidePlaces.Any(p => p.LocationId == l.Id && p.DisasterResponseId == drId)))));
         // Item counts are for this DR, except in the all-DRs view where each location counts everything stored there.
         return await query
             .OrderByDescending(l => l.IsLogisticsCenter).ThenBy(l => l.DisasterResponse!.DrNumber).ThenBy(l => l.Code)

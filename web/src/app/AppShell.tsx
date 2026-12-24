@@ -29,7 +29,7 @@ import {
   BoxMultipleRegular,
   VehicleTruckFilled,
   ArrowSwapRegular,
-  ArrowUndoRegular,
+
   NumberSymbolRegular,
   SearchRegular,
   LocationRegular,
@@ -272,7 +272,7 @@ const NAV_ITEMS: { section: string; items: NavItem[] }[] = [
       { to: '/inventory', label: 'Inventory', icon: <BoxMultipleRegular /> },
       { to: '/shipping-receiving', label: 'Shipping and Receiving', icon: <VehicleTruckFilled style={{ color: tokens.colorPaletteRedForeground1 }} /> },
       { to: '/issue-return', label: 'Issue and Return', icon: <ArrowSwapRegular /> },
-      { to: '/vendor-returns', label: 'Vendor Returns', icon: <ArrowUndoRegular /> },
+      { to: '/vendor-returns', label: 'Outside Places', icon: <BuildingRegular /> },
       { to: '/counts', label: 'Counts', icon: <NumberSymbolRegular /> },
       { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular />, centerOnly: true },
     ],
@@ -326,7 +326,7 @@ const DR_USER_NAV: { section: string; items: NavItem[] }[] = [
 /** Logistics Fulfillment staff also return equipment to vendors; a DR user does not. */
 const scopedNav = (role: Role): { section: string; items: NavItem[] }[] => (role !== 'Logistics' ? DR_USER_NAV : DR_USER_NAV.map((g) => ({
   ...g,
-  items: g.items.flatMap((i): NavItem[] => (i.to === '/issue-return' ? [i, { to: '/vendor-returns', label: 'Vendor Returns', icon: <ArrowUndoRegular /> }, { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular /> }] : [i])),
+  items: g.items.flatMap((i): NavItem[] => (i.to === '/issue-return' ? [i, { to: '/vendor-returns', label: 'Outside Places', icon: <BuildingRegular /> }, { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular /> }] : [i])),
 })));
 
 export function AppShell() {

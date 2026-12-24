@@ -299,7 +299,8 @@ public class ScenarioSeedTests
 
         // In stock means on a shelf; every other status means it is not on one.
         Assert.All(items.Where(i => i.Status == ItemStatus.InStock), i => Assert.NotNull(i.LocationId));
-        Assert.All(items.Where(i => i.Status is ItemStatus.InTransit or ItemStatus.Missing or ItemStatus.ReturnedToVendor or ItemStatus.Issued), i => Assert.Null(i.LocationId));
+        Assert.All(items.Where(i => i.Status is ItemStatus.InTransit or ItemStatus.Missing or ItemStatus.Issued
+            || (i.Status == ItemStatus.ReturnedToVendor && i.ItemNumber != SeedScenarios.SentOutsideItem)), i => Assert.Null(i.LocationId));
         // A case's children belong to the same DR as the case.
         var byId = items.ToDictionary(i => i.Id);
         Assert.All(items.Where(i => i.ParentCaseId != null), i => Assert.Equal(byId[i.ParentCaseId!.Value].DisasterResponseId, i.DisasterResponseId));

@@ -36,8 +36,9 @@ public class AllDrsTests
         var items = ValueOf(await As(db, role, "someone@example.org").Inventory.GetAcrossDrs(null, null, null, false, default));
 
         Assert.True(items.Select(i => i.DisasterResponseId).Distinct().Count() > 1);
-        // Missing stock is in no inventory.
-        Assert.Equal(await db.InventoryItems.CountAsync(i => i.IsActive && i.Status != ItemStatus.Missing), items.Count);
+        // Missing stock, and what has been sent to an outside place, is in no inventory.
+        Assert.Equal(await db.InventoryItems.CountAsync(i => i.IsActive && i.Status != ItemStatus.Missing
+            && !(i.Status == ItemStatus.ReturnedToVendor && i.LocationId != null)), items.Count);
     }
 
     [Fact]

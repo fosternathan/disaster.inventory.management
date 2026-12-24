@@ -11,7 +11,7 @@ import { ShippingPage } from '../features/shipping/ShippingPage';
 import { IssueReturnPage } from '../features/issue/IssueReturnPage';
 import { DrTeamPage } from '../features/disaster-responses/DrTeamPage';
 import { MissingStockPage } from '../features/missing/MissingStockPage';
-import { VendorReturnsPage } from '../features/vendor-returns/VendorReturnsPage';
+import { OutsidePlacesPage } from '../features/outside/OutsidePlacesPage';
 import { PlannedScreen } from '../features/planned/PlannedScreen';
 import { CurrentDrProvider } from '../features/disaster-responses/CurrentDrContext';
 import { DisasterResponsesListPage } from '../features/disaster-responses/DisasterResponsesListPage';
@@ -48,7 +48,7 @@ function equipmentRoutes(vendorReturns: boolean) {
       {/* Cases are opened from Inventory; old links still land there. */}
       <Route path="cases" element={<Navigate to="/inventory" replace />} />
       <Route path="issue-return" element={<IssueReturnPage />} />
-      {vendorReturns && <Route path="vendor-returns" element={<VendorReturnsPage />} />}
+      {vendorReturns && <Route path="vendor-returns" element={<OutsidePlacesPage />} />}
       {vendorReturns && <Route path="missing-stock" element={<MissingStockPage />} />}
       <Route path="dr-team" element={<DrTeamPage />} />
     </>

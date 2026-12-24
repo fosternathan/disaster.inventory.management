@@ -65,7 +65,11 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
 
     /// <summary>Missing stock is not part of any site's or DR's inventory. The center's staff can still ask for it by status.</summary>
     private IQueryable<InventoryItem> Shown(IQueryable<InventoryItem> items, ItemStatus? status) =>
-        status == ItemStatus.Missing && ShippingRules.CanSendFromLogisticsCenter(currentUser.Role) ? items : items.Where(i => i.Status != ItemStatus.Missing);
+        // Missing items, and ones sent to an outside place, are no longer the DR's to see; the center can ask for them by status.
+        status is ItemStatus.Missing or ItemStatus.ReturnedToVendor && ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)
+            ? items
+            // Something sent outside is at that place; older vendor returns have no location and are still listed.
+            : items.Where(i => i.Status != ItemStatus.Missing && !(i.Status == ItemStatus.ReturnedToVendor && i.LocationId != null));
 
     [HttpGet]
     public async Task<ActionResult<List<InventoryItemDto>>> GetAll(

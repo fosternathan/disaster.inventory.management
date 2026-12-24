@@ -44,6 +44,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<ShipmentCaseItem> ShipmentCaseItems => Set<ShipmentCaseItem>();
     public DbSet<IssueRecord> IssueRecords => Set<IssueRecord>();
     public DbSet<VendorReturn> VendorReturns => Set<VendorReturn>();
+    public DbSet<DrOutsidePlace> DrOutsidePlaces => Set<DrOutsidePlace>();
     public DbSet<CountSession> CountSessions => Set<CountSession>();
     public DbSet<CountLine> CountLines => Set<CountLine>();
     public DbSet<Hotel> Hotels => Set<Hotel>();

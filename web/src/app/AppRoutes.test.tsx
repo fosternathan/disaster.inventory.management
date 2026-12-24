@@ -21,7 +21,7 @@ vi.mock('../features/equipment/LocationsPage', () => ({ LocationsPage: () => <di
 vi.mock('../features/equipment/VendorsPage', () => ({ VendorsPage: () => <div>Vendors screen</div> }))
 vi.mock('../features/equipment/CountsPage', () => ({ CountsPage: () => <div>Counts screen</div> }))
 vi.mock('../features/shipping/ShippingPage', () => ({ ShippingPage: () => <div>Shipping screen</div> }))
-vi.mock('../features/vendor-returns/VendorReturnsPage', () => ({ VendorReturnsPage: () => <div>Returns screen</div> }))
+vi.mock('../features/outside/OutsidePlacesPage', () => ({ OutsidePlacesPage: () => <div>Returns screen</div> }))
 vi.mock('../features/issue/IssueReturnPage', () => ({ IssueReturnPage: () => <div>Issue screen</div> }))
 vi.mock('../features/home/HomePage', () => ({ HomePage: () => <div>Home screen</div> }))
 vi.mock('../features/settings/testData.api', () => ({ useTestDataActions: () => ({ data: undefined }) }))
@@ -52,7 +52,7 @@ describe('AppRoutes for a scoped user', () => {
     for (const link of ['Inventory', 'Shipping and Receiving', 'Issue and Return', 'Counts', 'Locations', 'Vendors']) {
       expect(screen.getByRole('link', { name: link })).toBeInTheDocument()
     }
-    for (const hidden of ['Vendor Returns', 'Staff', 'Disaster Responses', 'Settings', 'Users and Roles', 'Logs']) {
+    for (const hidden of ['Outside Places', 'Staff', 'Disaster Responses', 'Settings', 'Users and Roles', 'Logs']) {
       expect(screen.queryByRole('link', { name: hidden })).not.toBeInTheDocument()
     }
   })
@@ -67,15 +67,15 @@ describe('AppRoutes for a scoped user', () => {
   })
 
   // Scenario 121
-  it('gives Logistics Fulfillment staff vendor returns, which a DR user does not get', () => {
+  it('gives Logistics Fulfillment staff outside places, which a DR user does not get', () => {
     mocks.role = 'Logistics'
     renderAt('/vendor-returns')
     expect(screen.getByText('Returns screen')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Vendor Returns' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Outside Places' })).toBeInTheDocument()
     cleanup()
     mocks.role = 'DrUser'
     renderAt('/')
-    expect(screen.queryByRole('link', { name: 'Vendor Returns' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Outside Places' })).not.toBeInTheDocument()
   })
 
   it.each(['/vendor-returns', '/staff', '/settings', '/disaster-responses', '/users', '/logs'])('sends %s back to the home screen', (path) => {

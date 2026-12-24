@@ -55,6 +55,11 @@ public static class SeedScenarios
     public const string ReturnCase = "E548-C01";
     public const string ReturnTracking = "1Z999AA10123456784";
 
+    // Outside places: one the tornado DR may ship to, holding an item sent there, and one no DR lists yet.
+    public const string OutsideVendorPlace = "MSFT";
+    public const string OutsideChapterPlace = "SPFD-CH";
+    public const string SentOutsideItem = "OUT-0001";
+
     // 8. Vendor returns by each method
     public const string PrinterReturnedFedExShipManager = "OKI-0001";
     public const string PrinterReturnedManually = "OKI-0002";

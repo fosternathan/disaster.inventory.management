@@ -23,7 +23,7 @@ const titles: Record<Step, string> = {
  * print the list for the box. With a draft, it finishes a shipment that was started and not shipped.
  */
 export function SendWizard({ drId, draft, onClose }: { drId: number; draft?: ShipmentDetail; onClose: () => void }) {
-  const locations = useLocations(drId).data ?? [];
+  const locations = useLocations(drId, true).data ?? [];
   const { user } = useAuth();
   const sendsFromCenter = user?.role === 'Admin' || user?.role === 'FullAccess' || user?.role === 'Logistics';
   const create = useCreateShipment(drId);

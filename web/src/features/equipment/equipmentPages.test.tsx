@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
 const mutation = (fn: ReturnType<typeof vi.fn>) => ({ mutate: fn, reset: vi.fn(), isPending: false, isError: false, error: null })
 const query = (data: unknown) => ({ data, isLoading: false, isError: false, dataUpdatedAt: 0, isFetching: false })
 
+// The on-site confirmations have their own tests.
+vi.mock('../missing/ConfirmationsNotice', () => ({ ConfirmationsNotice: () => null }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment, isAdmin: true, canEdit: true }) }))
 vi.mock('../disaster-responses/disasterResponses.api', () => ({ useDrAccess: () => ({ data: mocks.access }) }))
 vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ current: mocks.dr, options: [mocks.dr], select: vi.fn(), canViewAll: mocks.all, allSelected: mocks.all, selectAll: vi.fn() }) }))

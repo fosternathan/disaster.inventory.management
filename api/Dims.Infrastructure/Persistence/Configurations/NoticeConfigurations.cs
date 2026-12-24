@@ -1,0 +1,27 @@
+using Dims.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Dims.Infrastructure.Persistence.Configurations;
+
+public sealed class OutboundEmailConfiguration : IEntityTypeConfiguration<OutboundEmail>
+{
+    public void Configure(EntityTypeBuilder<OutboundEmail> builder)
+    {
+        builder.Property(e => e.To).HasMaxLength(320);
+        builder.Property(e => e.Subject).HasMaxLength(200);
+        builder.HasIndex(e => e.SentAtUtc);
+    }
+}
+
+public sealed class ItemConfirmationConfiguration : IEntityTypeConfiguration<ItemConfirmation>
+{
+    public void Configure(EntityTypeBuilder<ItemConfirmation> builder)
+    {
+        builder.Property(e => e.ResolvedBy).HasMaxLength(256);
+        builder.HasOne(e => e.DisasterResponse).WithMany().HasForeignKey(e => e.DisasterResponseId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.Item).WithMany().HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(e => e.Location).WithMany().HasForeignKey(e => e.LocationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => new { e.DisasterResponseId, e.ResolvedAtUtc });
+    }
+}

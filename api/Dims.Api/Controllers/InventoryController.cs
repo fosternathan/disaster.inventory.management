@@ -61,13 +61,17 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         return dto with { RowVersion = EntityMappingExtensions.RowVersionOf(version) };
     }
 
+    /// <summary>Missing stock is not part of any site's or DR's inventory. The center's staff can still ask for it by status.</summary>
+    private IQueryable<InventoryItem> Shown(IQueryable<InventoryItem> items, ItemStatus? status) =>
+        status == ItemStatus.Missing && ShippingRules.CanSendFromLogisticsCenter(currentUser.Role) ? items : items.Where(i => i.Status != ItemStatus.Missing);
+
     [HttpGet]
     public async Task<ActionResult<List<InventoryItemDto>>> GetAll(
         int drId, [FromQuery] ItemStatus? status, [FromQuery] int? locationId, [FromQuery] int? itemTypeId, [FromQuery] int? parentCaseId,
         [FromQuery] string? q, [FromQuery] bool includeInactive, CancellationToken ct)
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
-        var query = Filtered(Db.InventoryItems.AsNoTracking().Where(i => i.DisasterResponseId == drId), status, locationId, itemTypeId, parentCaseId, q, includeInactive);
+        var query = Filtered(Shown(Db.InventoryItems.AsNoTracking().Where(i => i.DisasterResponseId == drId), status), status, locationId, itemTypeId, parentCaseId, q, includeInactive);
         // Order the entities, then project: ordering the projected DTO (which holds a correlated count) cannot be translated to SQL.
         return await Project(query.OrderBy(i => i.ItemNumber)).ToListAsync(ct);
     }
@@ -79,7 +83,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
     {
         var query = Db.InventoryItems.AsNoTracking();
         if (await ReachableDrIdsAsync(ct) is { } reachable) query = query.Where(i => reachable.Contains(i.DisasterResponseId));
-        query = Filtered(query, status, null, itemTypeId, null, q, includeInactive);
+        query = Filtered(Shown(query, status), status, null, itemTypeId, null, q, includeInactive);
         return await Project(query.OrderBy(i => i.DisasterResponse!.DrNumber).ThenBy(i => i.ItemNumber)).ToListAsync(ct);
     }
 

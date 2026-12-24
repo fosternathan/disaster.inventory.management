@@ -185,6 +185,7 @@ export interface ReturnItems {
 export type ShipmentStatus = 'Draft' | 'InTransit' | 'PartlyReceived' | 'Received';
 
 export interface Location {
+  contactEmail?: string;
   id: number;
   disasterResponseId: number | null;
   code: string;
@@ -211,6 +212,7 @@ export interface UpsertLocation {
   isNational?: boolean;
   /** Needs warehouse access, national locations only: this is a warehouse. */
   isWarehouse?: boolean;
+  contactEmail?: string;
   code: string;
   name: string;
   addressLine1?: string;

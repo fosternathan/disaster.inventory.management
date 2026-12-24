@@ -31,6 +31,7 @@ import {
   ArrowSwapRegular,
   ArrowUndoRegular,
   NumberSymbolRegular,
+  SearchRegular,
   LocationRegular,
   BuildingShopRegular,
   PeopleTeamRegular,
@@ -259,6 +260,8 @@ type NavItem = {
   nonAdminOnly?: boolean;
   /** Only shown when the API offers the local/Test data reset actions (see useTestDataActions). */
   testDataOnly?: boolean;
+  /** Only for the Logistics Fulfillment Center's staff: not Viewers. */
+  centerOnly?: boolean;
 };
 
 const NAV_ITEMS: { section: string; items: NavItem[] }[] = [
@@ -271,6 +274,7 @@ const NAV_ITEMS: { section: string; items: NavItem[] }[] = [
       { to: '/issue-return', label: 'Issue and Return', icon: <ArrowSwapRegular /> },
       { to: '/vendor-returns', label: 'Vendor Returns', icon: <ArrowUndoRegular /> },
       { to: '/counts', label: 'Counts', icon: <NumberSymbolRegular /> },
+      { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular />, centerOnly: true },
     ],
   },
   {
@@ -322,7 +326,7 @@ const DR_USER_NAV: { section: string; items: NavItem[] }[] = [
 /** Logistics Fulfillment staff also return equipment to vendors; a DR user does not. */
 const scopedNav = (role: Role): { section: string; items: NavItem[] }[] => (role !== 'Logistics' ? DR_USER_NAV : DR_USER_NAV.map((g) => ({
   ...g,
-  items: g.items.flatMap((i): NavItem[] => (i.to === '/issue-return' ? [i, { to: '/vendor-returns', label: 'Vendor Returns', icon: <ArrowUndoRegular /> }] : [i])),
+  items: g.items.flatMap((i): NavItem[] => (i.to === '/issue-return' ? [i, { to: '/vendor-returns', label: 'Vendor Returns', icon: <ArrowUndoRegular /> }, { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular /> }] : [i])),
 })));
 
 export function AppShell() {
@@ -512,7 +516,7 @@ export function AppShell() {
           )}
           {(isEquipmentOnlyRole(user.role) ? scopedNav(user.role) : navGroups).map((group) => {
             const items = group.items.filter(
-              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined),
+              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || user.role !== 'Viewer'),
             );
             if (items.length === 0) return null;
             return (

@@ -40,6 +40,7 @@ builder.Services.AddScoped<SecurityEventLog>();
 builder.Services.AddScoped<IDrAccessScope, DrAccessScope>();
 builder.Services.AddDimsDocumentStorage(builder.Configuration);
 builder.Services.AddDimsEmail();
+builder.Services.AddHostedService<Dims.Api.Services.OutboxSender>();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DimsDb")));

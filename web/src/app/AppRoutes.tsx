@@ -10,6 +10,7 @@ import { CountsPage } from '../features/equipment/CountsPage';
 import { ShippingPage } from '../features/shipping/ShippingPage';
 import { IssueReturnPage } from '../features/issue/IssueReturnPage';
 import { DrTeamPage } from '../features/disaster-responses/DrTeamPage';
+import { MissingStockPage } from '../features/missing/MissingStockPage';
 import { VendorReturnsPage } from '../features/vendor-returns/VendorReturnsPage';
 import { PlannedScreen } from '../features/planned/PlannedScreen';
 import { CurrentDrProvider } from '../features/disaster-responses/CurrentDrContext';
@@ -48,6 +49,7 @@ function equipmentRoutes(vendorReturns: boolean) {
       <Route path="cases" element={<Navigate to="/inventory" replace />} />
       <Route path="issue-return" element={<IssueReturnPage />} />
       {vendorReturns && <Route path="vendor-returns" element={<VendorReturnsPage />} />}
+      {vendorReturns && <Route path="missing-stock" element={<MissingStockPage />} />}
       <Route path="dr-team" element={<DrTeamPage />} />
     </>
   );

@@ -37,6 +37,8 @@ public interface IApplicationDbContext
     DbSet<VendorReturn> VendorReturns { get; }
     DbSet<CountSession> CountSessions { get; }
     DbSet<CountLine> CountLines { get; }
+    DbSet<OutboundEmail> Outbox { get; }
+    DbSet<ItemConfirmation> ItemConfirmations { get; }
     DbSet<Hotel> Hotels { get; }
     DbSet<Vehicle> Vehicles { get; }
     DbSet<SitRep> SitReps { get; }

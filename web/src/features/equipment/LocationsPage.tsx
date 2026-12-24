@@ -21,7 +21,7 @@ function toForm(l: Location): UpsertLocation {
   return {
     code: l.code, name: l.name, isSite: l.isSite, addressLine1: l.addressLine1, addressLine2: l.addressLine2, city: l.city, state: l.state,
     zipCode: l.zipCode, notes: l.notes, parentLocationId: l.parentLocationId, dateOpened: l.dateOpened, dateClosed: l.dateClosed,
-    isWarehouse: l.isLogisticsCenter,
+    isWarehouse: l.isLogisticsCenter, contactEmail: l.contactEmail ?? '',
   };
 }
 
@@ -114,6 +114,11 @@ export function LocationsPage() {
                         onChange={(_, d) => set('isWarehouse', Boolean(d.checked))}
                         label="This is where inventory is stored when not deployed on a Disaster Response."
                       />
+                    )}
+                    {form.isWarehouse && (
+                      <Field label="Contact email" hint="Emailed when equipment is recorded as missing.">
+                        <Input type="email" maxLength={320} value={form.contactEmail ?? ''} onChange={(_, d) => set('contactEmail', d.value)} />
+                      </Field>
                     )}
                     <Field label="Code" required hint="Up to 8 characters; unique in this Disaster Response."><Input value={form.code} maxLength={8} onChange={(_, d) => set('code', d.value)} /></Field>
                     <Field label="Name" required><Input value={form.name} maxLength={200} onChange={(_, d) => set('name', d.value)} /></Field>

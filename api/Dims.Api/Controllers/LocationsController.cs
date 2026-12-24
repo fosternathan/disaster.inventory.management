@@ -36,7 +36,7 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
             .Select(l => new LocationDto(l.Id, l.DisasterResponseId, l.Code, l.Name, l.AddressLine1, l.AddressLine2, l.City, l.State, l.ZipCode,
                 l.ParentLocationId, l.ParentLocation!.Name, l.IsSite, l.IsLogisticsCenter, l.DateOpened, l.DateClosed, l.Notes,
                 Db.InventoryItems.Count(i => i.LocationId == l.Id && (all || i.DisasterResponseId == drId)),
-                l.DisasterResponse != null ? l.DisasterResponse.DrNumber : null))
+                l.DisasterResponse != null ? l.DisasterResponse.DrNumber : null, l.ContactEmail))
             .ToListAsync(ct);
     }
 
@@ -154,6 +154,9 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
         entity.DateOpened = dto.DateOpened;
         entity.DateClosed = dto.DateClosed;
         entity.Notes = Clean(dto.Notes);
+        // Only the warehouse is emailed, and a caller that does not send the field leaves the address as it was.
+        if (!entity.IsLogisticsCenter) entity.ContactEmail = string.Empty;
+        else if (dto.ContactEmail is not null) entity.ContactEmail = Clean(dto.ContactEmail);
     }
 
     private async Task<LocationDto> ToDtoAsync(int id, int drId, CancellationToken ct) =>
@@ -161,6 +164,6 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
             .Select(l => new LocationDto(l.Id, l.DisasterResponseId, l.Code, l.Name, l.AddressLine1, l.AddressLine2, l.City, l.State, l.ZipCode,
                 l.ParentLocationId, l.ParentLocation!.Name, l.IsSite, l.IsLogisticsCenter, l.DateOpened, l.DateClosed, l.Notes,
                 Db.InventoryItems.Count(i => i.LocationId == l.Id && i.DisasterResponseId == drId),
-                l.DisasterResponse != null ? l.DisasterResponse.DrNumber : null))
+                l.DisasterResponse != null ? l.DisasterResponse.DrNumber : null, l.ContactEmail))
             .FirstAsync(ct);
 }

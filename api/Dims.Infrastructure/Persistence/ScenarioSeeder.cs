@@ -154,6 +154,22 @@ public static class ScenarioSeeder
         SeedTornado(new Ctx(db, types, drs[SeedScenarios.TornadoDr], lfc, now), nhq, misc);
         SeedWildfire(new Ctx(db, types, drs[SeedScenarios.WildfireDr], lfc, now), nhq);
         SeedFlood(new Ctx(db, types, drs[SeedScenarios.FloodDr], lfc, now), nhq);
+        // Missing stock: the center is emailed, and something it has turned up is waiting for the site to confirm it.
+        lfc.ContactEmail = SeedScenarios.CenterContactEmail;
+        var tornado = drs[SeedScenarios.TornadoDr];
+        var hq = db.Locations.Local.Single(l => l.DisasterResponse == tornado && l.Code == "DROHQ");
+        var turnedUp = new InventoryItem
+        {
+            DisasterResponse = tornado,
+            ItemType = types["BAR"],
+            ItemNumber = SeedScenarios.TurnedUpItem,
+            Description = "Scanner that turned up",
+            Status = ItemStatus.InStock,
+            Location = hq,
+            DateInStockUtc = now,
+        };
+        db.InventoryItems.Add(turnedUp);
+        db.ItemConfirmations.Add(new ItemConfirmation { DisasterResponse = tornado, Item = turnedUp, Location = hq });
         // Made-up sizes (inches), so there is something to suggest what fits. Sizes already entered are left alone.
         foreach (var (name, length, width, height) in SeedScenarios.SampleSizes)
             if (types.TryGetValue(name, out var type) && type.LengthInches is null)

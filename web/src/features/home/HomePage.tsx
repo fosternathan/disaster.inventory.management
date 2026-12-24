@@ -1,4 +1,5 @@
 import { Body1, Caption1, MessageBar, MessageBarBody, Spinner, Subtitle1, makeStyles, tokens } from '@fluentui/react-components';
+import { ConfirmationsNotice } from '../missing/ConfirmationsNotice';
 import { PageHeader } from '../../components/PageHeader';
 import { DisasterResponseStatusPill } from '../../components/Pills';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
@@ -28,6 +29,7 @@ export function HomePage() {
   return (
     <div>
       <PageHeader title="Home" />
+      <ConfirmationsNotice />
       {isLoading && <Spinner label="Loading..." />}
       {isError && (
         <MessageBar intent="error">

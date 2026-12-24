@@ -159,6 +159,11 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 144 | Only the sending side changes a ship date | `ShipmentControllerTests`, `shipping.spec.ts` |
 | 145 | A cardboard box has no unbroken-seal option | `wizards.test.tsx`, `shipping.spec.ts` |
 | 146 | Case types have a size and a capacity; packing fewer asks first; an empty case is not sealed or shipped | `CaseControllerTests`, `wizards.test.tsx`, `shipping.spec.ts` |
+| 147 | Missing stock emails the center and leaves the DR's inventory | `MissingStockTests`, `missing.spec.ts` |
+| 148 | An item found on another DR joins it, and the DR Lead is told | `MissingStockTests`, `missing.test.tsx`, `missing.spec.ts` |
+| 149 | An item that is not at the site goes back to missing | `MissingStockTests`, `missing.test.tsx` |
+| 150 | A confirmed item stays, and another DR cannot answer for it | `MissingStockTests`, `missing.spec.ts` |
+| 151 | Queued email is sent once, and a failing one is given up on | `MissingStockTests` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

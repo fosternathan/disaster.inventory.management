@@ -62,7 +62,7 @@ test.describe('Shipping and receiving', () => {
     const replay = await api(request).post(`/disaster-responses/${s.dr}/shipments/${created.shipment.id}/cases/${c.id}/receive`, { receivedItemIds: [] });
     expect(replay.status()).toBe(200);
 
-    const items = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=${c.items[1].itemNumber}`)).json()) as { status: string; locationId: number | null }[];
+    const items = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?status=Missing&q=${c.items[1].itemNumber}`)).json()) as { status: string; locationId: number | null }[];
     expect(items[0].status).toBe('Missing');
     expect(items[0].locationId).toBeNull();
   });
@@ -343,7 +343,7 @@ test.describe('Shipping and receiving', () => {
 
       const out = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-1`)).json()) as { status: string; parentCaseId: number | null }[];
       expect(out[0]).toMatchObject({ status: 'InStock', parentCaseId: null });
-      const items = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-2`)).json()) as { status: string }[];
+      const items = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?status=Missing&q=E2E-${tag}-2`)).json()) as { status: string }[];
       expect(items[0].status).toBe('Missing');
     });
   }

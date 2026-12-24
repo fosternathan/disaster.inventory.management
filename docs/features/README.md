@@ -18,5 +18,6 @@ One file per user-visible feature. Add the file, and its scenarios in [../test-s
 | Shipper-file import | Planned, phase 3 | [planned-equipment.md](planned-equipment.md) |
 | Issue and return (with offline) | Built (phase 4) | [issue-and-return.md](issue-and-return.md) |
 | Vendor returns | Built (phase 4) | [vendor-returns.md](vendor-returns.md) |
+| Missing stock | Built | [missing-stock.md](missing-stock.md) |
 | Reports | Planned, phase 5 | [planned-equipment.md](planned-equipment.md) |
 | Staff, vehicles, hotels, SitReps | Planned, phase 6 | [planned-equipment.md](planned-equipment.md) |

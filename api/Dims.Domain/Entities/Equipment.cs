@@ -87,6 +87,8 @@ public class Location : AuditableEntity
     public bool IsSite { get; set; }
     /// <summary>The national Logistics Fulfillment Center, which ships to and receives from every DR.</summary>
     public bool IsLogisticsCenter { get; set; }
+    /// <summary>Where the Logistics Fulfillment Center is emailed about missing stock. Only used on a warehouse.</summary>
+    public string ContactEmail { get; set; } = string.Empty;
     public DateOnly? DateOpened { get; set; }
     public DateOnly? DateClosed { get; set; }
     public string Notes { get; set; } = string.Empty;

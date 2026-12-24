@@ -6,6 +6,9 @@ namespace Dims.Infrastructure.Persistence;
 /// </summary>
 public static class SeedScenarios
 {
+    public const string CenterContactEmail = "lfc@example.org";
+    public const string TurnedUpItem = "FOUND-0001";
+
     // Disaster Responses
     public const string TornadoDr = "466-22";   // open, the scoped sample user is assigned: the full equipment lifecycle
     public const string WildfireDr = "512-27";  // open, nobody assigned: proves scoping and per-DR item numbers

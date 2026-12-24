@@ -9,6 +9,7 @@ import { Dropdown } from '../../components/Dropdown';
 import { PageHeader } from '../../components/PageHeader';
 import { ItemStatusPill } from '../../components/Pills';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
+import { ConfirmationsNotice } from '../missing/ConfirmationsNotice';
 import { useAuth } from '../../auth/AuthContext';
 import { getErrorMessage } from '../../api/errors';
 import { ITEM_STATUS_LABELS } from '../../api/labels';
@@ -169,6 +170,7 @@ export function InventoryPage() {
         actions={canChange && dr && <Button appearance="primary" icon={<AddRegular />} onClick={() => { save.reset(); setEditing({ drId: dr.id }); }}>New item</Button>}
       />
       {notice}
+      <ConfirmationsNotice />
       {all && <MessageBar intent="info"><MessageBarBody>Showing every Disaster Response.</MessageBarBody></MessageBar>}
       {setActive.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(setActive.error)}</MessageBarBody></MessageBar>}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end', margin: '0 0 16px' }}>

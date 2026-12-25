@@ -25,20 +25,21 @@ import type { DisasterResponse, DisasterResponseStatus, UpsertDisasterResponse }
 const useStyles = makeStyles({
   row: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-    gap: '16px',
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gap: '8px 12px',
     alignItems: 'start',
-    '@media (max-width: 480px)': { gridTemplateColumns: '1fr' },
+    '@media (max-width: 600px)': { gridTemplateColumns: 'minmax(0, 1fr)', '& > *': { gridColumn: 'auto !important' } },
   },
   field: { minWidth: 0, '& .fui-Combobox, & .fui-Input': { minWidth: 0, width: '100%', boxSizing: 'border-box' } },
-  surface: { width: 'min(760px, 95vw)', maxWidth: 'min(760px, 95vw)' },
-  content: { display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', minWidth: 0, minHeight: 'min(420px, 65vh)' },
-  tabPanel: { display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '8px' },
+  surface: { width: 'min(900px, 95vw)', maxWidth: 'min(900px, 95vw)' },
+  content: { display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', minWidth: 0, minHeight: 'min(420px, 65vh)' },
+  tabPanel: { display: 'flex', flexDirection: 'column', gap: '8px' },
 });
 
 export type DisasterResponseFormTab = 'details' | 'users';
 
 const DR_NUMBER = /^\d{1,4}-\d{2}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const EMPTY_DISASTER_RESPONSE_FORM: UpsertDisasterResponse = {
   drNumber: '',
@@ -56,6 +57,7 @@ export const EMPTY_DISASTER_RESPONSE_FORM: UpsertDisasterResponse = {
   locationState: '',
   locationZip: '',
   incomingFax: '',
+  email: '',
 };
 
 export function disasterResponseToFormValues(dr: DisasterResponse): UpsertDisasterResponse {
@@ -76,6 +78,7 @@ export function disasterResponseToFormValues(dr: DisasterResponse): UpsertDisast
     locationState: dr.locationState,
     locationZip: dr.locationZip,
     incomingFax: dr.incomingFax,
+    email: dr.email ?? '',
   };
 }
 
@@ -105,7 +108,8 @@ export function DisasterResponseFormDialog({
   const set = <K extends keyof UpsertDisasterResponse>(key: K, value: UpsertDisasterResponse[K]) => setForm((f) => ({ ...f, [key]: value }));
   const numberValid = DR_NUMBER.test(form.drNumber.trim());
   const datesValid = !form.startDate || !form.closeDate || form.closeDate >= form.startDate;
-  const canSave = numberValid && form.name.trim().length > 0 && datesValid && !isSubmitting;
+  const emailValid = !form.email?.trim() || EMAIL.test(form.email.trim());
+  const canSave = numberValid && form.name.trim().length > 0 && datesValid && emailValid && !isSubmitting;
   const showUsers = mode === 'edit' && disasterResponseId !== undefined;
 
   const stateField = (label: string, key: 'mailingState' | 'locationState') => (
@@ -163,8 +167,6 @@ export function DisasterResponseFormDialog({
                     <Field label="Name" required className={styles.field} style={{ gridColumn: 'span 2' }}>
                       <Input value={form.name} maxLength={255} onChange={(_, d) => set('name', d.value)} />
                     </Field>
-                  </div>
-                  <div className={styles.row}>
                     <Field label="Status" className={styles.field}>
                       <Dropdown
                         value={form.status}
@@ -175,15 +177,20 @@ export function DisasterResponseFormDialog({
                         <Option value="Closed">Closed</Option>
                       </Dropdown>
                     </Field>
+                  </div>
+                  <div className={styles.row}>
                     <Field label="Start date" className={styles.field}>
                       <Input type="date" value={form.startDate ?? ''} onChange={(_, d) => set('startDate', d.value || null)} />
                     </Field>
                     <Field label="Close date" className={styles.field} validationMessage={datesValid ? undefined : 'Cannot be before the start date.'}>
                       <Input type="date" value={form.closeDate ?? ''} onChange={(_, d) => set('closeDate', d.value || null)} />
                     </Field>
+                    <Field label="DR email" className={styles.field} style={{ gridColumn: 'span 2' }} validationMessage={emailValid ? undefined : 'Enter a valid email address.'}>
+                      <Input type="email" value={form.email ?? ''} maxLength={256} onChange={(_, d) => set('email', d.value)} />
+                    </Field>
                   </div>
                   <div className={styles.row}>
-                    <Field label="Mailing address" className={styles.field} style={{ gridColumn: 'span 3' }}>
+                    <Field label="Mailing address" className={styles.field} style={{ gridColumn: 'span 4' }}>
                       <Input value={form.mailingAddress ?? ''} onChange={(_, d) => set('mailingAddress', d.value)} />
                     </Field>
                   </div>
@@ -195,9 +202,12 @@ export function DisasterResponseFormDialog({
                     <Field label="Zip" className={styles.field}>
                       <Input value={form.mailingZip ?? ''} onChange={(_, d) => set('mailingZip', d.value)} />
                     </Field>
+                    <Field label="Incoming fax" className={styles.field}>
+                      <Input value={form.incomingFax ?? ''} onChange={(_, d) => set('incomingFax', d.value)} />
+                    </Field>
                   </div>
                   <div className={styles.row}>
-                    <Field label="Location address (where shipments arrive)" className={styles.field} style={{ gridColumn: 'span 2' }}>
+                    <Field label="Location address (where shipments arrive)" className={styles.field} style={{ gridColumn: 'span 3' }}>
                       <Input value={form.locationAddress ?? ''} onChange={(_, d) => set('locationAddress', d.value)} />
                     </Field>
                     <Field label="Address line 2" className={styles.field}>
@@ -211,11 +221,6 @@ export function DisasterResponseFormDialog({
                     {stateField('State', 'locationState')}
                     <Field label="Zip" className={styles.field}>
                       <Input value={form.locationZip ?? ''} onChange={(_, d) => set('locationZip', d.value)} />
-                    </Field>
-                  </div>
-                  <div className={styles.row}>
-                    <Field label="Incoming fax" className={styles.field}>
-                      <Input value={form.incomingFax ?? ''} onChange={(_, d) => set('incomingFax', d.value)} />
                     </Field>
                   </div>
                 </div>

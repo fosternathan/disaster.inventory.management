@@ -1,5 +1,7 @@
+using Dims.Infrastructure.Services;
 using Dims.Api.Auth;
 using Dims.Application.Abstractions;
+using Dims.Application.Dtos;
 using Dims.Domain.Entities;
 using Dims.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -34,16 +36,19 @@ public record PersonDto(
     int Id = 0, string? FirstName = null, string? LastName = null, string? MemberNumber = null, string? Email = null, string? Phone = null,
     string? GroupCode = null, string? ActivityCode = null, string? PositionCode = null, string? PersonnelClassCode = null,
     string? StaffingCategoryCode = null, DateOnly? ArrivedOn = null, DateOnly? DepartedOn = null, int? HotelId = null, int? VehicleId = null,
-    int ItemsOut = 0);
+    int ItemsOut = 0,
+    // Whether they can sign in to this DR as a DR user. Left out means unchanged; only an Admin can change it.
+    bool? CanSignIn = null);
 
 public record NamedDto(string Code, string Name);
 
-public record RosterOptionsDto(List<NamedDto> Groups, List<NamedDto> Activities, List<NamedDto> Positions, List<NamedDto> Classes, List<NamedDto> Categories);
+public record RosterOptionsDto(List<NamedDto> Groups, List<NamedDto> Activities, List<NamedDto> Positions, List<NamedDto> Classes, List<NamedDto> Categories, List<GapCombinationDto> Combinations);
 
 /// <summary>The full staff record, including who has left. Legacy: `Personnel`.</summary>
 [ApiController]
 [Route("api/disaster-responses/{drId:int}/roster")]
-public class RosterController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser) : StaffingController(db, scope, currentUser)
+public class RosterController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser, SecurityEventLog? securityLog = null)
+    : StaffingController(db, scope, currentUser)
 {
     [HttpGet]
     public async Task<ActionResult<List<PersonDto>>> GetAll(int drId, CancellationToken ct)
@@ -52,7 +57,9 @@ public class RosterController(IApplicationDbContext db, IDrAccessScope scope, IC
         var out_ = (await Db.IssueRecords.AsNoTracking().Where(r => r.DisasterResponseId == drId && r.ReturnedAtUtc == null && r.StaffId != null)
             .GroupBy(r => r.StaffId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct)).ToDictionary(x => x.Key, x => x.Count);
         var people = await Db.Staff.AsNoTracking().Where(s => s.DisasterResponseId == drId).OrderBy(s => s.LastName).ThenBy(s => s.FirstName).ToListAsync(ct);
-        return people.Select(p => ToDto(p, out_.GetValueOrDefault(p.Id))).ToList();
+        var signIns = (await Db.DisasterResponseUsers.AsNoTracking().Where(u => u.DisasterResponseId == drId).Select(u => u.UserEmail).ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return people.Select(p => ToDto(p, out_.GetValueOrDefault(p.Id), signIns.Contains(p.Email))).ToList();
     }
 
     [HttpGet("options")]
@@ -62,7 +69,8 @@ public class RosterController(IApplicationDbContext db, IDrAccessScope scope, IC
         var values = await Db.LookupValues.AsNoTracking().Where(v => v.IsActive).OrderBy(v => v.SortOrder).ThenBy(v => v.Name).ToListAsync(ct);
         List<NamedDto> Of(LookupCategory category) => values.Where(v => v.Category == category).Select(v => new NamedDto(v.Code, v.Name)).ToList();
         return new RosterOptionsDto(Of(LookupCategory.FunctionalGroup), Of(LookupCategory.Activity), Of(LookupCategory.StaffPosition),
-            Of(LookupCategory.PersonnelClass), Of(LookupCategory.StaffingCategory));
+            Of(LookupCategory.PersonnelClass), Of(LookupCategory.StaffingCategory),
+            GapDefaults.Combinations.Select(c => new GapCombinationDto(c.Group, c.Activity, c.Position)).ToList());
     }
 
     [HttpPost]
@@ -98,6 +106,17 @@ public class RosterController(IApplicationDbContext db, IDrAccessScope scope, IC
         Staff? person;
         if (id is null) Db.Staff.Add(person = new Staff { DisasterResponseId = drId });
         else if ((person = await Db.Staff.FirstOrDefaultAsync(s => s.Id == id && s.DisasterResponseId == drId, ct)) is null) return NotFound();
+        // Sign-in access goes by email, so changing either is an access change.
+        var before = person.Email.ToLowerInvariant();
+        var membership = before.Length == 0 ? null : await Db.DisasterResponseUsers.FirstOrDefaultAsync(u => u.DisasterResponseId == drId && u.UserEmail == before, ct);
+        var canSignIn = dto.CanSignIn ?? membership is not null;
+        var login = email.ToLowerInvariant();
+        var moved = membership is not null && login != before;
+        if ((canSignIn != membership is not null || moved) && !CurrentUser.IsAdmin)
+            return StatusCode(StatusCodes.Status403Forbidden, "Only an Admin can change who can sign in to a Disaster Response, including their email address.");
+        if (canSignIn && !System.Text.RegularExpressions.Regex.IsMatch(login, @"^[^\s@]+@[^\s@]+\.[^\s@]+$"))
+            return BadRequest("Enter the email address they sign in with.");
+
         var active = dto.DepartedOn is null || dto.DepartedOn > DateOnly.FromDateTime(DateTime.UtcNow);
         if (active && number.Length > 0 && await Db.Staff.AnyAsync(s => s.DisasterResponseId == drId && s.MemberNumber == number && s.IsActive && s.Id != person.Id, ct))
             return Conflict($"Member number {number} is already on this Disaster Response.");
@@ -118,13 +137,28 @@ public class RosterController(IApplicationDbContext db, IDrAccessScope scope, IC
         // Someone who has left gives up their room and their vehicle.
         person.HotelId = active ? dto.HotelId : null;
         person.VehicleId = active ? dto.VehicleId : null;
+        AppUser? account = null;
+        if (membership is not null && (!canSignIn || moved)) Db.DisasterResponseUsers.Remove(membership);
+        if (canSignIn && (membership is null || moved))
+        {
+            if (!await Db.DisasterResponseUsers.AnyAsync(u => u.DisasterResponseId == drId && u.UserEmail == login, ct))
+                Db.DisasterResponseUsers.Add(new DisasterResponseUser { DisasterResponseId = drId, UserEmail = login, CanInventory = true, CanShip = true, CanReceive = true, CanIssue = true });
+            if (!await Db.AppUsers.AnyAsync(u => u.Email == login, ct))
+            {
+                var name = $"{first} {last}";
+                Db.AppUsers.Add(account = new AppUser { Email = login, DisplayName = name.Length > 200 ? name[..200] : name, Role = AppRole.DrUser, IsActive = true, SignInMethod = SignInMethod.Email });
+            }
+        }
         await Db.SaveChangesAsync(ct);
-        return Ok(ToDto(person, 0));
+        if (account is not null && securityLog is not null)
+            await securityLog.RecordAsync(SecurityEvents.UserAdded, SecurityEvents.OutcomeSuccess, account.Email, CurrentUser.UserName,
+                $"Added as DrUser from the staff of Disaster Response {drId}", HttpContext?.Connection.RemoteIpAddress?.ToString(), ct);
+        return Ok(ToDto(person, 0, canSignIn));
     }
 
-    private static PersonDto ToDto(Staff p, int itemsOut) => new(p.Id, p.FirstName, p.LastName, p.MemberNumber, p.Email, p.Phone,
+    private static PersonDto ToDto(Staff p, int itemsOut, bool canSignIn) => new(p.Id, p.FirstName, p.LastName, p.MemberNumber, p.Email, p.Phone,
         p.FunctionalGroupCode, p.ActivityCode, p.PositionCode, p.PersonnelClassCode, p.StaffingCategoryCode, p.ArrivedOn, p.DepartedOn,
-        p.HotelId, p.VehicleId, itemsOut);
+        p.HotelId, p.VehicleId, itemsOut, canSignIn);
 }
 
 public record HotelDto(int Id = 0, string? Name = null, string? AddressLine1 = null, string? City = null, string? State = null, string? Phone = null, int Guests = 0);

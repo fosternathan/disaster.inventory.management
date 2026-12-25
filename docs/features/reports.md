@@ -17,3 +17,7 @@ Missing stock, items under national control and equipment sent outside are not c
 ## API
 
 `GET /api/disaster-responses/{drId}/reports/dashboard` and `/reports/{inventory|by-type|cases|issued|history|movements|situation}`.
+
+## Equipment on hand, staff and notes
+
+One report with everything the DR holds, everyone who has been on its staff with their start and end dates, and a notes box saved with the DR.

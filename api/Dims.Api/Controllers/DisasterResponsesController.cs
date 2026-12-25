@@ -185,6 +185,10 @@ public class DisasterResponsesController : ControllerBase
             _db.AppUsers.AddRange(created);
         }
 
+        var already = (await _db.DisasterResponseUsers.AsNoTracking().Where(u => u.DisasterResponseId == id).Select(u => u.UserEmail).ToListAsync(ct)).ToHashSet();
+        await DrStaff.EnsureAsync(_db, id, wanted.ToDictionary(m => m.Email, m => names.GetValueOrDefault(m.Email) ?? m.Name?.Trim() ?? ""),
+            wanted.Select(m => m.Email).Where(e => !already.Contains(e)).ToList(), ct);
+
         await _db.SaveChangesAsync(ct);
         foreach (var user in created.Where(_ => _securityLog is not null))
             await _securityLog!.RecordAsync(SecurityEvents.UserAdded, SecurityEvents.OutcomeSuccess, user.Email, _currentUser.UserName,
@@ -246,6 +250,8 @@ public class DisasterResponsesController : ControllerBase
         entity.LocationState = dto.LocationState?.Trim().ToUpperInvariant() ?? string.Empty;
         entity.LocationZip = dto.LocationZip?.Trim() ?? string.Empty;
         entity.IncomingFax = dto.IncomingFax?.Trim() ?? string.Empty;
+        // Left out means unchanged.
+        if (dto.Email is not null) entity.Email = dto.Email.Trim().ToLowerInvariant();
     }
 
     private Task<bool> IsDuplicateAsync(UpsertDisasterResponseDto dto, int? excludeId, CancellationToken ct)

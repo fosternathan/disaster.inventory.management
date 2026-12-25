@@ -87,7 +87,7 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
       <Text>
         These DR users can work the equipment screens for this Disaster Response, and only for the Disaster Responses they are on. Tick what each
         person may do here. The DR Lead can do everything and can add and remove people and change their permissions. They also need the DR User
-        role on the Users page. An Admin adding an email that has no account yet enters the person's name, which creates it.
+        role on the Users page. Everyone added here is also put on this Disaster Response's staff. An Admin adding an email that has no account yet enters the person's name, which creates it.
       </Text>
       <div className={styles.addRow}>
         <Field label="User email" className={styles.grow} validationMessage={draft && !draftValid ? 'Enter a valid email address' : undefined}>

@@ -11,3 +11,7 @@ What a description means (an item type, or "do not import") is kept as data and 
 ## API
 
 `POST /api/disaster-responses/{drId}/shipper-import/preview`, `PUT .../shipper-import/mappings`.
+
+## Exporting
+
+A shipment's **Shipper file** button saves it in the same columns, one line per case and one per thing in it, with the item type as the description. The import understands an item type name without a mapping. Shipping straight from one DR to another is not built.

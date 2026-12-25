@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   current: null as unknown,
 }))
 // The on-site confirmations have their own tests.
+// The dashboard has its own test below it.
+vi.mock('./Overview', () => ({ Overview: () => null }))
 vi.mock('../missing/ConfirmationsNotice', () => ({ ConfirmationsNotice: () => null }))
 vi.mock('../disaster-responses/disasterResponses.api', () => ({ useDisasterResponses: () => mocks.drs }))
 vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => mocks.current }))

@@ -20,9 +20,11 @@ public class OutsidePlacesController(IApplicationDbContext db, ICurrentUserServi
 {
     public record PlaceItemDto(int Id, string ItemNumber, string Description, string DrNumber);
 
-    public record PlaceDto(int Id, string Code, string Name, string AddressLine1, string City, string State, string ZipCode, List<int> DisasterResponseIds, List<PlaceItemDto> Items);
+    public record PlaceDto(int Id, string Code, string Name, string AddressLine1, string City, string State, string ZipCode, List<int> DisasterResponseIds, List<PlaceItemDto> Items,
+        string ContactName = "", string Phone = "", string Email = "");
 
-    public record CreatePlaceDto(string? Code, string? Name, string? AddressLine1 = null, string? City = null, string? State = null, string? ZipCode = null);
+    public record CreatePlaceDto(string? Code, string? Name, string? AddressLine1 = null, string? City = null, string? State = null, string? ZipCode = null,
+        string? ContactName = null, string? Phone = null, string? Email = null);
 
     public record ReturnToDrDto(List<int>? ItemIds, int DisasterResponseId, int LocationId);
 
@@ -44,7 +46,7 @@ public class OutsidePlacesController(IApplicationDbContext db, ICurrentUserServi
             .OrderBy(i => i.ItemNumber)
             .Select(i => new { PlaceId = i.LocationId!.Value, Item = new PlaceItemDto(i.Id, i.ItemNumber, i.Description, i.DisasterResponse!.DrNumber) })
             .ToListAsync(ct)).ToLookup(i => i.PlaceId, i => i.Item);
-        return places.Select(p => new PlaceDto(p.Id, p.Code, p.Name, p.AddressLine1, p.City, p.State, p.ZipCode, listed[p.Id].ToList(), items[p.Id].ToList())).ToList();
+        return places.Select(p => new PlaceDto(p.Id, p.Code, p.Name, p.AddressLine1, p.City, p.State, p.ZipCode, listed[p.Id].ToList(), items[p.Id].ToList(), p.ContactName, p.Phone, p.ContactEmail)).ToList();
     }
 
     [HttpPost]
@@ -52,27 +54,61 @@ public class OutsidePlacesController(IApplicationDbContext db, ICurrentUserServi
     public async Task<IActionResult> Create(CreatePlaceDto dto, CancellationToken ct)
     {
         if (Refused() is { } refused) return refused;
-        string Text(string? value) => value?.Trim() ?? string.Empty;
-        var code = Text(dto.Code).ToUpperInvariant();
-        var name = Text(dto.Name);
-        if (code.Length is 0 or > 8 || name.Length is 0 or > 100) return BadRequest("Enter a code (up to 8 characters) and a name (up to 100).");
-        if (new[] { Text(dto.AddressLine1), Text(dto.City) }.Any(v => v.Length > 100) || Text(dto.State).Length > 2 || Text(dto.ZipCode).Length > 10)
-            return BadRequest("Check the length of the address: two letters for the state, up to 10 for the ZIP code.");
+        if (Check(dto, out var place) is { } problem) return BadRequest(problem);
+        var code = place.Code;
         if (await db.Locations.AnyAsync(l => l.DisasterResponseId == null && l.Code == code, ct)) return Conflict($"{code} is already used by another location.");
-        var place = new Location
+        db.Locations.Add(place);
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Outside place {Code} added by {User}.", code, currentUser.UserName);
+        return StatusCode(StatusCodes.Status201Created, new PlaceDto(place.Id, place.Code, place.Name, place.AddressLine1, place.City, place.State, place.ZipCode, [], [],
+            place.ContactName, place.Phone, place.ContactEmail));
+    }
+
+    /// <summary>The place's name, address and who to reach there. Its code does not change.</summary>
+    [HttpPut("{id:int}")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<IActionResult> Update(int id, CreatePlaceDto dto, CancellationToken ct)
+    {
+        if (Refused() is { } refused) return refused;
+        var place = await Places.FirstOrDefaultAsync(l => l.Id == id, ct);
+        if (place is null) return NotFound();
+        if (Check(dto with { Code = place.Code }, out var wanted) is { } problem) return BadRequest(problem);
+        place.Name = wanted.Name;
+        place.AddressLine1 = wanted.AddressLine1;
+        place.City = wanted.City;
+        place.State = wanted.State;
+        place.ZipCode = wanted.ZipCode;
+        place.ContactName = wanted.ContactName;
+        place.Phone = wanted.Phone;
+        place.ContactEmail = wanted.ContactEmail;
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Outside place {PlaceId} changed by {User}.", id, currentUser.UserName);
+        return NoContent();
+    }
+
+    private static string? Check(CreatePlaceDto dto, out Location place)
+    {
+        string Text(string? value) => value?.Trim() ?? string.Empty;
+        place = new Location
         {
-            Code = code,
-            Name = name,
+            Code = Text(dto.Code).ToUpperInvariant(),
+            Name = Text(dto.Name),
             AddressLine1 = Text(dto.AddressLine1),
             City = Text(dto.City),
             State = Text(dto.State).ToUpperInvariant(),
             ZipCode = Text(dto.ZipCode),
+            ContactName = Text(dto.ContactName),
+            Phone = Text(dto.Phone),
+            ContactEmail = Text(dto.Email),
             IsSite = true,
         };
-        db.Locations.Add(place);
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("Outside place {Code} added by {User}.", code, currentUser.UserName);
-        return StatusCode(StatusCodes.Status201Created, new PlaceDto(place.Id, place.Code, place.Name, place.AddressLine1, place.City, place.State, place.ZipCode, [], []));
+        if (place.Code.Length is 0 or > 8 || place.Name.Length is 0 or > 100) return "Enter a code (up to 8 characters) and a name (up to 100).";
+        if (place.AddressLine1.Length > 100 || place.City.Length > 100 || place.State.Length > 2 || place.ZipCode.Length > 10)
+            return "Check the length of the address: two letters for the state, up to 10 for the ZIP code.";
+        if (place.ContactName.Length > 100 || place.Phone.Length > 30) return "The contact name can be 100 characters and the phone number 30.";
+        if (place.ContactEmail.Length > 0 && (place.ContactEmail.Length > 320 || !System.Text.RegularExpressions.Regex.IsMatch(place.ContactEmail, @"^[^\s@]+@[^\s@]+\.[^\s@]+$")))
+            return "Enter a valid email address.";
+        return null;
     }
 
     /// <summary>Adds the place to a DR's list (PUT) so that DR can ship to it, or takes it off again (DELETE).</summary>

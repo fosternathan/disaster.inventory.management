@@ -36,6 +36,17 @@ describe('Outside places', () => {
     await waitFor(() => expect(api.post.mock.calls[0][1]).toMatchObject({ code: 'CH', name: 'Chapter' }))
   })
 
+  // Scenario 175 in docs/test-scenarios.md.
+  it('edits who to reach at a place', async () => {
+    wrap()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Microsoft' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /^Contact name/ }), { target: { value: 'Pat' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /^Phone/ }), { target: { value: '555-0142' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /^Email/ }), { target: { value: 'p@example.org' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }))
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/outside-places/3', expect.objectContaining({ contactName: 'Pat', phone: '555-0142', email: 'p@example.org' })))
+  })
+
   it('brings an item back to a location on the DR', async () => {
     wrap()
     fireEvent.click(await screen.findByRole('button', { name: 'Add OUT-0001 back to the DR' }))

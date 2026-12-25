@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() }))
-const auth = vi.hoisted(() => ({ canEditEquipment: true }))
+const auth = vi.hoisted(() => ({ canEditEquipment: true, isAdmin: true }))
 vi.mock('../../api/client', () => ({ apiClient: api }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ current: { id: 7, drNumber: '466-22' }, options: [] }) }))
@@ -14,7 +14,13 @@ import { HotelsPage, SitRepsPage, StaffPage, VehiclesPage } from './StaffingPage
 
 const data: Record<string, unknown> = {
   roster: [{ id: 1, firstName: 'Alex', lastName: 'Rivera', memberNumber: '1001', groupCode: 'DST', activityCode: '', positionCode: '', hotelId: 4, vehicleId: null, itemsOut: 2 }],
-  'roster/options': { groups: [{ code: 'DST', name: 'Technology' }], activities: [], positions: [], classes: [], categories: [] },
+  'roster/options': {
+    groups: [{ code: 'DST', name: 'Technology' }, { code: 'Feed', name: 'Mass Care' }],
+    activities: [{ code: 'Net', name: 'Networking' }, { code: 'Kit', name: 'Kitchens' }],
+    positions: [{ code: 'Mgr', name: 'Manager' }, { code: 'Cook', name: 'Cook' }],
+    combinations: [{ group: 'DST', activity: 'Net', position: 'Mgr' }, { group: 'Feed', activity: 'Kit', position: 'Cook' }],
+    classes: [], categories: [],
+  },
   hotels: [{ id: 4, name: 'Comfort Inn', city: 'Mayfield', guests: 1 }],
   vehicles: [{ id: 6, make: 'Ford', model: 'Transit', plateNumber: 'ORG-1', hasGasCard: true, isRedCross: false, drivers: '' }],
   sitreps: [{ id: 8, reportDate: '2026-12-01', summary: 'Opened.', createdBy: 'x' }],
@@ -36,8 +42,30 @@ describe('Staffing screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New person' }))
     fireEvent.change(screen.getByRole('textbox', { name: /^First name/ }), { target: { value: 'Sam' } })
     fireEvent.change(screen.getByRole('textbox', { name: /^Last name/ }), { target: { value: 'Stone' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /Can sign in to this DR/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }))
-    await waitFor(() => expect(api.post.mock.calls[0]).toEqual(['/disaster-responses/7/roster', expect.objectContaining({ firstName: 'Sam', lastName: 'Stone', hotelId: null })]))
+    await waitFor(() => expect(api.post.mock.calls[0]).toEqual(['/disaster-responses/7/roster', expect.objectContaining({ firstName: 'Sam', lastName: 'Stone', hotelId: null, canSignIn: true })]))
+  })
+
+  // Scenario 171 in docs/test-scenarios.md.
+  it('offers only the activities of the group and the positions of the activity', async () => {
+    wrap(<StaffPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'New person' }))
+    const box = (name: string) => screen.getByRole('combobox', { name })
+    const pick = (name: string, option: string) => { fireEvent.click(box(name)); fireEvent.click(screen.getByRole('option', { name: option })) }
+    expect(box('Activity')).toBeDisabled()
+
+    pick('Group', 'Technology')
+    fireEvent.click(box('Activity'))
+    expect(screen.queryByRole('option', { name: 'Kitchens' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: 'Networking' }))
+    fireEvent.click(box('Position'))
+    expect(screen.queryByRole('option', { name: 'Cook' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: 'Manager' }))
+
+    pick('Group', 'Mass Care')
+    expect(box('Activity')).toHaveValue('')
+    expect(box('Position')).toHaveValue('')
   })
 
   it('edits and deletes a hotel', async () => {

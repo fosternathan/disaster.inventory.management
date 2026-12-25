@@ -56,6 +56,8 @@ public static class ScenarioSeeder
                 PersonnelClassCode = "Volunteer",
                 StaffingCategoryCode = "Visiting",
                 FunctionalGroupCode = group,
+                // A chief belongs to the group itself; everyone else has an activity under it.
+                ActivityCode = position == "Chief" ? "" : group == "MassCare" ? "Feeding" : position == "Manager" ? "Generalist" : "Networking",
                 IsActive = active,
                 ArrivedOn = DateOnly.FromDateTime(Now.AddDays(-20)),
                 DepartedOn = active ? null : DateOnly.FromDateTime(Now.AddDays(-3)),
@@ -254,6 +256,8 @@ public static class ScenarioSeeder
         var blake = c.Person("Blake", "Nguyen", "Manager");
         var casey = c.Person("Casey", "Morgan", "ServiceAssociate");
         var drew = c.Person("Drew", "Patel", "Supervisor", "MassCare");
+        // The sample DR user is on the staff as well: adding a user to a DR adds staff.
+        foreach (var user in c.Dr.Users) c.Person("Dana", "Reyes", "Manager", email: user.UserEmail);
         c.Person("Jordan", "Ellis", "ServiceAssociate", active: false, email: SeedScenarios.DepartedStaffEmail);
 
         // 1. Loose items in stock: with a serial number, with only an asset number, one that a count will not find, one retired
@@ -312,7 +316,17 @@ public static class ScenarioSeeder
         c.Pack(shipD, returnCase, SeedScenarios.ReturnTracking, "Ups", shipped: true, received: false);
 
         // Outside places, and an item already sent to one.
-        var microsoft = new Location { Code = SeedScenarios.OutsideVendorPlace, Name = "Microsoft", City = "Redmond", State = "WA", IsSite = true };
+        var microsoft = new Location
+        {
+            Code = SeedScenarios.OutsideVendorPlace,
+            Name = "Microsoft",
+            City = "Redmond",
+            State = "WA",
+            IsSite = true,
+            ContactName = "Pat Jordan",
+            Phone = "555-0142",
+            ContactEmail = "returns@example.org"
+        };
         c.Db.Locations.AddRange(microsoft, new Location { Code = SeedScenarios.OutsideChapterPlace, Name = "Springfield Chapter", City = "Springfield", State = "IL", IsSite = true });
         c.Db.DrOutsidePlaces.Add(new DrOutsidePlace { DisasterResponse = c.Dr, Location = microsoft });
         c.Item("LT-E5480", SeedScenarios.SentOutsideItem, "Laptop: Dell E5480", null, ItemStatus.ReturnedToVendor, serial: "SN-OUT-0001").Location = microsoft;

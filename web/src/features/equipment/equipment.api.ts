@@ -49,11 +49,12 @@ export function useSetItemTypeSize() {
 
 /** `all` (Admin only) lists every Disaster Response's locations, each with its DR number. */
 /** <c>includeOutside</c> adds the outside places listed on the DR, which only shipping sends to. */
-export function useLocations(drId: number | undefined, includeOutside = false) {
+export function useLocations(drId: number | undefined, includeOutside = false, all = false) {
+  const query = all ? '?all=true' : includeOutside ? '?includeOutside=true' : '';
   return useQuery({
-    queryKey: includeOutside ? ['locations', drId, 'outside'] : ['locations', drId],
+    queryKey: query ? ['locations', drId, query] : ['locations', drId],
     enabled: drId !== undefined,
-    queryFn: async () => (await apiClient.get<Location[]>(`${base(drId!)}/locations${includeOutside ? '?includeOutside=true' : ''}`)).data,
+    queryFn: async () => (await apiClient.get<Location[]>(`${base(drId!)}/locations${query}`)).data,
     refetchInterval: GRID_REFRESH_INTERVAL_MS,
   });
 }

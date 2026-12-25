@@ -78,3 +78,16 @@ describe('DisasterResponseFormDialog', () => {
     expect(values.startDate).toBeNull()
   })
 })
+
+// Scenario 168 in docs/test-scenarios.md.
+describe('DisasterResponseFormDialog email', () => {
+  it('will not save a bad DR email address', async () => {
+    const user = userEvent.setup()
+    open({ initialValue: { ...EMPTY_DISASTER_RESPONSE_FORM, drNumber: '466-22', name: 'Tornado' } })
+
+    await user.type(screen.getByLabelText('DR email'), 'nope')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await user.type(screen.getByLabelText('DR email'), '@example.org')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+})

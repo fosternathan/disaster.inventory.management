@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Textarea,
 } from '@fluentui/react-components';
-import { AddRegular, ArrowDownloadRegular, DocumentArrowUpRegular, OpenRegular, PrintRegular, VehicleTruckProfileRegular } from '@fluentui/react-icons';
+import { AddRegular, ArrowDownloadRegular, DocumentArrowUpRegular, DocumentArrowDownRegular, OpenRegular, PrintRegular, VehicleTruckProfileRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
 import { Dropdown } from '../../components/Dropdown';
@@ -19,7 +19,7 @@ import { useRequiredDr } from '../equipment/NoCurrentDr';
 import { useDrAccess } from '../disaster-responses/disasterResponses.api';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
 import {
-  downloadPackingList, fetchShipmentDetail, useCancelShipment, useCreateShipment, useReceiveCase, useSetShipDate, useSetTracking, useShipment, useShipments, useAllDrsShipments,
+  downloadPackingList, downloadShipperFile, fetchShipmentDetail, useCancelShipment, useCreateShipment, useReceiveCase, useSetShipDate, useSetTracking, useShipment, useShipments, useAllDrsShipments,
 } from './shipping.api';
 import { ImportDialog } from './ImportDialog';
 import { ReceiveWizard } from './ReceiveWizard';
@@ -226,6 +226,9 @@ function ShipmentDialog({ drId, id, onClose }: { drId: number; id: number; onClo
             <Button appearance="secondary" onClick={onClose}>Close</Button>
             {data && (
               <Button icon={<PrintRegular />} onClick={() => { setPrintError(null); downloadPackingList(drId, id).catch((e) => setPrintError(getErrorMessage(e))); }}>Print list</Button>
+            )}
+            {data && (
+              <Button icon={<DocumentArrowDownRegular />} onClick={() => { setPrintError(null); downloadShipperFile(drId, id).catch((e) => setPrintError(getErrorMessage(e))); }}>Shipper file</Button>
             )}
             {draft && mayPack && data && <Button appearance="primary" onClick={() => setPacking(true)}>Check and ship</Button>}
             {draft && mayPack && <Button disabled={cancel.isPending} onClick={() => cancel.mutate(id, { onSuccess: onClose })}>Cancel shipment</Button>}

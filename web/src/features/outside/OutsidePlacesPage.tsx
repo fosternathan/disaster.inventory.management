@@ -1,37 +1,42 @@
 import { useState } from 'react';
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Subtitle2, Text } from '@fluentui/react-components';
-import { AddRegular, ArrowUndoRegular, BuildingRegular } from '@fluentui/react-icons';
+import { AddRegular, ArrowUndoRegular, BuildingRegular, EditRegular } from '@fluentui/react-icons';
 import { getErrorMessage } from '../../api/errors';
 import { Dropdown } from '../../components/Dropdown';
 import { PageHeader } from '../../components/PageHeader';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { useLocations } from '../equipment/equipment.api';
 import { useRequiredDr } from '../equipment/NoCurrentDr';
-import { useAddPlace, usePlaces, useReturnToDr, useSetListed, type CreatePlace, type OutsidePlace, type PlaceItem } from './outside.api';
+import { useAddPlace, usePlaces, useReturnToDr, useSetListed, useUpdatePlace, type CreatePlace, type OutsidePlace, type PlaceItem } from './outside.api';
 
-const EMPTY: CreatePlace = { code: '', name: '', addressLine1: '', city: '', state: '', zipCode: '' };
-const FIELDS: [keyof CreatePlace, string, number][] = [['code', 'Code', 8], ['name', 'Name', 100], ['addressLine1', 'Street', 100], ['city', 'City', 100], ['state', 'State', 2], ['zipCode', 'ZIP code', 10]];
+const EMPTY: CreatePlace = { code: '', name: '', addressLine1: '', city: '', state: '', zipCode: '', contactName: '', phone: '', email: '' };
+const FIELDS: [keyof CreatePlace, string, number][] = [['code', 'Code', 8], ['name', 'Name', 100], ['addressLine1', 'Street', 100], ['city', 'City', 100], ['state', 'State', 2], ['zipCode', 'ZIP code', 10], ['contactName', 'Contact name', 100], ['phone', 'Phone', 30], ['email', 'Email', 320]];
 const column = { display: 'flex', flexDirection: 'column', gap: 8 } as const;
 
-function NewPlaceDialog({ onClose }: { onClose: () => void }) {
+function PlaceDialog({ place, onClose }: { place: OutsidePlace | null; onClose: () => void }) {
   const add = useAddPlace();
-  const [form, setForm] = useState(EMPTY);
+  const update = useUpdatePlace();
+  const save = place ? update : add;
+  const [form, setForm] = useState<CreatePlace>(() => (place
+    ? Object.fromEntries(Object.keys(EMPTY).map((key) => [key, place[key as keyof CreatePlace] ?? ''])) as unknown as CreatePlace
+    : EMPTY));
+  const submit = () => (place ? update.mutate({ id: place.id, dto: form }, { onSuccess: onClose }) : add.mutate(form, { onSuccess: onClose }));
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && onClose()}>
-      <DialogSurface style={{ maxWidth: 'min(520px, 95vw)' }}>
+      <DialogSurface style={{ width: 'min(720px, 95vw)', maxWidth: 'min(720px, 95vw)' }}>
         <DialogBody>
-          <ThemedDialogTitle>New outside place</ThemedDialogTitle>
-          <DialogContent style={column}>
-            {add.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(add.error)}</MessageBarBody></MessageBar>}
+          <ThemedDialogTitle>{place ? `Edit ${place.name}` : 'New outside place'}</ThemedDialogTitle>
+          <DialogContent className="form-grid">
+            {save.isError && <MessageBar intent="error" layout="multiline" className="full"><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
             {FIELDS.map(([key, label, max]) => (
               <Field key={key} label={label} required={key === 'code' || key === 'name'}>
-                <Input value={form[key]} maxLength={max} onChange={(_, d) => setForm((f) => ({ ...f, [key]: d.value }))} />
+                <Input value={form[key]} maxLength={max} disabled={!!place && key === 'code'} onChange={(_, d) => setForm((f) => ({ ...f, [key]: d.value }))} />
               </Field>
             ))}
           </DialogContent>
           <DialogActions>
             <Button appearance="secondary" onClick={onClose}>Cancel</Button>
-            <Button appearance="primary" disabled={!form.code.trim() || !form.name.trim() || add.isPending} onClick={() => add.mutate(form, { onSuccess: onClose })}>Add place</Button>
+            <Button appearance="primary" disabled={!form.code.trim() || !form.name.trim() || save.isPending} onClick={submit}>{place ? 'Save' : 'Add place'}</Button>
           </DialogActions>
         </DialogBody>
       </DialogSurface>
@@ -75,7 +80,7 @@ export function OutsidePlacesPage() {
   const { dr, notice } = useRequiredDr();
   const places = usePlaces();
   const setListed = useSetListed();
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<{ place: OutsidePlace | null } | null>(null);
   const [back, setBack] = useState<{ place: OutsidePlace; item: PlaceItem } | null>(null);
   return (
     <div>
@@ -83,7 +88,7 @@ export function OutsidePlacesPage() {
       {notice}
       <div style={column}>
         <Text>To send equipment to one, list it on the DR here, then ship a case or box to it from Shipping and Receiving.</Text>
-        <div><Button appearance="primary" icon={<AddRegular />} onClick={() => setAdding(true)}>New outside place</Button></div>
+        <div><Button appearance="primary" icon={<AddRegular />} onClick={() => setEditing({ place: null })}>New outside place</Button></div>
         {places.isLoading && <Spinner label="Loading outside places..." />}
         {places.isError && <MessageBar intent="error"><MessageBarBody>Couldn't load the outside places. Is the API running?</MessageBarBody></MessageBar>}
         {setListed.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(setListed.error)}</MessageBarBody></MessageBar>}
@@ -92,6 +97,8 @@ export function OutsidePlacesPage() {
           <section key={p.id} aria-label={p.name} style={column}>
             <Subtitle2>{p.name}</Subtitle2>
             <Text>{[p.code, p.addressLine1, p.city, p.state, p.zipCode].filter(Boolean).join(', ')}</Text>
+            {(p.contactName || p.phone || p.email) && <Text>{[p.contactName, p.phone, p.email].filter(Boolean).join(' · ')}</Text>}
+            <div><Button size="small" icon={<EditRegular />} aria-label={`Edit ${p.name}`} onClick={() => setEditing({ place: p })}>Edit</Button></div>
             {dr && <Checkbox label={`Listed on DR ${dr.drNumber}`} checked={p.disasterResponseIds.includes(dr.id)} disabled={setListed.isPending}
               onChange={(_, d) => setListed.mutate({ id: p.id, drId: dr.id, listed: Boolean(d.checked) })} />}
             {p.items.map((i) => (
@@ -103,7 +110,7 @@ export function OutsidePlacesPage() {
           </section>
         ))}
       </div>
-      {adding && <NewPlaceDialog onClose={() => setAdding(false)} />}
+      {editing && <PlaceDialog place={editing.place} onClose={() => setEditing(null)} />}
       {back && dr && <BringBackDialog drId={dr.id} drNumber={dr.drNumber} place={back.place} item={back.item} onClose={() => setBack(null)} />}
     </div>
   );

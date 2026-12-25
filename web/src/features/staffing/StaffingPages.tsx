@@ -2,12 +2,15 @@ import { Spinner } from '@fluentui/react-components';
 import { useQuery } from '@tanstack/react-query';
 import { BuildingRegular, DocumentTextRegular, PeopleRegular, VehicleCarRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
+import type { Gap } from '../../api/types';
+import { gapChoices } from '../issue/gap';
 import { apiClient } from '../../api/client';
+import { useAuth } from '../../auth/AuthContext';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
 import { RecordPage, type Row } from './RecordPage';
 
 interface Named { code: string; name: string }
-interface Options { groups: Named[]; activities: Named[]; positions: Named[]; classes: Named[]; categories: Named[] }
+type Options = Gap & { classes: Named[]; categories: Named[] };
 
 const column = (key: string, header: string): ColumnDef<Row> => ({ id: key, accessorFn: (r) => r[key] ?? '', header });
 const yesNo = (key: string, header: string): ColumnDef<Row> => ({ id: key, accessorFn: (r) => (r[key] ? 'Yes' : 'No'), header });
@@ -21,6 +24,8 @@ function useLookup<T>(drId: number | undefined, path: string) {
 
 export function StaffPage() {
   const drId = useCurrentDr()?.current?.id;
+  // Who can sign in is access, which only an Admin changes.
+  const { isAdmin } = useAuth();
   const lookups = [useLookup<Options>(drId, 'roster/options'), useLookup<Row[]>(drId, 'hotels'), useLookup<Row[]>(drId, 'vehicles')] as const;
   const options = lookups[0].data;
   const hotels = lookups[1].data ?? [];
@@ -29,28 +34,37 @@ export function StaffPage() {
   const vehicleChoices = vehicles.map((v) => ({ value: String(v.id), label: `${v.make} ${v.model} (${v.plateNumber})` }));
   const nameOf = (list: Named[] | undefined, code: unknown) => list?.find((v) => v.code === code)?.name ?? String(code ?? '');
   const labelOf = (list: { value: string; label: string }[], id: unknown) => list.find((c) => c.value === String(id))?.label ?? '';
+  // Activity depends on the group and position on both, the same as when issuing. A saved value stays listed even if it no longer fits.
+  const gapList = (field: 'activities' | 'positions') => (form: Record<string, unknown>) => {
+    if (!options) return [];
+    const current = String(form[field === 'activities' ? 'activityCode' : 'positionCode'] ?? '');
+    const offered = gapChoices(options, String(form.groupCode ?? ''), String(form.activityCode ?? ''), String(form.positionCode ?? ''))[field];
+    const kept = current && !offered.some((v) => v.code === current) ? options[field].filter((v) => v.code === current) : [];
+    return choices([...offered, ...kept]);
+  };
   // The grid keeps each row's values as first worked out, so wait for the names they are made from.
   if (drId !== undefined && lookups.some((l) => l.isLoading)) return <Spinner label="Loading staff..." />;
   return (
     <RecordPage
       title="Staff" noun="person" path="roster" icon={<PeopleRegular />}
       name={(r) => `${r.firstName} ${r.lastName}`}
-      blank={() => ({ firstName: '', lastName: '', memberNumber: '', email: '', phone: '', groupCode: '', activityCode: '', positionCode: '', personnelClassCode: '', staffingCategoryCode: '', arrivedOn: today(), departedOn: null, hotelId: null, vehicleId: null })}
+      blank={() => ({ firstName: '', lastName: '', memberNumber: '', email: '', phone: '', groupCode: '', activityCode: '', positionCode: '', personnelClassCode: '', staffingCategoryCode: '', arrivedOn: today(), departedOn: null, hotelId: null, vehicleId: null, canSignIn: false })}
       fields={[
         { key: 'firstName', label: 'First name', required: true, max: 100 },
         { key: 'lastName', label: 'Last name', required: true, max: 100 },
         { key: 'memberNumber', label: 'Member number', max: 20 },
         { key: 'email', label: 'Email', max: 256 },
         { key: 'phone', label: 'Phone', max: 30 },
-        { key: 'groupCode', label: 'Group', type: 'choice', choices: choices(options?.groups) },
-        { key: 'activityCode', label: 'Activity', type: 'choice', choices: choices(options?.activities) },
-        { key: 'positionCode', label: 'Position', type: 'choice', choices: choices(options?.positions) },
+        { key: 'groupCode', label: 'Group', type: 'choice', choices: choices(options?.groups), clears: ['activityCode', 'positionCode'] },
+        { key: 'activityCode', label: 'Activity', type: 'choice', choices: gapList('activities'), clears: ['positionCode'], needs: 'groupCode' },
+        { key: 'positionCode', label: 'Position', type: 'choice', choices: gapList('positions'), needs: 'groupCode' },
         { key: 'personnelClassCode', label: 'Personnel class', type: 'choice', choices: choices(options?.classes) },
         { key: 'staffingCategoryCode', label: 'Staffing category', type: 'choice', choices: choices(options?.categories) },
         { key: 'arrivedOn', label: 'Arrived', type: 'date' },
         { key: 'departedOn', label: 'Departed', type: 'date' },
         { key: 'hotelId', label: 'Hotel', type: 'choice', numeric: true, choices: hotelChoices },
         { key: 'vehicleId', label: 'Vehicle', type: 'choice', numeric: true, choices: vehicleChoices },
+        ...(isAdmin ? [{ key: 'canSignIn', label: 'Can sign in to this DR (needs their email)', type: 'check' as const }] : []),
       ]}
       columns={[
         { id: 'name', accessorFn: (r) => `${r.lastName}, ${r.firstName}`, header: 'Name' },
@@ -65,6 +79,7 @@ export function StaffPage() {
         column('arrivedOn', 'Arrived'),
         column('departedOn', 'Departed'),
         column('itemsOut', 'Items out'),
+        yesNo('canSignIn', 'Signs in'),
       ]}
     />
   );

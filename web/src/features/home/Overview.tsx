@@ -1,0 +1,59 @@
+import { Button, Card, MessageBar, MessageBarBody, Spinner, Subtitle1, Subtitle2, Text } from '@fluentui/react-components';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { apiClient } from '../../api/client';
+import { DisasterResponseStatusPill } from '../../components/Pills';
+import type { DisasterResponseStatus } from '../../api/types';
+import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
+
+interface DrSummary { id: number; drNumber: string; name: string; status: DisasterResponseStatus; items: number; inStock: number; issued: number; onTheWay: number; missing: number; staffOnSite: number }
+interface WarehouseSummary { id: number; name: string; city: string; state: string; inStock: number; cases: number; outbound: number }
+export interface OverviewData { disasterResponses: DrSummary[]; warehouses: WarehouseSummary[] }
+
+const cards = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))', gap: 12 } as const;
+
+function Figures({ of }: { of: [string, number][] }) {
+  return (
+    <dl style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '2px 12px', margin: 0 }}>
+      {of.map(([label, value]) => [<dt key={label}>{label}</dt>, <dd key={`${label}-n`} style={{ margin: 0, textAlign: 'right' }}><strong>{value}</strong></dd>])}
+    </dl>
+  );
+}
+
+/** The dashboard: every Disaster Response the user may see with its figures, and the warehouses for the center's staff. */
+export function Overview() {
+  const overview = useQuery({ queryKey: ['overview'], queryFn: async () => (await apiClient.get<OverviewData>('/overview')).data });
+  const currentDr = useCurrentDr();
+  const navigate = useNavigate();
+  if (overview.isLoading) return <Spinner label="Loading the dashboard..." />;
+  if (!overview.data) return <MessageBar intent="error"><MessageBarBody>Couldn't load the dashboard. Is the API running?</MessageBarBody></MessageBar>;
+  const { disasterResponses = [], warehouses = [] } = overview.data;
+  const open = (id: number) => { currentDr?.select(id); navigate('/inventory'); };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {disasterResponses.length > 0 && <Subtitle1 as="h2">Disaster Responses</Subtitle1>}
+      <div style={cards}>
+        {disasterResponses.map((d) => (
+          <Card key={d.id} role="group" aria-label={`DR ${d.drNumber}`}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <Subtitle2>{d.drNumber} {d.name}</Subtitle2>
+              <DisasterResponseStatusPill status={d.status} />
+            </div>
+            <Figures of={[['Equipment', d.items], ['In stock', d.inStock], ['Issued', d.issued], ['Shipments on the way', d.onTheWay], ['Missing', d.missing], ['Staff on site', d.staffOnSite]]} />
+            <div><Button size="small" aria-label={`Open the inventory of DR ${d.drNumber}`} onClick={() => open(d.id)}>Open inventory</Button></div>
+          </Card>
+        ))}
+      </div>
+      {warehouses.length > 0 && <Subtitle1 as="h2">Warehouses</Subtitle1>}
+      <div style={cards}>
+        {warehouses.map((w) => (
+          <Card key={w.id} role="group" aria-label={w.name}>
+            <Subtitle2>{w.name}</Subtitle2>
+            <Text>{[w.city, w.state].filter(Boolean).join(', ')}</Text>
+            <Figures of={[['Items in stock', w.inStock], ['Cases in stock', w.cases], ['Shipments going out', w.outbound]]} />
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

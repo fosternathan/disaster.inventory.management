@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Dims.Api.Controllers;
 using Dims.Application.Dtos;
 using Dims.Domain.Enums;
@@ -31,6 +32,27 @@ public class ShipperImportTests
         new("IMP-BOX-1", null, null, "SN-IMP-2", "DELL LATITUDE E5470"),
         new("IMP-BOX-1", null, null, null, "PACKING SLIP"),
     ];
+
+    // Scenario 176 in docs/test-scenarios.md.
+    [Fact]
+    public async Task Scenario_176_a_shipment_exports_a_file_that_the_import_reads()
+    {
+        var (db, _) = await SeededAsync();
+        var current = new TestCurrentUser(AppRole.Admin);
+        var shipment = await db.Shipments.Include(s => s.Cases).Where(s => s.Cases.Count > 0).OrderBy(s => s.Id).FirstAsync();
+        var shipments = new ShipmentsController(db, new DrAccessScope(db, current), current, NullLogger<ShipmentsController>.Instance);
+
+        var file = Assert.IsType<FileContentResult>(await shipments.ShipperFile(shipment.DisasterResponseId, shipment.Id, default));
+        var lines = System.Text.Encoding.UTF8.GetString(file.FileContents).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal("CaseNumber,TrackingNumber,ItemNumber,SerialNumber,Description", lines[0]);
+        Assert.True(lines.Length > shipment.Cases.Count);
+        // Read into a DR without these numbers, every line is understood with no mapping.
+        var other = await db.DisasterResponses.Where(d => d.DrNumber == "301-26").Select(d => d.Id).SingleAsync();
+        var parsed = lines.Skip(1).Select(l => l.Split(',')).Select(c => new ShipperLineDto(c[0], c[1], c[2], c[3], c[4])).ToList();
+        var preview = (await Import(db).Preview(other, new ShipperPreviewRequest(parsed), default)).Value!;
+        Assert.Empty(preview.Unmapped);
+    }
 
     [Fact]
     public async Task Scenario_165_a_shipper_file_becomes_the_cases_to_expect_and_left_out_lines_are_counted()

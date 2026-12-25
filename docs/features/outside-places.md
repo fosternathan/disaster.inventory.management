@@ -13,3 +13,7 @@ Sending equipment to a chapter, a vendor (such as Microsoft) or anywhere else ou
 - `POST /api/outside-places/{id}/return-to-dr`
 
 Returns recorded before this change stay in the `VendorReturns` table; there is no screen for them.
+
+## Who to reach
+
+Each place keeps a contact name, phone number and email, set when adding it or with its Edit button.

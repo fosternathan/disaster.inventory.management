@@ -180,6 +180,18 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 165 | A shipper file becomes the cases to expect; left out lines are counted | `ShipperImportTests`, `shipperImport.test.tsx`, `import.spec.ts` |
 | 166 | Unknown descriptions and bad lines are reported; the center says what they are | `ShipperImportTests`, `shipperImport.test.tsx` |
 | 167 | A number already in the DR is reported; another DR's import is hidden | `ShipperImportTests` |
+| 168 | A DR has an email address; a bad one is refused | `DrStaffTests`, `DisasterResponseFormDialog.test.tsx`, `disaster-responses.spec.ts` |
+| 169 | Adding a user to a DR adds them to its staff, once | `DrStaffTests`, `disaster-responses.spec.ts` |
+| 170 | Only an Admin gives a staff person sign-in access | `DrStaffTests`, `staffing.test.tsx`, `disaster-responses.spec.ts` |
+| 171 | Group, Activity and Position cascade on the staff form; a mismatch is refused | `DrStaffTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 172 | The long edit screens keep their buttons on screen | `home.spec.ts` |
+| 173 | Home: an Admin and the center see every DR and the warehouses | `OverviewTests`, `HomePage.test.tsx`, `home.spec.ts` |
+| 174 | Home: a DR user sees only their own DR and no warehouse | `OverviewTests` |
+| 175 | An outside place keeps a contact name, phone and email | `OverviewTests`, `outside.test.tsx`, `outside.spec.ts` |
+| 176 | A shipment exports a shipper file that the import reads | `ShipperImportTests`, `import.spec.ts` |
+| 177 | Locations are a tree of DRs and places on no DR | `locationTree.test.ts`, `home.spec.ts` |
+| 178 | Items are added to and removed from a case on the Inventory screen | `CaseDialog.test.tsx`, `cases.spec.ts` |
+| 179 | The DR report lists equipment on hand and staff start and end dates, and keeps notes | `OverviewTests`, `reports.test.tsx`, `reports.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

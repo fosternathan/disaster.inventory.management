@@ -39,6 +39,8 @@ public class ShipperImportController(IApplicationDbContext db, IDrAccessScope sc
 
         var mappings = (await Db.ImportMappings.AsNoTracking().Include(m => m.ItemType).ToListAsync(ct))
             .ToDictionary(m => m.Description, StringComparer.OrdinalIgnoreCase);
+        // A file this app wrote names the item type itself, which needs no mapping.
+        var byName = (await Db.ItemTypes.AsNoTracking().Where(t => t.IsActive).ToListAsync(ct)).ToDictionary(t => t.Name, StringComparer.OrdinalIgnoreCase);
         var unmapped = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         var problems = new List<string>();
         var skipped = 0;
@@ -50,16 +52,21 @@ public class ShipperImportController(IApplicationDbContext db, IDrAccessScope sc
             // An item the shipper did not number is known by its serial number.
             var number = Clean(line.ItemNumber) is { Length: > 0 } given ? given : serial;
             var at = i + 2; // the header is line 1
-            if (!mappings.TryGetValue(description, out var mapping))
+            ItemType? type = null;
+            if (mappings.TryGetValue(description, out var mapping))
+            {
+                if (mapping.ItemType is null) { skipped++; continue; }
+                type = mapping.ItemType;
+            }
+            else if (!byName.TryGetValue(description, out type))
             {
                 if (description.Length == 0) problems.Add($"Line {at} has no description.");
                 else unmapped.Add(description);
                 continue;
             }
-            if (mapping.ItemType is null) { skipped++; continue; }
             if (caseNumber.Length == 0) problems.Add($"Line {at} has no case number.");
             else if (number.Length == 0) problems.Add($"Line {at} has no item or serial number.");
-            else mapped.Add((at, caseNumber, Clean(line.TrackingNumber), number, serial, mapping.ItemType));
+            else mapped.Add((at, caseNumber, Clean(line.TrackingNumber), number, serial, type));
         }
 
         var cases = new List<ExpectedCaseDto>();

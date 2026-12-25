@@ -22,3 +22,28 @@ body {
   scrollbar-gutter: stable;
   padding-right: 12px;
 }
+
+/* Long edit forms: as many columns as fit, so the dialog is short on a wide screen and one column on a phone. */
+.form-grid.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 8px 12px;
+  align-content: start;
+  align-items: start;
+}
+.form-grid .fui-Field,
+.form-grid .fui-Combobox,
+.form-grid .fui-Input {
+  min-width: 0;
+}
+.form-grid > .full {
+  grid-column: 1 / -1;
+}
+.form-grid > .wide {
+  grid-column: span 2;
+}
+@media (max-width: 480px) {
+  .form-grid > .wide {
+    grid-column: auto;
+  }
+}

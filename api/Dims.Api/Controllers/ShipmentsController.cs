@@ -393,6 +393,40 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         return File(PackingListDocument.Create(list), "application/pdf", $"packing-list-{dr.DrNumber}-{shipment.Id}.pdf");
     }
 
+    /// <summary>
+    /// The shipment as a shipper file, in the columns the import reads: a line for each case, then one for each thing in it.
+    /// </summary>
+    [HttpGet("{id:int}/shipper-file")]
+    public async Task<IActionResult> ShipperFile(int drId, int id, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        var shipment = await Loaded(drId).AsNoTracking().AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (shipment is null) return NotFound();
+        var detail = await CurrentDetailAsync(shipment, drId, ct);
+        var itemIds = detail.Cases.SelectMany(c => c.Items.Select(i => i.ItemId).Append(c.CaseItemId)).ToList();
+        var items = await Db.InventoryItems.AsNoTracking().Where(i => itemIds.Contains(i.Id))
+            .Select(i => new { i.Id, i.SerialNumber, Type = i.ItemType!.Name }).ToDictionaryAsync(i => i.Id, ct);
+        var number = await Db.DisasterResponses.AsNoTracking().Where(d => d.Id == drId).Select(d => d.DrNumber).FirstAsync(ct);
+
+        var text = new System.Text.StringBuilder("CaseNumber,TrackingNumber,ItemNumber,SerialNumber,Description\r\n");
+        void Line(params string?[] cells) => text.AppendJoin(',', cells.Select(Cell)).Append("\r\n");
+        foreach (var c in detail.Cases)
+        {
+            Line(c.CaseItemNumber, c.TrackingNumber, c.CaseItemNumber, items.GetValueOrDefault(c.CaseItemId)?.SerialNumber, items.GetValueOrDefault(c.CaseItemId)?.Type);
+            foreach (var item in c.Items)
+                Line(c.CaseItemNumber, "", item.ItemNumber, items.GetValueOrDefault(item.ItemId)?.SerialNumber, items.GetValueOrDefault(item.ItemId)?.Type);
+        }
+        return File(System.Text.Encoding.UTF8.GetBytes(text.ToString()), "text/csv", $"shipper-file-{number}-{shipment.Id}.csv");
+    }
+
+    private static string Cell(string? value)
+    {
+        var text = value ?? "";
+        // A spreadsheet would run a cell that starts like a formula.
+        if (text.Length > 0 && "=+-@".Contains(text[0])) text = "'" + text;
+        return text.IndexOfAny([',', '"', '\r', '\n']) < 0 ? text : $"\"{text.Replace("\"", "\"\"")}\"";
+    }
+
     /// <summary>Cancels a shipment that has not shipped. The cases stay where they are.</summary>
     [HttpDelete("{id:int}")]
     [Authorize(Policy = Policies.CanEditEquipment)]

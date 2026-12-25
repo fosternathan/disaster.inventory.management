@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Spinner, Textarea, Tooltip,
 } from '@fluentui/react-components';
-import { AddRegular, BuildingRegular, DeleteRegular, EditRegular } from '@fluentui/react-icons';
+import { AddRegular, BuildingRegular, ChevronDownRegular, ChevronRightRegular, DeleteRegular, EditRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
 import { PageHeader } from '../../components/PageHeader';
@@ -13,6 +13,7 @@ import { getErrorMessage } from '../../api/errors';
 import type { Location, UpsertLocation } from '../../api/types';
 import { useDeleteLocation, useLocations, useSaveLocation, useWarehouseAccess } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
+import { locationTree, type LocationNode } from './locationTree';
 import { Option } from '@fluentui/react-components';
 
 const EMPTY: UpsertLocation = { code: '', name: '', isSite: true, addressLine1: '', city: '', state: '', zipCode: '', notes: '', parentLocationId: null, dateOpened: null, dateClosed: null };
@@ -28,31 +29,43 @@ function toForm(l: Location): UpsertLocation {
 export function LocationsPage() {
   const { dr, notice } = useRequiredDr();
   const { canEditEquipment, isAdmin } = useAuth();
-  const { data, isLoading, isError, dataUpdatedAt, isFetching } = useLocations(dr?.id);
+  const { data, isLoading, isError, dataUpdatedAt, isFetching } = useLocations(dr?.id, true, isAdmin);
   const [editing, setEditing] = useState<{ id?: number; form: UpsertLocation; national?: boolean } | null>(null);
   const [deleting, setDeleting] = useState<Location | null>(null);
-  const save = useSaveLocation(dr?.id ?? 0);
-  const remove = useDeleteLocation(dr?.id ?? 0);
+  // A location is saved and deleted under its own DR, which for an Admin may not be the one chosen.
+  const save = useSaveLocation((editing?.id === undefined ? undefined : data?.find((l) => l.id === editing.id)?.disasterResponseId) ?? dr?.id ?? 0);
+  const remove = useDeleteLocation(deleting?.disasterResponseId ?? dr?.id ?? 0);
 
   // Warehouse details are shown and managed by Admins and, while their role has it switched on, Logistics Fulfillment.
   const warehouse = useWarehouseAccess().data?.allowed ?? false;
   // An Admin can change every location; everyone else this DR's own, plus the national ones with warehouse access.
   const canChange = (l: Location) => isAdmin || (l.disasterResponseId === null ? warehouse : l.disasterResponseId === dr?.id);
 
-  const columns: ColumnDef<Location>[] = [
-    { id: 'dr', accessorFn: (l) => l.drNumber ?? 'All DRs', header: 'DR' },
+  const columns: ColumnDef<LocationNode>[] = [
+    {
+      id: 'name', accessorFn: (l) => l.name, header: 'Location',
+      cell: ({ row }) => (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, paddingLeft: row.depth * 24, fontWeight: row.original.group ? 600 : undefined }}>
+          {row.getCanExpand() && (
+            <Button appearance="subtle" size="small" aria-expanded={row.getIsExpanded()} icon={row.getIsExpanded() ? <ChevronDownRegular /> : <ChevronRightRegular />}
+              aria-label={`${row.getIsExpanded() ? 'Hide' : 'Show'} the locations in ${row.original.name}`} onClick={row.getToggleExpandedHandler()} />
+          )}
+          {row.original.name}
+        </span>
+      ),
+    },
     { id: 'code', accessorFn: (l) => l.code, header: 'Code' },
-    { id: 'name', accessorFn: (l) => l.name, header: 'Name' },
+    { id: 'dr', accessorFn: (l) => (l.group ? '' : l.drNumber ?? (l.isLogisticsCenter ? 'All DRs' : 'Not on a DR')), header: 'DR' },
     { id: 'parent', accessorFn: (l) => l.parentName ?? '', header: 'Inside' },
     { id: 'address', accessorFn: (l) => [l.city, l.state].filter(Boolean).join(', '), header: 'City' },
-    { id: 'kind', accessorFn: (l) => (warehouse && l.isLogisticsCenter ? 'Logistics center' : l.disasterResponseId === null ? 'National location' : l.isSite ? 'Site' : 'Storage spot'), header: 'Kind' },
-    ...(warehouse ? [{ id: 'warehouse', accessorFn: (l: Location) => (l.isLogisticsCenter ? 'Yes' : ''), header: 'Warehouse' } satisfies ColumnDef<Location>] : []),
+    { id: 'kind', accessorFn: (l) => (l.group ? '' : warehouse && l.isLogisticsCenter ? 'Logistics center' : l.disasterResponseId === null ? 'National location' : l.isSite ? 'Site' : 'Storage spot'), header: 'Kind' },
+    ...(warehouse ? [{ id: 'warehouse', accessorFn: (l: LocationNode) => (l.isLogisticsCenter && !l.group ? 'Yes' : ''), header: 'Warehouse' } satisfies ColumnDef<LocationNode>] : []),
     { id: 'items', accessorFn: (l) => l.itemCount, header: 'Items', enableColumnFilter: false },
     { id: 'closed', accessorFn: (l) => l.dateClosed ?? '', header: 'Closed', enableColumnFilter: false },
     ...(canEditEquipment
       ? [{
           id: 'actions', size: 100, header: '', enableSorting: false, enableColumnFilter: false,
-          cell: ({ row }) => !canChange(row.original) ? null : (
+          cell: ({ row }) => row.original.group || !canChange(row.original) ? null : (
             <div style={{ display: 'flex', gap: 4 }}>
               <Tooltip content={`Edit ${row.original.name}`} relationship="label">
                 <Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); setEditing({ id: row.original.id, form: toForm(row.original), national: row.original.disasterResponseId === null }); }} />
@@ -64,7 +77,7 @@ export function LocationsPage() {
               )}
             </div>
           ),
-        } satisfies ColumnDef<Location>]
+        } satisfies ColumnDef<LocationNode>]
       : []),
   ];
 
@@ -90,7 +103,7 @@ export function LocationsPage() {
       {notice}
       {isLoading && <Spinner label="Loading locations..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load locations. Is the API running?</MessageBarBody></MessageBar>}
-      {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={data} columns={columns} getRowId={(l) => String(l.id)} initialSorting={[{ id: 'code', desc: false }]} gridId="locations" fitToColumnSizes exportFileName="locations.csv" />}
+      {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={locationTree(data)} getSubRows={(l) => l.children} columns={columns} getRowId={(l) => String(l.id)} initialSorting={[]} gridId="location-tree" fitToColumnSizes exportFileName="locations.csv" />}
 
       <Dialog open={!!editing} onOpenChange={(_, d) => !d.open && setEditing(null)}>
         <DialogSurface style={{ width: 'min(640px, 95vw)', maxWidth: 'min(640px, 95vw)' }}>

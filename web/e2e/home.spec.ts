@@ -1,0 +1,42 @@
+import { expect, test } from '@playwright/test';
+import { actAs, api } from './helpers';
+
+// Scenarios 173, 174, 177 and 172 in docs/test-scenarios.md.
+test('the home dashboard lists DRs and warehouses, and locations are a tree', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await actAs(page, 'Admin');
+  await page.goto('/');
+  await expect(page.getByRole('group', { name: 'DR 466-22' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Warehouses' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/home-dashboard.png' });
+
+  await page.getByRole('button', { name: 'Open the inventory of DR 466-22' }).click();
+  await expect(page).toHaveURL(/inventory/);
+  await page.goto('/locations');
+  await expect(page.getByText('Not on a DR').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Hide the locations in DR 466-22/ })).toBeVisible();
+});
+
+test('a DR user has no warehouses on the dashboard', async ({ request }) => {
+  const overview = (await (await api(request, 'DrUser').get('/overview')).json()) as { warehouses: unknown[] };
+  expect(overview.warehouses).toEqual([]);
+});
+
+// The long edit screens keep their buttons on a short window.
+for (const [width, height] of [[1366, 650], [375, 740]]) {
+  test(`edit screens fit a ${width} by ${height} window`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await actAs(page, 'Admin');
+    for (const [path, open] of [['/inventory', 'New item'], ['/disaster-responses', 'New Disaster Response'], ['/staff', 'New person']]) {
+      await page.goto(path);
+      if (path !== '/disaster-responses') {
+        await page.getByRole('combobox', { name: 'Disaster Response' }).click();
+        await page.getByRole('option', { name: /466-22/ }).click();
+      }
+      await page.getByRole('button', { name: open }).click();
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Save' })).toBeInViewport();
+      await page.screenshot({ path: `test-results/dialog${path.replace('/', '-')}-${width}.png` });
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    }
+  });
+}

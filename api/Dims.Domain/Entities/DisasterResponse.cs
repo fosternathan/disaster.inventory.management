@@ -29,6 +29,10 @@ public class DisasterResponse : AuditableEntity
     public string LocationState { get; set; } = string.Empty;
     public string LocationZip { get; set; } = string.Empty;
     public string IncomingFax { get; set; } = string.Empty;
+    /// <summary>Notes kept with the equipment and staff report.</summary>
+    public string ReportNotes { get; set; } = string.Empty;
+    /// <summary>The Disaster Response's own email address.</summary>
+    public string Email { get; set; } = string.Empty;
 
     /// <summary>Users (by sign-in email) who can see and work on this DR's equipment. A user can be assigned to several DRs.</summary>
     public List<DisasterResponseUser> Users { get; set; } = [];

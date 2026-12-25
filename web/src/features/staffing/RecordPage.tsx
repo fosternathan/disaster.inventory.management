@@ -19,7 +19,12 @@ export interface FieldSpec {
   type?: 'text' | 'date' | 'check' | 'long' | 'choice';
   required?: boolean;
   max?: number;
-  choices?: Choice[];
+  /** A list, or one worked out from the rest of the form (cascading choices). */
+  choices?: Choice[] | ((form: Record<string, unknown>) => Choice[]);
+  /** Fields emptied when this one changes, because their choices depend on it. */
+  clears?: string[];
+  /** Fields that must be filled in before this one can be chosen. */
+  needs?: string;
   /** A choice saved as a number (a hotel or vehicle id). */
   numeric?: boolean;
 }
@@ -49,25 +54,31 @@ function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | 
     },
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ['staffing', drId] }); onClose(); },
   });
-  const set = (key: string, value: unknown) => setForm((f) => ({ ...f, [key]: value }));
+  const set = (key: string, value: unknown) => setForm((f) => {
+    const next: Record<string, unknown> = { ...f, [key]: value };
+    if (f[key] !== value) for (const other of props.fields.find((s) => s.key === key)?.clears ?? []) next[other] = '';
+    return next;
+  });
   const ready = props.fields.every((f) => !f.required || String(form[f.key] ?? '').trim() !== '');
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && onClose()}>
-      <DialogSurface style={{ maxWidth: 'min(560px, 95vw)' }}>
+      <DialogSurface style={{ width: 'min(820px, 95vw)', maxWidth: 'min(820px, 95vw)' }}>
         <DialogBody>
           <ThemedDialogTitle>{row ? `Edit ${props.name(row)}` : `New ${props.noun}`}</ThemedDialogTitle>
-          <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {save.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
+          <DialogContent className="form-grid">
+            {save.isError && <MessageBar intent="error" layout="multiline" className="full"><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
             {props.fields.map((f) => {
               const text = String(form[f.key] ?? '');
-              if (f.type === 'check') return <Checkbox key={f.key} label={f.label} checked={Boolean(form[f.key])} onChange={(_, d) => set(f.key, Boolean(d.checked))} />;
+              const choices = typeof f.choices === 'function' ? f.choices(form) : f.choices ?? [];
+              if (f.type === 'check') return <Checkbox key={f.key} className="full" label={f.label} checked={Boolean(form[f.key])} onChange={(_, d) => set(f.key, Boolean(d.checked))} />;
               return (
-                <Field key={f.key} label={f.label} required={f.required}>
+                <Field key={f.key} label={f.label} required={f.required} className={f.type === 'long' ? 'full' : undefined}>
                   {f.type === 'choice' ? (
-                    <Dropdown value={f.choices?.find((c) => c.value === text)?.label ?? ''} selectedOptions={[text]}
+                    <Dropdown value={choices.find((c) => c.value === text)?.label ?? ''} selectedOptions={[text]}
+                      disabled={f.needs !== undefined && !form[f.needs]}
                       onOptionSelect={(_, d) => set(f.key, !d.optionValue ? (f.numeric ? null : '') : f.numeric ? Number(d.optionValue) : d.optionValue)}>
                       <Option key="none" value="" text="None">None</Option>
-                      {(f.choices ?? []).map((c) => <Option key={c.value} value={c.value} text={c.label}>{c.label}</Option>)}
+                      {choices.map((c) => <Option key={c.value} value={c.value} text={c.label}>{c.label}</Option>)}
                     </Dropdown>
                   ) : f.type === 'long' ? (
                     <Textarea value={text} rows={6} maxLength={f.max} resize="vertical" onChange={(_, d) => set(f.key, d.value)} />

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+using Dims.Api.Auth;
 using Dims.Application.Abstractions;
 using Dims.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +10,10 @@ namespace Dims.Api.Controllers;
 public record ReportTableDto(string Title, List<string> Columns, List<List<string>> Rows);
 
 public record ReportCountDto(string Name, int Count);
+
+public record SummaryReportDto(string Notes, ReportTableDto Equipment, ReportTableDto Staff);
+
+public record ReportNotesDto(string? Notes);
 
 public record DashboardDto(List<ReportCountDto> ByStatus, List<ReportCountDto> ByLocation, int StaffOnSite, int ItemsOut, int ShipmentsOnTheWay);
 
@@ -39,6 +45,44 @@ public class ReportsController(IApplicationDbContext db, IDrAccessScope scope, I
             await Db.Staff.CountAsync(s => s.DisasterResponseId == drId && s.IsActive, ct),
             await Db.IssueRecords.CountAsync(r => r.DisasterResponseId == drId && r.ReturnedAtUtc == null && !r.Item!.NationalControl, ct),
             await Db.Shipments.CountAsync(s => s.DisasterResponseId == drId && s.ShippedAtUtc != null && s.ReceivedAtUtc == null, ct));
+    }
+
+    /// <summary>Everything on hand and everyone who has been on the response, with the notes kept for this report.</summary>
+    [HttpGet("summary")]
+    public async Task<ActionResult<SummaryReportDto>> Summary(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var items = await Held(drId).OrderBy(i => i.ItemNumber).Select(i => new
+        {
+            i.ItemNumber,
+            Type = i.ItemType!.Name,
+            i.Description,
+            i.SerialNumber,
+            i.Status,
+            Location = i.Location != null ? i.Location.Name : "",
+            Case = i.ParentCase != null ? i.ParentCase.ItemNumber : "",
+        }).ToListAsync(ct);
+        var staff = await Db.Staff.AsNoTracking().Where(s => s.DisasterResponseId == drId).OrderBy(s => s.LastName).ThenBy(s => s.FirstName).ToListAsync(ct);
+        var notes = await Db.DisasterResponses.AsNoTracking().Where(d => d.Id == drId).Select(d => d.ReportNotes).FirstOrDefaultAsync(ct);
+        return new SummaryReportDto(notes ?? "",
+            Table("Equipment on hand", ["Item", "Type", "Description", "Serial number", "Status", "Location", "Case"],
+                items.Select(i => new[] { i.ItemNumber, i.Type, i.Description, i.SerialNumber, i.Status.ToString(), i.Location, i.Case })),
+            Table("Staff", ["Last name", "First name", "Member number", "Start date", "End date"],
+                staff.Select(s => new[] { s.LastName, s.FirstName, s.MemberNumber, s.ArrivedOn?.ToString("yyyy-MM-dd"), s.DepartedOn?.ToString("yyyy-MM-dd") })));
+    }
+
+    [HttpPut("summary/notes")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<IActionResult> SaveNotes(int drId, ReportNotesDto dto, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var notes = dto.Notes?.Trim() ?? string.Empty;
+        if (notes.Length > 4000) return BadRequest("The notes can be at most 4000 characters.");
+        var dr = await Db.DisasterResponses.FirstOrDefaultAsync(d => d.Id == drId, ct);
+        if (dr is null) return NotFound();
+        dr.ReportNotes = notes;
+        await Db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     [HttpGet("{key}")]

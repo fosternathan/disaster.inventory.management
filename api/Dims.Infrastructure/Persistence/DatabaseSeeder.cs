@@ -50,6 +50,7 @@ public static class DatabaseSeeder
         var tornado = new DisasterResponse
         {
             DrNumber = "466-22",
+            Email = "dr466-22@example.org",
             Name = "Sample Tornado Response",
             Status = DisasterResponseStatus.Open,
             StartDate = new DateOnly(2021, 12, 13),
@@ -59,6 +60,7 @@ public static class DatabaseSeeder
         var wildfire = new DisasterResponse
         {
             DrNumber = "512-27",
+            Email = "dr512-27@example.org",
             Name = "Sample Wildfire Response",
             Status = DisasterResponseStatus.Open,
             StartDate = new DateOnly(2026, 8, 3),
@@ -68,6 +70,7 @@ public static class DatabaseSeeder
         var flood = new DisasterResponse
         {
             DrNumber = "301-26",
+            Email = "dr301-26@example.org",
             Name = "Sample Flood Response",
             Status = DisasterResponseStatus.Closed,
             StartDate = new DateOnly(2025, 9, 1),

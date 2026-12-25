@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 
 export interface PlaceItem { id: number; itemNumber: string; description: string; drNumber: string }
-export interface OutsidePlace { id: number; code: string; name: string; addressLine1: string; city: string; state: string; zipCode: string; disasterResponseIds: number[]; items: PlaceItem[] }
-export interface CreatePlace { code: string; name: string; addressLine1: string; city: string; state: string; zipCode: string }
+export interface OutsidePlace { id: number; code: string; name: string; addressLine1: string; city: string; state: string; zipCode: string; disasterResponseIds: number[]; items: PlaceItem[]; contactName?: string; phone?: string; email?: string }
+export interface CreatePlace { code: string; name: string; addressLine1: string; city: string; state: string; zipCode: string; contactName: string; phone: string; email: string }
 
 export function usePlaces() {
   return useQuery({ queryKey: ['outside-places'], queryFn: async () => (await apiClient.get<OutsidePlace[]>('/outside-places')).data });
@@ -18,6 +18,11 @@ function useRefresh() {
 export function useAddPlace() {
   const onSuccess = useRefresh();
   return useMutation({ mutationFn: async (dto: CreatePlace) => (await apiClient.post<OutsidePlace>('/outside-places', dto)).data, onSuccess });
+}
+
+export function useUpdatePlace() {
+  const onSuccess = useRefresh();
+  return useMutation({ mutationFn: async ({ id, dto }: { id: number; dto: CreatePlace }) => { await apiClient.put(`/outside-places/${id}`, dto); }, onSuccess });
 }
 
 export function useSetListed() {

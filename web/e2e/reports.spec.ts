@@ -33,3 +33,15 @@ test.describe('Reports', () => {
     });
   }
 });
+
+// Scenario 179 in docs/test-scenarios.md.
+test('the DR report lists equipment and staff dates and keeps its notes', async ({ request }) => {
+  const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+  const base = `/disaster-responses/${drs.find((d) => d.drNumber === '466-22')!.id}`;
+  const notes = `E2E note ${Date.now()}`;
+  expect((await api(request).put(`${base}/reports/summary/notes`, { notes })).status()).toBe(204);
+  const summary = (await (await api(request).get(`${base}/reports/summary`)).json()) as { notes: string; equipment: { rows: string[][] }; staff: { columns: string[] } };
+  expect(summary.notes).toBe(notes);
+  expect(summary.equipment.rows.length).toBeGreaterThan(0);
+  expect(summary.staff.columns).toContain('End date');
+});

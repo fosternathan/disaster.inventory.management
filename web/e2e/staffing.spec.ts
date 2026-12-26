@@ -46,3 +46,12 @@ test('sending a SitRep needs an address and answers clearly', async ({ request }
   expect([200, 502]).toContain(sent.status());
   expect((await api(request, 'DrUser').post(`/disaster-responses/${dr.id}/sitreps/${reports[0].id}/email`, {})).status()).toBe(403);
 });
+
+// Scenario 171 in docs/test-scenarios.md.
+test('an activity from another group is refused', async ({ request }) => {
+  const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+  const base = `/disaster-responses/${drs.find((d) => d.drNumber === '466-22')!.id}`;
+  const person = { firstName: 'Gap', lastName: `E2E ${Date.now()}`, groupCode: 'MassCare' };
+  expect((await api(request).post(`${base}/roster`, { ...person, activityCode: 'Networking' })).status()).toBe(400);
+  expect((await api(request).post(`${base}/roster`, { ...person, activityCode: 'Feeding', positionCode: 'Manager' })).status()).toBe(200);
+});

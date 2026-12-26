@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useTerms } from '../app/brandingStore';
 import {
   flexRender,
   getCoreRowModel,
@@ -153,7 +154,8 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, init
   const columnWidth = (size: number) => `${(size / totalWidth) * 100}%`;
 
   const hideableColumns = table.getAllLeafColumns().filter((column) => column.getCanHide());
-  const columnLabel = (column: (typeof hideableColumns)[number]) => typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id;
+  const say = useTerms();
+  const columnLabel = (column: (typeof hideableColumns)[number]) => typeof column.columnDef.header === 'string' ? say(column.columnDef.header) : column.id;
   const visibleColumnIds = hideableColumns.filter((column) => column.getIsVisible()).map((column) => column.id);
 
   const shownRows = table.getRowModel().rows;
@@ -222,7 +224,7 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, init
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         {headerLines
                           ? <span style={{ whiteSpace: 'nowrap' }}>{headerLines[0]} <br />{headerLines[1]}</span>
-                          : flexRender(header.column.columnDef.header, header.getContext())}
+                          : typeof header.column.columnDef.header === 'string' ? say(header.column.columnDef.header) : flexRender(header.column.columnDef.header, header.getContext())}
                         {sorted && <span aria-label={`Sorted ${sorted === 'asc' ? 'ascending' : 'descending'}`}>{sorted === 'asc' ? '^' : 'v'}</span>}
                         {header.column.getCanFilter() && renderColumnFilter(header.column)}
                       </div>

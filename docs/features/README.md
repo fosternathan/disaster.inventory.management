@@ -8,6 +8,9 @@ One file per user-visible feature. Add the file, and its scenarios in [../test-s
 | Disaster Responses | Built | [disaster-responses.md](disaster-responses.md) |
 | Lookups | Built | [lookups.md](lookups.md) |
 | Settings and the header logo | Built | [settings-and-branding.md](settings-and-branding.md) |
+| Home dashboard for every DR and warehouse | Built | [home.md](home.md) |
+| Locations as a tree, shared between DRs | Built | [locations.md](locations.md), [locations-and-vendors.md](locations-and-vendors.md) |
+| Own names, words and colour per installation | Built | [customizing.md](customizing.md) |
 | Logs (audit and security) | Built | [logs.md](logs.md) |
 | Test and Training Data | Built | [test-and-training-data.md](test-and-training-data.md) |
 | Inventory, locations, vendors, counts | Built (phase 2) | [inventory.md](inventory.md), [locations-and-vendors.md](locations-and-vendors.md), [counts.md](counts.md) |

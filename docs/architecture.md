@@ -48,6 +48,17 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 | `api/missing-stock`, `.../confirmations` | Record where missing stock was found; the DR confirms it |
 | `api/outside-places` | List, add, list on a DR, bring equipment back |
 | `.../shipper-import` | `preview`, `mappings` |
+| `api/overview` | The home dashboard across DRs and warehouses |
+| `.../shipments/{id}/shipper-file`, `.../shipments/other-dr-destinations` | Export a shipper file; places on other DRs a case can be sent to |
+| `api/outside-places/{id}` (PUT) | Change a place and its contact |
+| `.../sitreps/{id}/email` | Send a situation report to the DR's addresses |
+| `.../counts/{id}/review` | What finishing a count will change |
+| `api/item-types/{id}/dashboard` | A type's dashboard colour and restock level |
+| `.../inventory/{id}/history`, `.../history/places`, `.../history/issues`, `.../inventory/{id}/notes` | An item's full record |
+| `api/notifications` | In-app notices and marking them read |
+| `.../reports/summary`, `.../reports/{key}/pdf` | The DR report with notes; any report as a PDF |
+| `api/roles`, `api/me/screens` | View, Add, Edit and Delete by screen; screens off the user's menu |
+| `api/branding`, `api/branding/customization` | Logo, names, words and colour |
 | `.../roster`, `.../hotels`, `.../vehicles`, `.../sitreps`, `.../reports` | Staffing screens and reports (not DR users or Logistics) |
 | `.../shipments` | List, get, `by-tracking`, create (send cases or expected cases), `warehouse-cases` (center staff), `ship-date`, `cases/{id}/tracking`, `ship`, `cases/{id}/receive`, `packing-list`, cancel; `.../cases`: list, get, new box, `lookup`, `candidates`, `contents`; `item-types/{id}/cases` and `/size` (Admin); `accessories` |
 

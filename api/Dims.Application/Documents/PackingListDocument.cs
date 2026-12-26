@@ -4,7 +4,7 @@ public record PackingListItem(string ItemNumber, string Description, string Seri
 
 public record PackingListCase(string CaseNumber, string Description, string TrackingNumber, List<PackingListItem> Items);
 
-public record PackingList(string DrNumber, string DrName, string From, string To, DateTime? ShippedAtUtc, bool WithMaintenance, List<PackingListCase> Cases);
+public record PackingList(string DrNumber, string DrName, string From, string To, DateTime? ShippedAtUtc, bool WithMaintenance, List<PackingListCase> Cases, string AppName = Branding.Customization.DefaultName);
 
 /// <summary>What is in each case of a shipment. With maintenance it also says what is wrong with anything being sent.</summary>
 public static class PackingListDocument
@@ -20,7 +20,7 @@ public static class PackingListDocument
         void NewPage()
         {
             pdf.AddPage();
-            pdf.Text(Left, 52, "Disaster Inventory Management System", 11, bold: true);
+            pdf.Text(Left, 52, list.AppName, 11, bold: true);
             pdf.Text(Left, 72, title, 15, bold: true);
             pdf.Text(Left, 90, $"DR NUMBER: {list.DrNumber}  {list.DrName}", 10);
             pdf.Text(Left, 104, $"From {list.From} to {list.To}{(list.ShippedAtUtc is { } day ? $", shipped {day:MM/dd/yyyy}" : "")}", 10);

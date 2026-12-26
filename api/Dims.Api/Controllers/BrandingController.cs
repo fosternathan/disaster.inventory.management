@@ -4,11 +4,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Dims.Api.Auth;
 using Dims.Application.Abstractions;
+using Dims.Application.Branding;
+using System.Text.Json;
 using Dims.Domain.Entities;
 
 namespace Dims.Api.Controllers;
 
-/// <summary>The logo shown in the header. Everyone signed in can read it; only an Admin can change it or go back to the default.</summary>
+/// <summary>The logo, names and colour of this installation. Everyone signed in can read them; only an Admin can change them.</summary>
 [ApiController]
 [Route("api/branding")]
 public partial class BrandingController(IApplicationDbContext db) : ControllerBase
@@ -16,7 +18,8 @@ public partial class BrandingController(IApplicationDbContext db) : ControllerBa
     /// <summary>Largest image accepted, in bytes (it is stored in the database and sent to every browser).</summary>
     public const int MaxLogoBytes = 256 * 1024;
 
-    public sealed record BrandingDto(string? LogoDataUrl);
+    public sealed record BrandingDto(string? LogoDataUrl, string AppName = "", string ShortName = "", string Color = "",
+        Dictionary<string, string>? Menu = null, List<TermDto>? Terms = null);
 
     public sealed record SetLogoDto(string? DataUrl);
 
@@ -25,7 +28,25 @@ public partial class BrandingController(IApplicationDbContext db) : ControllerBa
     public async Task<ActionResult<BrandingDto>> Get(CancellationToken ct)
     {
         var value = await db.AppSettings.AsNoTracking().Where(s => s.Key == AppSettingKeys.HeaderLogo).Select(s => s.Value).FirstOrDefaultAsync(ct);
-        return new BrandingDto(string.IsNullOrWhiteSpace(value) ? null : value);
+        var own = await Customization.ReadAsync(db, ct);
+        return new BrandingDto(string.IsNullOrWhiteSpace(value) ? null : value, own.AppName, own.ShortName, own.Color, own.Menu ?? [], own.Terms ?? []);
+    }
+
+    [HttpPut("customization")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<ActionResult<BrandingDto>> Customize(Customization dto, CancellationToken ct)
+    {
+        var own = dto.Cleaned();
+        if (own.Problem() is { } problem) return BadRequest(problem);
+        var setting = await db.AppSettings.FirstOrDefaultAsync(s => s.Key == AppSettingKeys.Customization, ct);
+        if (setting is null)
+        {
+            setting = new AppSetting { Key = AppSettingKeys.Customization, Description = "Names and colour (managed on the Settings page)." };
+            db.AppSettings.Add(setting);
+        }
+        setting.Value = JsonSerializer.Serialize(own);
+        await db.SaveChangesAsync(ct);
+        return await Get(ct);
     }
 
     [HttpPut("logo")]

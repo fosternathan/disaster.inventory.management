@@ -46,3 +46,12 @@ test.describe('Outside places', () => {
     });
   }
 });
+
+// Scenario 175 in docs/test-scenarios.md.
+test('an outside place keeps a contact name, phone and email', async ({ request }) => {
+  const code = `C${Date.now() % 1_000_000}`;
+  const contact = { contactName: 'Jo Bell', phone: '555-0100', email: 'jo@example.org' };
+  expect((await api(request, 'Logistics').post('/outside-places', { code, name: `E2E ${code}`, ...contact })).status()).toBe(201);
+  const places = (await (await api(request, 'Logistics').get('/outside-places')).json()) as { code: string }[];
+  expect(places.find((p) => p.code === code)).toMatchObject(contact);
+});

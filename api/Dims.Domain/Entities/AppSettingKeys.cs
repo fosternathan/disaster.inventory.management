@@ -15,6 +15,8 @@ public static class AppSettingKeys
     /// Header logo card and the branding endpoints, and never written to the audit log in full.
     /// </summary>
     public const string HeaderLogo = "HeaderLogo";
+    /// <summary>This installation's own names and colour, as JSON (managed on the Settings page).</summary>
+    public const string Customization = "Customization";
 
     public static readonly IReadOnlyList<(string Key, string DisplayName, string Description)> Known =
     [
@@ -31,7 +33,8 @@ public static class AppSettingKeys
     public static bool IsSecret(string key) => Secrets.Contains(key);
 
     /// <summary>The audit log records that these changed, but not the value (secrets, and the logo image).</summary>
-    public static bool IsValueHidden(string key) => IsSecret(key) || string.Equals(key, HeaderLogo, StringComparison.OrdinalIgnoreCase);
+    public static bool IsValueHidden(string key) => IsSecret(key) || string.Equals(key, HeaderLogo, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(key, Customization, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The friendly name shown on the Settings page; falls back to the key for an unknown setting.</summary>
     public static string DisplayNameFor(string key) =>

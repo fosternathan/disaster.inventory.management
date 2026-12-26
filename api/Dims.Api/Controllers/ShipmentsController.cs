@@ -430,7 +430,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var list = new PackingList(dr.DrNumber, dr.Name, detail.Shipment.FromName, detail.Shipment.ToName, shipment.ShippedAtUtc, fromDr,
             detail.Cases.Select(c => new PackingListCase(c.CaseItemNumber, c.Description, c.TrackingNumber,
                 c.Items.Select(i => new PackingListItem(i.ItemNumber, i.Description, items.GetValueOrDefault(i.ItemId)?.SerialNumber ?? "",
-                    items.GetValueOrDefault(i.ItemId)?.MaintenanceNote ?? "")).ToList())).ToList());
+                    items.GetValueOrDefault(i.ItemId)?.MaintenanceNote ?? "")).ToList())).ToList(), (await Dims.Application.Branding.Customization.ReadAsync(Db, ct)).Name);
         return File(PackingListDocument.Create(list), "application/pdf", $"packing-list-{dr.DrNumber}-{shipment.Id}.pdf");
     }
 

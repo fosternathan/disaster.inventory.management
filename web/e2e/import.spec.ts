@@ -28,3 +28,13 @@ test('a shipper file is previewed and becomes an expected shipment', async ({ pa
   const items = (await (await api(request).get(`/disaster-responses/${dr}/inventory`)).json()) as { itemNumber: string }[];
   expect(items.map((i) => i.itemNumber)).toContain(`I${stamp}-LT-1`);
 });
+
+// Scenario 176 in docs/test-scenarios.md.
+test('a shipment downloads as a shipper file in the columns the import reads', async ({ request }) => {
+  const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+  const base = `/disaster-responses/${drs.find((d) => d.drNumber === '466-22')!.id}`;
+  const shipments = (await (await api(request).get(`${base}/shipments`)).json()) as { id: number }[];
+  const file = await api(request).get(`${base}/shipments/${shipments[0].id}/shipper-file`);
+  expect(file.status()).toBe(200);
+  expect(await file.text()).toContain('CaseNumber,TrackingNumber,ItemNumber,SerialNumber,Description');
+});

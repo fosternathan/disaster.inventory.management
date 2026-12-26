@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ role: 'DrUser' as string }))
 
+vi.mock('./useMyScreens', () => ({ useCanSeeScreen: () => () => true }))
 vi.mock('../features/notifications/NotificationsBell', () => ({ NotificationsBell: () => null }))
 vi.mock('../offline/OfflineStatus', () => ({ OfflineStatus: () => null }))
 vi.mock('./BrandMark', () => ({ BrandMark: () => null }))

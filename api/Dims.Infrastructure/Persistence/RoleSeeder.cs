@@ -14,32 +14,28 @@ public static class RoleSeeder
     /// <summary>The built-in roles: name, description and the access each screen gets (screens not listed get None).</summary>
     public static IReadOnlyList<(string Name, string Description, IReadOnlyDictionary<string, string> Access)> BuiltInDefinitions()
     {
-        var admin = Screens.All.ToDictionary(s => s.Key, _ => AccessLevels.Edit);
+        var admin = Screens.All.ToDictionary(s => s.Key, _ => AccessLevels.Everything);
         var operational = new[]
         {
             "inventory", "shipping-receiving", "issue-return", "vendor-returns", "counts", "locations", "vendors",
             "staff", "vehicles", "hotels", "sitreps", "disaster-responses",
         };
-        var fullAccess = operational.ToDictionary(k => k, _ => AccessLevels.Edit);
+        var fullAccess = operational.ToDictionary(k => k, _ => AccessLevels.Everything);
         fullAccess["home"] = AccessLevels.View;
-        fullAccess["reports"] = AccessLevels.View;
+        fullAccess["reports"] = AccessLevels.Everything;
         fullAccess["lookups"] = AccessLevels.View;
         var viewer = operational.ToDictionary(k => k, _ => AccessLevels.View);
         viewer["home"] = AccessLevels.View;
         viewer["reports"] = AccessLevels.View;
         viewer["lookups"] = AccessLevels.View;
-        // Scoped field user: works the equipment screens for their assigned DRs. Phase 2 tightens this per screen.
-        var drUser = new Dictionary<string, string>
-        {
-            ["home"] = AccessLevels.View,
-            ["inventory"] = AccessLevels.Edit,
-            ["shipping-receiving"] = AccessLevels.Edit,
-            ["issue-return"] = AccessLevels.Edit,
-            ["counts"] = AccessLevels.Edit,
-        };
+        // Scoped field user: works the equipment screens for their assigned DRs.
+        var drUser = new[] { "inventory", "shipping-receiving", "issue-return", "counts", "locations", "vendors", "disaster-responses" }
+            .ToDictionary(k => k, _ => AccessLevels.Everything);
+        drUser["home"] = AccessLevels.View;
+        drUser["vendor-returns"] = AccessLevels.View;
 
-        // Logistics Fulfillment Center staff: the same equipment screens as a DR user, across every DR. Receiving is limited to the center by ReceivingRules.
-        var logistics = new Dictionary<string, string>(drUser) { ["vendor-returns"] = AccessLevels.Edit, ["locations"] = AccessLevels.View };
+        // Logistics Fulfillment Center staff: the same across every DR, and outside places.
+        var logistics = new Dictionary<string, string>(drUser) { ["vendor-returns"] = AccessLevels.Everything };
 
         return
         [

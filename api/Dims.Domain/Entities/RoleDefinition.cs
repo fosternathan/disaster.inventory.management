@@ -38,16 +38,29 @@ public class RoleScreenAccess : AuditableEntity
     public string Access { get; set; } = AccessLevels.None;
 }
 
-/// <summary>What a role may do on a screen: nothing, look only, or look and change.</summary>
+/// <summary>
+/// What a role may do on a screen: nothing, or any of View, Add, Edit and Delete (stored as a comma separated list; anything
+/// but nothing includes View). This only takes away from what the role can do by its nature; it never gives more.
+/// </summary>
 public static class AccessLevels
 {
     public const string None = "None";
     public const string View = "View";
+    public const string Add = "Add";
     public const string Edit = "Edit";
+    public const string Delete = "Delete";
+    public const string Everything = "View,Add,Edit,Delete";
 
-    public static readonly IReadOnlyList<string> All = [None, View, Edit];
+    public static readonly IReadOnlyList<string> All = [View, Add, Edit, Delete];
 
-    public static bool IsValid(string? value) => value is not null && All.Contains(value);
+    public static bool IsValid(string? value)
+    {
+        if (value == None) return true;
+        var parts = (value ?? string.Empty).Split(',');
+        return parts.Contains(View) && parts.All(All.Contains) && parts.Distinct().Count() == parts.Length;
+    }
+
+    public static bool Allows(string access, string permission) => access.Split(',').Contains(permission);
 }
 
 /// <summary>The screens the app has, in menu order. A role's access is set for each of these.</summary>

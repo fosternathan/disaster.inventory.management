@@ -14,7 +14,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 const string CorsPolicy = "Default";
 
-builder.Services.AddControllers(options => options.Filters.Add<DrUserAccessFilter>())
+builder.Services.AddControllers(options =>
+    {
+        options.Filters.Add<DrUserAccessFilter>();
+        options.Filters.Add<ScreenAccessFilter>();
+    })
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();

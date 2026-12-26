@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 
-export type AccessLevel = 'None' | 'View' | 'Edit';
+export type Permission = 'View' | 'Add' | 'Edit' | 'Delete';
+/** 'None', or the permissions held, comma separated; anything held includes View. */
+export type AccessLevel = string;
 
 /** What a role may do on each screen, keyed by screen key. */
 export type RoleAccess = Record<string, AccessLevel>;
@@ -31,7 +33,16 @@ export interface SaveRole {
   warehouseAccess?: boolean;
 }
 
-export const ACCESS_LEVELS: AccessLevel[] = ['None', 'View', 'Edit'];
+export const PERMISSIONS: Permission[] = ['View', 'Add', 'Edit', 'Delete'];
+
+export const holds = (access: AccessLevel | undefined, permission: Permission) => (access ?? 'None').split(',').includes(permission);
+
+/** The value after ticking or unticking one permission. Without View there is nothing; anything else brings View. */
+export function withPermission(access: AccessLevel | undefined, permission: Permission, on: boolean): AccessLevel {
+  if (!on && permission === 'View') return 'None';
+  const next = PERMISSIONS.filter((p) => (p === permission ? on : holds(access, p) || (on && p === 'View')));
+  return next.length ? next.join(',') : 'None';
+}
 
 const ROLES_KEY = 'app-roles';
 const SCREENS_KEY = 'app-role-screens';

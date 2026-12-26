@@ -28,10 +28,10 @@ public class RolesControllerTests
 
         Assert.Equal(5, db.RoleDefinitions.Count());
         var admin = Role(db, BuiltInRoles.Admin);
-        Assert.All(Screens.All, s => Assert.Equal(AccessLevels.Edit, admin.ScreenAccess.Single(a => a.ScreenKey == s.Key).Access));
-        Assert.Equal(AccessLevels.Edit, Role(db, BuiltInRoles.FullAccess).ScreenAccess.Single(a => a.ScreenKey == "inventory").Access);
+        Assert.All(Screens.All, s => Assert.Equal(AccessLevels.Everything, admin.ScreenAccess.Single(a => a.ScreenKey == s.Key).Access));
+        Assert.Equal(AccessLevels.Everything, Role(db, BuiltInRoles.FullAccess).ScreenAccess.Single(a => a.ScreenKey == "inventory").Access);
         Assert.Equal(AccessLevels.View, Role(db, BuiltInRoles.Viewer).ScreenAccess.Single(a => a.ScreenKey == "inventory").Access);
-        Assert.Equal(AccessLevels.Edit, Role(db, BuiltInRoles.DrUser).ScreenAccess.Single(a => a.ScreenKey == "shipping-receiving").Access);
+        Assert.Equal(AccessLevels.Everything, Role(db, BuiltInRoles.DrUser).ScreenAccess.Single(a => a.ScreenKey == "shipping-receiving").Access);
     }
 
     [Fact]
@@ -61,11 +61,11 @@ public class RolesControllerTests
         using var db = await Seeded();
 
         var created = Results.ValueOf(await Controller(db).Create(new RolesController.SaveRoleDto("Auditor", "Reads the books",
-            new Dictionary<string, string> { ["inventory"] = AccessLevels.View, ["reports"] = AccessLevels.Edit }), default));
+            new Dictionary<string, string> { ["inventory"] = AccessLevels.View, ["reports"] = "View,Edit" }), default));
 
         Assert.False(created.IsBuiltIn);
         Assert.Equal(AccessLevels.View, created.Access["inventory"]);
-        Assert.Equal(AccessLevels.Edit, created.Access["reports"]);
+        Assert.Equal("View,Edit", created.Access["reports"]);
         Assert.Equal(AccessLevels.None, created.Access["settings"]);
     }
 

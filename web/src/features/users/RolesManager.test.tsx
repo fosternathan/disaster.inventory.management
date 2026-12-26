@@ -31,7 +31,7 @@ import { RolesManager } from './RolesManager'
 
 const ADMIN = {
   id: 1, name: 'Admin', description: 'Everything', isBuiltIn: true, isProtected: true, peopleCount: 1,
-  access: { contracts: 'Edit', settings: 'Edit' },
+  access: { contracts: 'View,Add,Edit,Delete', settings: 'View,Add,Edit,Delete' },
 }
 const VIEWER = {
   id: 3, name: 'Viewer', description: 'Look only', isBuiltIn: true, isProtected: false, peopleCount: 0,
@@ -150,5 +150,21 @@ describe('RolesManager', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
 
     expect(mocks.update).toHaveBeenCalledWith({ id: 6, dto: expect.objectContaining({ warehouseAccess: false }) }, expect.anything())
+  })
+
+  // Scenario 192 in docs/test-scenarios.md.
+  it('ticks View along with Add, and unticking View removes everything', async () => {
+    const user = userEvent.setup()
+    mocks.roles = [VIEWER]
+    renderManager()
+
+    await user.click(screen.getByRole('button', { name: 'Edit Viewer' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Add on Settings' }))
+    expect(within(dialog).getByRole('checkbox', { name: 'View on Settings' })).toBeChecked()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'View on Contracts' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(mocks.update).toHaveBeenCalledWith({ id: 3, dto: expect.objectContaining({ access: { contracts: 'None', settings: 'View,Add' } }) }, expect.anything())
   })
 })

@@ -66,3 +66,23 @@ test('the bell lists notifications, and a note can be written on an item', async
   expect(((await (await api(request).get(`${path}/notes`)).json()) as { text: string }[]).map((n) => n.text)).toContain('Checked by the e2e run');
   expect((await api(request).get(`${path}/history/places`)).status()).toBe(200);
 });
+
+// Scenarios 192 and 193: what is ticked for a role holds at the API.
+test('unticking a permission refuses it for that role only', async ({ request }) => {
+  const roles = (await (await api(request).get('/roles')).json()) as { id: number; name: string; access: Record<string, string> }[];
+  const full = roles.find((r) => r.name === 'FullAccess')!;
+  const save = async (reports: string) => {
+    const put = await api(request).put(`/roles/${full.id}`, { access: { ...full.access, reports } });
+    expect(put.status()).toBe(200);
+  };
+  const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+  const path = `/disaster-responses/${drs.find((d) => d.drNumber === '466-22')!.id}/reports/summary`;
+  await save('None');
+  try {
+    expect((await api(request, 'FullAccess').get(path)).status()).toBe(403);
+    expect((await api(request).get(path)).status()).toBe(200);
+  } finally {
+    await save(full.access.reports);
+  }
+  expect((await api(request, 'FullAccess').get(path)).status()).toBe(200);
+});

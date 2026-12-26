@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
 }))
 
+vi.mock('./useMyScreens', () => ({ useCanSeeScreen: () => () => true }))
 vi.mock('../features/notifications/NotificationsBell', () => ({ NotificationsBell: () => null }))
 vi.mock('../offline/OfflineStatus', () => ({ OfflineStatus: () => null }))
 vi.mock('./BrandMark', () => ({ BrandMark: () => null }))

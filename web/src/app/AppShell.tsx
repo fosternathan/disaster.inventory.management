@@ -1,5 +1,6 @@
 import { OfflineStatus } from '../offline/OfflineStatus';
 import { NotificationsBell } from '../features/notifications/NotificationsBell';
+import { useCanSeeScreen } from './useMyScreens';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { MenuCheckedValueChangeData } from '@fluentui/react-components';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -377,6 +378,7 @@ export function AppShell() {
   }, [location.pathname]);
 
   const navGroups = NAV_ITEMS;
+  const canSee = useCanSeeScreen();
 
   const collapsed = !isMobile && !navOpen;
 
@@ -518,7 +520,7 @@ export function AppShell() {
           )}
           {(isEquipmentOnlyRole(user.role) ? scopedNav(user.role) : navGroups).map((group) => {
             const items = group.items.filter(
-              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || user.role !== 'Viewer'),
+              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || user.role !== 'Viewer') && canSee(item.to),
             );
             if (items.length === 0) return null;
             return (

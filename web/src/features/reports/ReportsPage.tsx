@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, Card, MessageBar, MessageBarBody, Option, Field, Spinner, Subtitle2, Text, Textarea, Title3 } from '@fluentui/react-components';
-import { DataPieRegular } from '@fluentui/react-icons';
+import { Button, Card, MessageBar, MessageBarBody, Option, Field, Spinner, Subtitle2, Text, Textarea, Title3, Input, tokens } from '@fluentui/react-components';
+import { DataPieRegular, DocumentPdfRegular } from '@fluentui/react-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { apiClient } from '../../api/client';
@@ -14,12 +14,15 @@ import { useRequiredDr } from '../equipment/NoCurrentDr';
 const REPORTS: [string, string][] = [
   ['summary', 'Equipment on hand, staff and notes'], ['inventory', 'Inventory'], ['by-type', 'Inventory by type'], ['cases', 'Case listing'], ['issued', 'Issued now'],
   ['history', 'Issue and return history'], ['movements', 'Shipments and relocations'], ['situation', 'Equipment and staff by site'],
+  ['maintenance', 'Needs maintenance'], ['missing', 'Missing stock'], ['staff', 'Staff roster'], ['lodging', 'Lodging'], ['vehicles', 'Vehicles'],
 ];
 const STATUS: Record<string, string> = { InStock: 'In stock', Issued: 'Issued', InTransit: 'In transit', ReturnedToVendor: 'Sent outside', Missing: 'Missing' };
 
 interface Count { name: string; count: number }
 interface Dashboard { byStatus: Count[]; byLocation: Count[]; staffOnSite: number; itemsOut: number; shipmentsOnTheWay: number }
-interface Table { title: string; columns: string[]; rows: string[][] }
+interface Table { title: string; columns: string[]; rows: string[][]; description?: string; chartTitle?: string; chart?: Count[] | null }
+/** The reports of things that happened, which a date range narrows. */
+const DATED = ['history', 'movements'];
 
 const tiles = { display: 'flex', flexWrap: 'wrap', gap: 8 } as const;
 
@@ -29,6 +32,48 @@ function Tile({ label, value }: { label: string; value: number }) {
       <Title3>{value}</Title3>
       <Text>{label}</Text>
     </Card>
+  );
+}
+
+/** One row per value: its name, a bar against the largest, and the number. */
+function Bars({ title, bars }: { title: string; bars: Count[] }) {
+  if (bars.length === 0) return null;
+  const most = Math.max(1, ...bars.map((b) => b.count));
+  return (
+    <Card>
+      <Subtitle2>{title}</Subtitle2>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {bars.map((b) => (
+          <div key={b.name} role="group" aria-label={b.name} style={{ display: 'grid', gridTemplateColumns: 'minmax(80px, 200px) 1fr 48px', gap: 8, alignItems: 'center' }}>
+            <Text truncate wrap={false} title={b.name}>{b.name}</Text>
+            <div aria-hidden style={{ background: tokens.colorNeutralBackground4, borderRadius: 4 }}>
+              <div style={{ width: `${(b.count / most) * 100}%`, minWidth: b.count ? 4 : 0, height: 14, borderRadius: 4, background: tokens.colorBrandBackground }} />
+            </div>
+            <Text weight="semibold" align="end">{b.count}</Text>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function PdfButton({ drId, report, query = '' }: { drId: number; report: string; query?: string }) {
+  const save = useMutation({
+    mutationFn: async () => {
+      const response = await apiClient.get<Blob>(`/disaster-responses/${drId}/reports/${report}/pdf${query}`, { responseType: 'blob' });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${report}-report.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+  });
+  return (
+    <div>
+      <Button icon={<DocumentPdfRegular />} disabled={save.isPending} onClick={() => save.mutate()}>Download PDF</Button>
+      {save.isError && <MessageBar intent="error"><MessageBarBody>The PDF could not be made.</MessageBarBody></MessageBar>}
+    </div>
   );
 }
 
@@ -62,6 +107,7 @@ function SummaryReport({ drId }: { drId: number }) {
       </Field>
       {save.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
       {canEditEquipment && <div><Button appearance="primary" disabled={draft === null || save.isPending} onClick={() => save.mutate(draft ?? '')}>Save notes</Button></div>}
+      <PdfButton drId={drId} report="summary" />
       <Subtitle2>Equipment on hand</Subtitle2>
       <ReportTable name="equipment-on-hand" table={report.data.equipment} updatedAt={report.dataUpdatedAt} isRefreshing={report.isFetching} />
       <Subtitle2>Staff</Subtitle2>
@@ -74,7 +120,11 @@ function Reports({ drId }: { drId: number }) {
   const [key, setKey] = useState('inventory');
   const base = `/disaster-responses/${drId}/reports`;
   const dashboard = useQuery({ queryKey: ['reports', drId, 'dashboard'], queryFn: async () => (await apiClient.get<Dashboard>(`${base}/dashboard`)).data });
-  const table = useQuery({ queryKey: ['reports', drId, 'table', key], enabled: key !== 'summary', queryFn: async () => (await apiClient.get<Table>(`${base}/${key}`)).data });
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const dates = DATED.includes(key) ? new URLSearchParams(Object.entries({ from, to }).filter(([, v]) => v)).toString() : '';
+  const query = dates ? `?${dates}` : '';
+  const table = useQuery({ queryKey: ['reports', drId, 'table', key, query], enabled: key !== 'summary', queryFn: async () => (await apiClient.get<Table>(`${base}/${key}${query}`)).data });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {(dashboard.isError || table.isError) && <MessageBar intent="error"><MessageBarBody>Couldn't load the reports. Is the API running?</MessageBarBody></MessageBar>}
@@ -86,8 +136,7 @@ function Reports({ drId }: { drId: number }) {
             <Tile label="Items out with people" value={dashboard.data.itemsOut} />
             <Tile label="Shipments on the way" value={dashboard.data.shipmentsOnTheWay} />
           </div>
-          <Subtitle2>Items on each shelf</Subtitle2>
-          <div style={tiles}>{dashboard.data.byLocation.map((l) => <Tile key={l.name} label={l.name} value={l.count} />)}</div>
+          <Bars title="Items on each shelf" bars={dashboard.data.byLocation} />
         </>
       )}
       <Field label="Report" style={{ maxWidth: 320 }}>
@@ -97,7 +146,23 @@ function Reports({ drId }: { drId: number }) {
       </Field>
       {key === 'summary' && <SummaryReport drId={drId} />}
       {table.isLoading && <Spinner label="Loading the report..." />}
-      {table.data && <ReportTable key={key} name={key} table={table.data} updatedAt={table.dataUpdatedAt} isRefreshing={table.isFetching} />}
+      {DATED.includes(key) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+          <Field label="From"><Input type="date" value={from} onChange={(_, d) => setFrom(d.value)} /></Field>
+          <Field label="To"><Input type="date" value={to} onChange={(_, d) => setTo(d.value)} /></Field>
+        </div>
+      )}
+      {key !== 'summary' && table.data && (
+        <>
+          <div>
+            <Title3 as="h2" block>{table.data.title}</Title3>
+            <Text block>{table.data.description} {table.data.rows.length} {table.data.rows.length === 1 ? 'line' : 'lines'}.</Text>
+          </div>
+          <PdfButton drId={drId} report={key} query={query} />
+          <Bars title={table.data.chartTitle ?? ''} bars={table.data.chart ?? []} />
+          <ReportTable key={key} name={key} table={table.data} updatedAt={table.dataUpdatedAt} isRefreshing={table.isFetching} />
+        </>
+      )}
     </div>
   );
 }

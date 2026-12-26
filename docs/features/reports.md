@@ -21,3 +21,7 @@ Missing stock, items under national control and equipment sent outside are not c
 ## Equipment on hand, staff and notes
 
 One report with everything the DR holds, everyone who has been on its staff with their start and end dates, and a notes box saved with the DR.
+
+## More reports, bars, dates and PDF
+
+Also: Needs maintenance, Missing stock, Staff roster, Lodging and Vehicles. Each report says what it is, draws bars of its main figure above the table, and downloads as a landscape PDF with the DR, who printed it and when. Issue and return history and Shipments and relocations can be narrowed by From and To dates. Inventory by type shows what the items cost to buy. The table itself still sorts, filters and exports to CSV.

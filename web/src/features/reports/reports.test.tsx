@@ -46,4 +46,24 @@ describe('Reports', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save notes' }))
     await vi.waitFor(() => expect(api.put).toHaveBeenCalledWith('/disaster-responses/7/reports/summary/notes', { notes: 'New note' }))
   })
+
+  // Scenario 195 in docs/test-scenarios.md.
+  it('draws the bars, narrows by date and downloads the PDF of what is showing', async () => {
+    api.get.mockImplementation((url: string) => Promise.resolve({ data: url.endsWith('dashboard')
+      ? { byStatus: [], byLocation: [], staffOnSite: 0, itemsOut: 0, shipmentsOnTheWay: 0 }
+      : url.includes('/pdf') ? new Blob(['%PDF'])
+        : url.includes('history') ? { title: 'Issue and return history', description: 'Every issue.', chartTitle: 'Items by person', chart: [{ name: 'Rivera, Sam', count: 3 }], columns: ['Person'], rows: [['Rivera, Sam']] }
+          : { title: 'Inventory', columns: ['Item'], rows: [] } }))
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FluentProvider theme={webLightTheme}><MemoryRouter><ReportsPage /></MemoryRouter></FluentProvider></QueryClientProvider>)
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Report' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Issue and return history' }))
+    expect(await screen.findByRole('group', { name: 'Rivera, Sam' })).toHaveTextContent('3')
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-01' } })
+    await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/disaster-responses/7/reports/history?from=2026-12-01'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/disaster-responses/7/reports/history/pdf?from=2026-12-01', { responseType: 'blob' }))
+  })
 })

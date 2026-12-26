@@ -16,12 +16,26 @@ public sealed class ScreenAccessFilter(ICurrentUserService currentUser, IApplica
 {
     private static readonly Dictionary<string, string> ScreenOf = new()
     {
-        ["Inventory"] = "inventory", ["Cases"] = "inventory", ["Confirmations"] = "inventory", ["ItemNotes"] = "inventory", ["Accessories"] = "inventory",
-        ["Shipments"] = "shipping-receiving", ["ShipperImport"] = "shipping-receiving",
-        ["Issues"] = "issue-return", ["IssueDocuments"] = "issue-return",
-        ["OutsidePlaces"] = "vendor-returns", ["Counts"] = "counts", ["Locations"] = "locations", ["Vendors"] = "vendors",
-        ["Roster"] = "staff", ["Staff"] = "staff", ["Hotels"] = "hotels", ["Vehicles"] = "vehicles", ["SitReps"] = "sitreps",
-        ["Reports"] = "reports", ["DisasterResponses"] = "disaster-responses",
+        ["Inventory"] = "inventory",
+        ["Cases"] = "inventory",
+        ["Confirmations"] = "inventory",
+        ["ItemNotes"] = "inventory",
+        ["Accessories"] = "inventory",
+        ["Shipments"] = "shipping-receiving",
+        ["ShipperImport"] = "shipping-receiving",
+        ["Issues"] = "issue-return",
+        ["IssueDocuments"] = "issue-return",
+        ["OutsidePlaces"] = "vendor-returns",
+        ["Counts"] = "counts",
+        ["Locations"] = "locations",
+        ["Vendors"] = "vendors",
+        ["Roster"] = "staff",
+        ["Staff"] = "staff",
+        ["Hotels"] = "hotels",
+        ["Vehicles"] = "vehicles",
+        ["SitReps"] = "sitreps",
+        ["Reports"] = "reports",
+        ["DisasterResponses"] = "disaster-responses",
     };
 
     // Screens whose data no other screen reads, so taking View away also closes reading it. The rest are read while working

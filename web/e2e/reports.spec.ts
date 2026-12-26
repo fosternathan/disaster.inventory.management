@@ -6,10 +6,20 @@ test.describe('Reports', () => {
   test('every report answers on SQL Server, and a DR user has none', async ({ request }) => {
     const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
     const base = `/disaster-responses/${drs.find((d) => d.drNumber === '466-22')!.id}/reports`;
-    for (const key of ['dashboard', 'inventory', 'by-type', 'cases', 'issued', 'history', 'movements', 'situation']) {
+    for (const key of ['dashboard', 'inventory', 'by-type', 'cases', 'issued', 'history', 'movements', 'situation', 'maintenance', 'missing', 'staff', 'lodging', 'vehicles']) {
       expect((await api(request).get(`${base}/${key}`)).status(), key).toBe(200);
       expect((await api(request, 'DrUser').get(`${base}/${key}`)).status(), key).toBe(403);
     }
+  });
+
+  // Scenarios 194 and 195.
+  test('a report downloads as a PDF', async ({ page }) => {
+    await actAs(page, 'Admin');
+    await page.goto('/reports');
+    await expect(page.getByRole('heading', { name: 'Inventory', exact: true })).toBeVisible();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download PDF' }).click();
+    expect((await download).suggestedFilename()).toBe('inventory-report.pdf');
   });
 
   for (const width of [375, 768, 1280]) {

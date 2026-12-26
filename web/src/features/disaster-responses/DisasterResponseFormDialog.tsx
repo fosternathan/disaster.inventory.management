@@ -58,6 +58,7 @@ export const EMPTY_DISASTER_RESPONSE_FORM: UpsertDisasterResponse = {
   locationZip: '',
   incomingFax: '',
   email: '',
+  sitRepEmails: '',
 };
 
 export function disasterResponseToFormValues(dr: DisasterResponse): UpsertDisasterResponse {
@@ -79,6 +80,7 @@ export function disasterResponseToFormValues(dr: DisasterResponse): UpsertDisast
     locationZip: dr.locationZip,
     incomingFax: dr.incomingFax,
     email: dr.email ?? '',
+    sitRepEmails: dr.sitRepEmails ?? '',
   };
 }
 
@@ -109,7 +111,8 @@ export function DisasterResponseFormDialog({
   const numberValid = DR_NUMBER.test(form.drNumber.trim());
   const datesValid = !form.startDate || !form.closeDate || form.closeDate >= form.startDate;
   const emailValid = !form.email?.trim() || EMAIL.test(form.email.trim());
-  const canSave = numberValid && form.name.trim().length > 0 && datesValid && emailValid && !isSubmitting;
+  const sitRepValid = (form.sitRepEmails ?? '').split(/[,;]/).every((a) => !a.trim() || EMAIL.test(a.trim()));
+  const canSave = numberValid && form.name.trim().length > 0 && datesValid && emailValid && sitRepValid && !isSubmitting;
   const showUsers = mode === 'edit' && disasterResponseId !== undefined;
 
   const stateField = (label: string, key: 'mailingState' | 'locationState') => (
@@ -221,6 +224,12 @@ export function DisasterResponseFormDialog({
                     {stateField('State', 'locationState')}
                     <Field label="Zip" className={styles.field}>
                       <Input value={form.locationZip ?? ''} onChange={(_, d) => set('locationZip', d.value)} />
+                    </Field>
+                  </div>
+                  <div className={styles.row}>
+                    <Field label="SitRep email addresses" className={styles.field} style={{ gridColumn: 'span 4' }} hint="Where situation reports are sent. Separate several with commas."
+                      validationMessage={sitRepValid ? undefined : 'Each address must be a valid email.'}>
+                      <Input value={form.sitRepEmails ?? ''} maxLength={1000} onChange={(_, d) => set('sitRepEmails', d.value)} />
                     </Field>
                   </div>
                 </div>

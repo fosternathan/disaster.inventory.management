@@ -51,6 +51,7 @@ public static class DatabaseSeeder
         {
             DrNumber = "466-22",
             Email = "dr466-22@example.org",
+            SitRepEmails = "sitrep@example.org, leads@example.org",
             Name = "Sample Tornado Response",
             Status = DisasterResponseStatus.Open,
             StartDate = new DateOnly(2021, 12, 13),

@@ -35,3 +35,14 @@ test.describe('Staffing', () => {
     });
   }
 });
+
+// Scenario 180: there is no mail server in tests, so the send is refused cleanly rather than failing.
+test('sending a SitRep needs an address and answers clearly', async ({ request }) => {
+  const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string; sitRepEmails: string }[];
+  const dr = drs.find((d) => d.drNumber === '466-22')!;
+  expect(dr.sitRepEmails).toContain('sitrep@example.org');
+  const reports = (await (await api(request).get(`/disaster-responses/${dr.id}/sitreps`)).json()) as { id: number }[];
+  const sent = await api(request).post(`/disaster-responses/${dr.id}/sitreps/${reports[0].id}/email`, {});
+  expect([200, 502]).toContain(sent.status());
+  expect((await api(request, 'DrUser').post(`/disaster-responses/${dr.id}/sitreps/${reports[0].id}/email`, {})).status()).toBe(403);
+});

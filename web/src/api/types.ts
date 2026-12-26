@@ -19,6 +19,7 @@ export interface DisasterResponse {
   locationZip: string;
   incomingFax: string;
   email?: string;
+  sitRepEmails?: string;
   /** Number of users assigned to this Disaster Response. */
   userCount: number;
   createdAtUtc: string;
@@ -46,6 +47,7 @@ export interface UpsertDisasterResponse {
   locationZip?: string;
   incomingFax?: string;
   email?: string;
+  sitRepEmails?: string;
   rowVersion?: string | null;
 }
 

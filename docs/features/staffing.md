@@ -14,3 +14,7 @@ Staff qualifications are not built.
 ## API
 
 `/api/disaster-responses/{drId}/roster` (and `/options`), `/hotels`, `/vehicles`, `/sitreps`: GET, POST, PUT, and DELETE for all but the roster.
+
+## Sending a SitRep
+
+An Admin sets the SitRep email addresses on the DR's Details tab. **Send** on a report's row, or in the opened report, emails it to them.

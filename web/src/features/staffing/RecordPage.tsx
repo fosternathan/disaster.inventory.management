@@ -42,10 +42,18 @@ export interface RecordPageProps {
   name: (row: Row) => string;
   blank: () => Record<string, unknown>;
   canDelete?: boolean;
+  /** Something that can be done with a saved row, offered in the grid and in its dialog. Answers what to tell the user. */
+  rowAction?: { label: string; icon: ReactElement; run: (drId: number, row: Row) => Promise<string> };
+}
+
+/** Runs a page's row action and shows how it went. */
+function useRowAction(drId: number, action: RecordPageProps['rowAction']) {
+  return useMutation({ mutationFn: (row: Row) => action!.run(drId, row) });
 }
 
 function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | null; props: RecordPageProps; onClose: () => void }) {
   const client = useQueryClient();
+  const act = useRowAction(drId, props.rowAction);
   const [form, setForm] = useState<Record<string, unknown>>(() => ({ ...props.blank(), ...row }));
   const save = useMutation({
     mutationFn: async () => {
@@ -66,6 +74,8 @@ function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | 
         <DialogBody>
           <ThemedDialogTitle>{row ? `Edit ${props.name(row)}` : `New ${props.noun}`}</ThemedDialogTitle>
           <DialogContent className="form-grid">
+            {act.isError && <MessageBar intent="error" layout="multiline" className="full"><MessageBarBody>{getErrorMessage(act.error)}</MessageBarBody></MessageBar>}
+            {act.isSuccess && <MessageBar intent="success" layout="multiline" className="full"><MessageBarBody>{act.data}</MessageBarBody></MessageBar>}
             {save.isError && <MessageBar intent="error" layout="multiline" className="full"><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
             {props.fields.map((f) => {
               const text = String(form[f.key] ?? '');
@@ -90,6 +100,11 @@ function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | 
             })}
           </DialogContent>
           <DialogActions>
+            {/* What is sent is what is saved, so it waits until there is nothing unsaved. */}
+            {props.rowAction && row && (
+              <Button icon={props.rowAction.icon} disabled={act.isPending || props.fields.some((f) => String(form[f.key] ?? '') !== String(row[f.key] ?? ''))}
+                onClick={() => act.mutate(row)}>{props.rowAction.label}</Button>
+            )}
             <Button appearance="secondary" onClick={onClose}>Cancel</Button>
             <Button appearance="primary" disabled={!ready || save.isPending} onClick={() => save.mutate()}>Save</Button>
           </DialogActions>
@@ -108,11 +123,13 @@ function Records({ drId, props }: { drId: number; props: RecordPageProps }) {
     mutationFn: async (id: number) => { await apiClient.delete(`/disaster-responses/${drId}/${props.path}/${id}`); },
     onSuccess: () => client.invalidateQueries({ queryKey: ['staffing', drId] }),
   });
+  const act = useRowAction(drId, props.rowAction);
   const columns: ColumnDef<Row>[] = [
     ...(canEditEquipment ? [{
-      id: 'actions', size: props.canDelete ? 96 : 56, header: '', enableSorting: false, enableColumnFilter: false,
+      id: 'actions', size: 56 + (props.canDelete ? 40 : 0) + (props.rowAction ? 40 : 0), header: '', enableSorting: false, enableColumnFilter: false,
       cell: ({ row }) => (
         <span style={{ display: 'inline-flex' }}>
+          {props.rowAction && <Button appearance="subtle" aria-label={`${props.rowAction.label} ${props.name(row.original)}`} icon={props.rowAction.icon} disabled={act.isPending} onClick={() => act.mutate(row.original)} />}
           <Button appearance="subtle" aria-label={`Edit ${props.name(row.original)}`} icon={<EditRegular />} onClick={() => setEditing({ row: row.original })} />
           {props.canDelete && <Button appearance="subtle" aria-label={`Delete ${props.name(row.original)}`} icon={<DeleteRegular />}
             onClick={() => { if (window.confirm(`Delete ${props.name(row.original)}?`)) remove.mutate(row.original.id); }} />}
@@ -124,6 +141,8 @@ function Records({ drId, props }: { drId: number; props: RecordPageProps }) {
   return (
     <>
       {canEditEquipment && <div style={{ marginBottom: 8 }}><Button appearance="primary" icon={<AddRegular />} onClick={() => setEditing({ row: null })}>{`New ${props.noun}`}</Button></div>}
+      {act.isError && <MessageBar intent="error" layout="multiline"><MessageBarBody>{getErrorMessage(act.error)}</MessageBarBody></MessageBar>}
+      {act.isSuccess && <MessageBar intent="success" layout="multiline"><MessageBarBody>{act.data}</MessageBarBody></MessageBar>}
       {remove.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(remove.error)}</MessageBarBody></MessageBar>}
       {rows.isLoading && <Spinner label={`Loading ${props.title.toLowerCase()}...`} />}
       {rows.isError && <MessageBar intent="error"><MessageBarBody>{`Couldn't load ${props.title.toLowerCase()}. Is the API running?`}</MessageBarBody></MessageBar>}

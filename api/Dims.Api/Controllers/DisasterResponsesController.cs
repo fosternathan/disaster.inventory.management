@@ -252,6 +252,7 @@ public class DisasterResponsesController : ControllerBase
         entity.IncomingFax = dto.IncomingFax?.Trim() ?? string.Empty;
         // Left out means unchanged.
         if (dto.Email is not null) entity.Email = dto.Email.Trim().ToLowerInvariant();
+        if (dto.SitRepEmails is not null) entity.SitRepEmails = string.Join(", ", UpsertDisasterResponseValidator.SitRepAddresses(dto.SitRepEmails));
     }
 
     private Task<bool> IsDuplicateAsync(UpsertDisasterResponseDto dto, int? excludeId, CancellationToken ct)

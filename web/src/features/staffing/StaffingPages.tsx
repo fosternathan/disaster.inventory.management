@@ -1,6 +1,6 @@
 import { Spinner } from '@fluentui/react-components';
 import { useQuery } from '@tanstack/react-query';
-import { BuildingRegular, DocumentTextRegular, PeopleRegular, VehicleCarRegular } from '@fluentui/react-icons';
+import { BuildingRegular, DocumentTextRegular, PeopleRegular, SendRegular, VehicleCarRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Gap } from '../../api/types';
 import { gapChoices } from '../issue/gap';
@@ -131,6 +131,13 @@ export function SitRepsPage() {
       title="SitReps" noun="report" path="sitreps" icon={<DocumentTextRegular />} canDelete
       name={(r) => `report of ${r.reportDate}`}
       blank={() => ({ reportDate: today(), summary: '' })}
+      rowAction={{
+        label: 'Send', icon: <SendRegular />,
+        run: async (drId, r) => {
+          const { to } = (await apiClient.post<{ to: string[] }>(`/disaster-responses/${drId}/sitreps/${r.id}/email`)).data;
+          return `Sent the ${String(r.reportDate)} report to ${to.join(', ')}.`;
+        },
+      }}
       fields={[
         { key: 'reportDate', label: 'Date', type: 'date', required: true },
         { key: 'summary', label: 'Report', type: 'long', required: true, max: 4000 },

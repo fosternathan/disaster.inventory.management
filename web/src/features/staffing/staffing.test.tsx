@@ -68,6 +68,18 @@ describe('Staffing screens', () => {
     expect(box('Position')).toHaveValue('')
   })
 
+  // Scenario 180 in docs/test-scenarios.md.
+  it('sends a situation report from the grid and from its dialog', async () => {
+    api.post.mockResolvedValue({ data: { to: ['leads@example.org'] } })
+    wrap(<SitRepsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Send report of 2026-12-01' }))
+    expect(await screen.findByText('Sent the 2026-12-01 report to leads@example.org.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit report of 2026-12-01' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send', hidden: true }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    expect(api.post).toHaveBeenLastCalledWith('/disaster-responses/7/sitreps/8/email')
+  })
+
   it('edits and deletes a hotel', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     wrap(<HotelsPage />)

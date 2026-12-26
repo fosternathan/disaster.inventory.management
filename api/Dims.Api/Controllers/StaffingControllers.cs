@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Dims.Application.Validation;
 using Dims.Infrastructure.Services;
 using Dims.Api.Auth;
 using Dims.Application.Abstractions;
@@ -271,12 +273,45 @@ public class VehiclesController(IApplicationDbContext db, IDrAccessScope scope, 
         v.HasGasCard, v.IsRedCross, v.RentalLocation, drivers);
 }
 
+public record SitRepSentDto(List<string> To);
+
 public record SitRepDto(int Id = 0, DateOnly ReportDate = default, string? Summary = null, string CreatedBy = "");
 
 [ApiController]
 [Route("api/disaster-responses/{drId:int}/sitreps")]
-public class SitRepsController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser) : StaffingController(db, scope, currentUser)
+public class SitRepsController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser,
+    IEmailSender? emailSender = null, IConfiguration? configuration = null, ILogger<SitRepsController>? logger = null)
+    : StaffingController(db, scope, currentUser)
 {
+    /// <summary>Sends the report to the Disaster Response's SitRep addresses.</summary>
+    [HttpPost("{id:int}/email")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    [EnableRateLimiting(RateLimiting.Heavy)]
+    public async Task<IActionResult> Email(int drId, int id, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var report = await Db.SitReps.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id && s.DisasterResponseId == drId, ct);
+        if (report is null) return NotFound();
+        var dr = await Db.DisasterResponses.AsNoTracking().FirstAsync(d => d.Id == drId, ct);
+        var to = UpsertDisasterResponseValidator.SitRepAddresses(dr.SitRepEmails);
+        if (to.Count == 0) return BadRequest("No SitRep email address is set. An Admin can add one in the Disaster Response's details.");
+
+        var subject = $"SitRep for DR {dr.DrNumber} {dr.Name}, {report.ReportDate:MM/dd/yyyy}";
+        var body = $"{subject}\n\n{report.Summary}\n";
+        try
+        {
+            var from = await EmailFrom.AddressAsync(Db.AppSettings, configuration!, ct);
+            await emailSender!.SendAsync(from, to, subject, body, $"sitrep-{dr.DrNumber}-{report.ReportDate:yyyyMMdd}.txt", "text/plain", System.Text.Encoding.UTF8.GetBytes(body), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger?.LogError(ex, "Could not email SitRep {SitRepId} of DR {DisasterResponseId}.", id, drId);
+            return StatusCode(StatusCodes.Status502BadGateway, "The email could not be sent. Try again later.");
+        }
+        logger?.LogInformation("SitRep {SitRepId} of DR {DisasterResponseId} emailed by {User}.", id, drId, CurrentUser.UserName);
+        return Ok(new SitRepSentDto(to));
+    }
+
     [HttpGet]
     public async Task<ActionResult<List<SitRepDto>>> GetAll(int drId, CancellationToken ct)
     {

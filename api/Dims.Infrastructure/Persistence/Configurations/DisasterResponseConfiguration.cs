@@ -29,6 +29,7 @@ public class DisasterResponseConfiguration : IEntityTypeConfiguration<DisasterRe
         builder.Property(d => d.IncomingFax).HasMaxLength(30);
         builder.Property(d => d.Email).HasMaxLength(256);
         builder.Property(d => d.ReportNotes).HasMaxLength(4000);
+        builder.Property(d => d.SitRepEmails).HasMaxLength(1000);
 
         builder.Property(d => d.CreatedBy).HasMaxLength(256);
         builder.Property(d => d.ModifiedBy).HasMaxLength(256);

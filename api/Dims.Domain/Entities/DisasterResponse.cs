@@ -29,6 +29,8 @@ public class DisasterResponse : AuditableEntity
     public string LocationState { get; set; } = string.Empty;
     public string LocationZip { get; set; } = string.Empty;
     public string IncomingFax { get; set; } = string.Empty;
+    /// <summary>Who situation reports are sent to: addresses separated by commas.</summary>
+    public string SitRepEmails { get; set; } = string.Empty;
     /// <summary>Notes kept with the equipment and staff report.</summary>
     public string ReportNotes { get; set; } = string.Empty;
     /// <summary>The Disaster Response's own email address.</summary>

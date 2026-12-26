@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Dims.Api.Controllers;
 using Dims.Api.Services;
 using Dims.Application.Abstractions;
@@ -60,6 +61,25 @@ public class MissingStockTests
         Assert.DoesNotContain(shown, i => i.Id == item.Id);
         Assert.Contains((await Center(db).GetAll(default)).Value!, i => i.Id == item.Id);
         Assert.Equal(403, StatusOf(await Center(db, AppRole.DrUser).GetAll(default)));
+    }
+
+    // Scenario 181 in docs/test-scenarios.md.
+    [Fact]
+    public async Task Scenario_181_a_DR_user_even_the_lead_cannot_place_missing_stock_in_another_DR()
+    {
+        var db = TestDbContextFactory.Create();
+        await DatabaseSeeder.SeedAsync(db);
+        var item = await db.InventoryItems.AsNoTracking().FirstAsync(i => i.Status == ItemStatus.Missing && i.IsActive);
+        var elsewhere = await db.Locations.AsNoTracking().FirstAsync(l => l.DisasterResponseId != null && l.DisasterResponseId != item.DisasterResponseId);
+        var lead = await db.DisasterResponseUsers.FirstAsync();
+        lead.IsLead = true;
+        await db.SaveChangesAsync();
+
+        var tried = await Center(db, AppRole.DrUser).Found(item.Id, new FoundItemDto(elsewhere.Id), default);
+
+        Assert.Equal(403, ((IStatusCodeActionResult)tried).StatusCode);
+        var after = await db.InventoryItems.AsNoTracking().SingleAsync(i => i.Id == item.Id);
+        Assert.Equal((item.DisasterResponseId, ItemStatus.Missing), (after.DisasterResponseId, after.Status));
     }
 
     [Fact]

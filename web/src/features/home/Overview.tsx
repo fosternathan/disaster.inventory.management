@@ -1,12 +1,16 @@
-import { Button, Card, MessageBar, MessageBarBody, Spinner, Subtitle1, Subtitle2, Text } from '@fluentui/react-components';
+import { useState } from 'react';
+import { Badge, Button, Card, MessageBar, MessageBarBody, Spinner, Subtitle1, Subtitle2, Text } from '@fluentui/react-components';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { DisasterResponseStatusPill } from '../../components/Pills';
 import type { DisasterResponseStatus } from '../../api/types';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
+import { useAuth } from '../../auth/AuthContext';
+import { DashboardTypesDialog } from './DashboardTypesDialog';
 
-interface DrSummary { id: number; drNumber: string; name: string; status: DisasterResponseStatus; items: number; inStock: number; issued: number; onTheWay: number; missing: number; staffOnSite: number }
+interface DrSummary { id: number; drNumber: string; name: string; status: DisasterResponseStatus; items: number; inStock: number; issued: number; onTheWay: number; missing: number; staffOnSite: number; types?: TypeStock[] }
+interface TypeStock { itemTypeId: number; name: string; color: string; inStock: number; restockBelow: number | null; restock: boolean }
 interface WarehouseSummary { id: number; name: string; city: string; state: string; inStock: number; cases: number; outbound: number }
 export interface OverviewData { disasterResponses: DrSummary[]; warehouses: WarehouseSummary[] }
 
@@ -25,12 +29,16 @@ export function Overview() {
   const overview = useQuery({ queryKey: ['overview'], queryFn: async () => (await apiClient.get<OverviewData>('/overview')).data });
   const currentDr = useCurrentDr();
   const navigate = useNavigate();
+  const isAdmin = useAuth()?.isAdmin;
+  const [choosing, setChoosing] = useState(false);
   if (overview.isLoading) return <Spinner label="Loading the dashboard..." />;
   if (!overview.data) return <MessageBar intent="error"><MessageBarBody>Couldn't load the dashboard. Is the API running?</MessageBarBody></MessageBar>;
   const { disasterResponses = [], warehouses = [] } = overview.data;
   const open = (id: number) => { currentDr?.select(id); navigate('/inventory'); };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {isAdmin && <div><Button size="small" onClick={() => setChoosing(true)}>Item colours and restock levels</Button></div>}
+      {choosing && <DashboardTypesDialog onClose={() => setChoosing(false)} />}
       {disasterResponses.length > 0 && <Subtitle1 as="h2">Disaster Responses</Subtitle1>}
       <div style={cards}>
         {disasterResponses.map((d) => (
@@ -40,6 +48,17 @@ export function Overview() {
               <DisasterResponseStatusPill status={d.status} />
             </div>
             <Figures of={[['Equipment', d.items], ['In stock', d.inStock], ['Issued', d.issued], ['Shipments on the way', d.onTheWay], ['Missing', d.missing], ['Staff on site', d.staffOnSite]]} />
+            {!!d.types?.length && (
+              <ul aria-label={`Watched equipment of DR ${d.drNumber}`} style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {d.types.map((t) => (
+                  <li key={t.itemTypeId} style={{ display: 'flex', alignItems: 'center', gap: 8, borderLeft: `6px solid ${t.color || 'transparent'}`, paddingLeft: 8 }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>{t.name}</span>
+                    {t.restock && <Badge appearance="tint" color="danger">{`Restock: below ${t.restockBelow}`}</Badge>}
+                    <strong>{t.inStock}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div><Button size="small" aria-label={`Open the inventory of DR ${d.drNumber}`} onClick={() => open(d.id)}>Open inventory</Button></div>
           </Card>
         ))}

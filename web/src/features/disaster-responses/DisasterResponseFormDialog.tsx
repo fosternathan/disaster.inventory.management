@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
+  Checkbox,
   Button,
   Dialog,
   DialogActions,
@@ -59,6 +60,8 @@ export const EMPTY_DISASTER_RESPONSE_FORM: UpsertDisasterResponse = {
   incomingFax: '',
   email: '',
   sitRepEmails: '',
+  noRestock: false,
+  restockStopDays: 0,
 };
 
 export function disasterResponseToFormValues(dr: DisasterResponse): UpsertDisasterResponse {
@@ -81,6 +84,8 @@ export function disasterResponseToFormValues(dr: DisasterResponse): UpsertDisast
     incomingFax: dr.incomingFax,
     email: dr.email ?? '',
     sitRepEmails: dr.sitRepEmails ?? '',
+    noRestock: dr.noRestock ?? false,
+    restockStopDays: dr.restockStopDays ?? 0,
   };
 }
 
@@ -230,6 +235,11 @@ export function DisasterResponseFormDialog({
                     <Field label="SitRep email addresses" className={styles.field} style={{ gridColumn: 'span 4' }} hint="Where situation reports are sent. Separate several with commas."
                       validationMessage={sitRepValid ? undefined : 'Each address must be a valid email.'}>
                       <Input value={form.sitRepEmails ?? ''} maxLength={1000} onChange={(_, d) => set('sitRepEmails', d.value)} />
+                    </Field>
+                    <Checkbox style={{ gridColumn: 'span 2' }} label="We will not be restocking this DR" checked={!!form.noRestock} onChange={(_, d) => set('noRestock', !!d.checked)} />
+                    <Field label="Stop restock warnings (days before close)" style={{ gridColumn: 'span 2' }}>
+                      <Input type="number" min={0} max={365} disabled={!!form.noRestock} value={String(form.restockStopDays ?? 0)}
+                        onChange={(_, d) => set('restockStopDays', Math.min(365, Math.max(0, Math.floor(Number(d.value) || 0))))} />
                     </Field>
                   </div>
                 </div>

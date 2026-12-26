@@ -56,6 +56,11 @@ public class ItemType : AuditableEntity
 
     /// <summary>For a case type, how many items it holds when full. Null: not known, so packing fewer is never questioned.</summary>
     public int? Capacity { get; set; }
+
+    /// <summary>The colour this type is shown in on the Home dashboard (#rrggbb); empty when it has none.</summary>
+    public string DashboardColor { get; set; } = string.Empty;
+    /// <summary>A DR with fewer than this many in stock is flagged to restock. Null: never flagged.</summary>
+    public int? RestockBelow { get; set; }
 }
 
 /// <summary>An item type may be packed in this case type.</summary>

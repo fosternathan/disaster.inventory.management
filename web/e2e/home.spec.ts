@@ -40,3 +40,13 @@ for (const [width, height] of [[1366, 650], [375, 740]]) {
     }
   });
 }
+
+// Scenarios 185 and 186: the laptop type is watched in the sample data.
+test('the dashboard flags low stock of a watched type', async ({ page }) => {
+  await actAs(page, 'Admin');
+  await page.goto('/');
+  const watched = page.getByRole('list', { name: 'Watched equipment of DR 466-22' });
+  await expect(watched).toContainText('Restock: below 100');
+  await page.getByRole('button', { name: 'Item colours and restock levels' }).click();
+  await expect(page.getByRole('dialog', { name: 'Item colours and restock levels' })).toBeVisible();
+});

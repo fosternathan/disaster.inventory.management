@@ -197,6 +197,8 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 182 | A count shows what does not match, then marks and clears missing stock | `CountsReviewTests`, `equipmentPages.test.tsx` |
 | 183 | A DR's location or vendor can be put on other DRs, and only its own DR changes it | `SharedPlacesTests`, `equipmentPages.test.tsx`, `locations.spec.ts` |
 | 184 | A DR user cannot share, and sees nothing that is not shared with their DR | `SharedPlacesTests`, `locations.spec.ts` |
+| 185 | A watched item type shows its colour on the dashboard and warns when a DR is low | `RestockTests`, `Overview.test.tsx`, `home.spec.ts` |
+| 186 | No restock warnings for a DR that is not restocking or is within its stop days of closing | `RestockTests` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

@@ -20,6 +20,7 @@ public class UpsertDisasterResponseValidator : AbstractValidator<UpsertDisasterR
         RuleFor(d => d.SitRepEmails).Must(list => SitRepAddresses(list).All(e => System.Text.RegularExpressions.Regex.IsMatch(e, @"^[^\s@]+@[^\s@]+\.[^\s@]+$")) && SitRepAddresses(list).Count <= 20)
             .WithMessage("Enter up to 20 SitRep email addresses, separated by commas.");
         RuleFor(d => d.SitRepEmails).MaximumLength(1000).WithMessage("The SitRep addresses can be at most 1000 characters.");
+        RuleFor(d => d.RestockStopDays).InclusiveBetween(0, 365).WithMessage("Restock warnings stop between 0 and 365 days before the close date.");
         RuleFor(d => d).Must(d => d.StartDate is null || d.CloseDate is null || d.CloseDate >= d.StartDate)
             .WithMessage("The close date cannot be before the start date.");
     }

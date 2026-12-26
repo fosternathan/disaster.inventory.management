@@ -252,6 +252,8 @@ public class DisasterResponsesController : ControllerBase
         entity.IncomingFax = dto.IncomingFax?.Trim() ?? string.Empty;
         // Left out means unchanged.
         if (dto.Email is not null) entity.Email = dto.Email.Trim().ToLowerInvariant();
+        entity.NoRestock = dto.NoRestock ?? entity.NoRestock;
+        entity.RestockStopDays = dto.RestockStopDays ?? entity.RestockStopDays;
         if (dto.SitRepEmails is not null) entity.SitRepEmails = string.Join(", ", UpsertDisasterResponseValidator.SitRepAddresses(dto.SitRepEmails));
     }
 

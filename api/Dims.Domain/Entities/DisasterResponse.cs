@@ -29,6 +29,10 @@ public class DisasterResponse : AuditableEntity
     public string LocationState { get; set; } = string.Empty;
     public string LocationZip { get; set; } = string.Empty;
     public string IncomingFax { get; set; } = string.Empty;
+    /// <summary>This DR will not be restocked, so it raises no restock warnings.</summary>
+    public bool NoRestock { get; set; }
+    /// <summary>Restock warnings stop this many days before the close date.</summary>
+    public int RestockStopDays { get; set; }
     /// <summary>Who situation reports are sent to: addresses separated by commas.</summary>
     public string SitRepEmails { get; set; } = string.Empty;
     /// <summary>Notes kept with the equipment and staff report.</summary>

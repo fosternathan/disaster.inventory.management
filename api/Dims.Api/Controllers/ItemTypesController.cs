@@ -36,9 +36,11 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
                 t.WidthInches,
                 t.HeightInches,
                 t.Capacity,
+                t.DashboardColor,
+                t.RestockBelow,
                 Valid = t.ValidCases.Select(v => v.CaseItemTypeId).ToList(),
             }).ToListAsync(ct);
-        return types.Select(t => new ItemTypeDto(t.Id, t.Name, t.Description, t.IsCase, t.ItemGroupId, t.Group, t.Container, t.Prefix, t.NameRequiredForIssue, t.IsActive, t.Valid, t.LengthInches, t.WidthInches, t.HeightInches, t.Capacity)).ToList();
+        return types.Select(t => new ItemTypeDto(t.Id, t.Name, t.Description, t.IsCase, t.ItemGroupId, t.Group, t.Container, t.Prefix, t.NameRequiredForIssue, t.IsActive, t.Valid, t.LengthInches, t.WidthInches, t.HeightInches, t.Capacity, t.DashboardColor, t.RestockBelow)).ToList();
     }
 
     /// <summary>Sets which case types an item type may be packed in; an empty list means any case. What is already packed stays.</summary>
@@ -77,6 +79,21 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
         type.LengthInches = dto.LengthInches;
         type.WidthInches = dto.WidthInches;
         type.HeightInches = dto.HeightInches;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    /// <summary>How an item type shows on the Home dashboard: its colour, and the number in stock below which a DR is told to restock.</summary>
+    [HttpPut("{id:int}/dashboard")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<IActionResult> SetDashboard(int id, ItemTypeDashboardDto dto, CancellationToken ct)
+    {
+        var type = await db.ItemTypes.FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (type is null) return NotFound();
+        var color = (dto.Color ?? string.Empty).Trim().ToLowerInvariant();
+        if (color.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9a-f]{6}$")) return BadRequest("A colour looks like #0f6cbd.");
+        if (dto.RestockBelow is < 1 or > 10000) return BadRequest("The restock level is at least 1 and at most 10000.");
+        (type.DashboardColor, type.RestockBelow) = (color, dto.RestockBelow);
         await db.SaveChangesAsync(ct);
         return NoContent();
     }

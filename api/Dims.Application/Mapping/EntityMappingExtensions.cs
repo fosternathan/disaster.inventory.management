@@ -12,5 +12,5 @@ public static class EntityMappingExtensions
         d.Id, d.DrNumber, d.Name, d.Status, d.StartDate, d.CloseDate,
         d.MailingAddress, d.MailingCity, d.MailingState, d.MailingZip,
         d.LocationAddress, d.LocationAddress2, d.LocationCity, d.LocationState, d.LocationZip, d.IncomingFax,
-        d.Users.Count, d.CreatedAtUtc, d.CreatedBy, d.ModifiedAtUtc, d.ModifiedBy, RowVersionOf(d.RowVersion), d.Email, d.SitRepEmails);
+        d.Users.Count, d.CreatedAtUtc, d.CreatedBy, d.ModifiedAtUtc, d.ModifiedBy, RowVersionOf(d.RowVersion), d.Email, d.SitRepEmails, d.NoRestock, d.RestockStopDays);
 }

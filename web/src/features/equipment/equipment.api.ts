@@ -47,6 +47,17 @@ export function useSetItemTypeSize() {
   });
 }
 
+/** How an item type shows on the Home dashboard. Admin only. */
+export function useSetItemTypeDashboard() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, color, restockBelow }: { id: number; color: string; restockBelow: number | null }) => {
+      await apiClient.put(`/item-types/${id}/dashboard`, { color, restockBelow });
+    },
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ['item-types'] }), queryClient.invalidateQueries({ queryKey: ['overview'] })]),
+  });
+}
+
 /** `all` (Admin only) lists every Disaster Response's locations, each with its DR number. */
 /** <c>includeOutside</c> adds the outside places listed on the DR, which only shipping sends to. */
 export function useLocations(drId: number | undefined, includeOutside = false, all = false) {

@@ -1,6 +1,8 @@
 export type DisasterResponseStatus = 'Open' | 'Closed';
 
 export interface DisasterResponse {
+  noRestock?: boolean;
+  restockStopDays?: number;
   id: number;
   /** The DR number and two-digit fiscal year, for example 466-22. */
   drNumber: string;
@@ -31,6 +33,8 @@ export interface DisasterResponse {
 }
 
 export interface UpsertDisasterResponse {
+  noRestock?: boolean;
+  restockStopDays?: number;
   drNumber: string;
   name: string;
   status: DisasterResponseStatus;
@@ -258,6 +262,8 @@ export interface UpsertVendor {
 }
 
 export interface ItemType {
+  dashboardColor?: string;
+  restockBelow?: number | null;
   lengthInches?: number | null;
   widthInches?: number | null;
   heightInches?: number | null;

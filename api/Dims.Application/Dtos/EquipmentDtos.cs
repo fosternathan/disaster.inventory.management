@@ -18,7 +18,9 @@ public record UpsertVendorDto(string Code, string CompanyName, string? AddressLi
 public record ItemTypeDto(
     int Id, string Name, string Description, bool IsCase, int ItemGroupId, string ItemGroupName, string? ContainerName, string Prefix,
     bool NameRequiredForIssue, bool IsActive, List<int> ValidCaseTypeIds,
-    decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null, int? Capacity = null);
+    decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null, int? Capacity = null, string DashboardColor = "", int? RestockBelow = null);
+
+public record ItemTypeDashboardDto(string? Color = null, int? RestockBelow = null);
 
 public record InventoryItemDto(
     int Id, int DisasterResponseId, string ItemNumber, string AssetNumber, string SerialNumber, string Description,

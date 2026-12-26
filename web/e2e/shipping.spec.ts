@@ -437,3 +437,12 @@ test.describe('Shipping and receiving', () => {
     });
   }
 });
+
+// Scenarios 187 and 188: a case can be sent to another DR's place by the center, never by a DR user.
+test("another DR's places are offered to the center and not to a DR user", async ({ request }) => {
+  const s = await setup(request);
+  const places = (await (await api(request).get(`/disaster-responses/${s.dr}/shipments/other-dr-destinations`)).json()) as { drNumber: string }[];
+  expect(places.some((p) => p.drNumber === '512-27')).toBe(true);
+  expect(places.some((p) => p.drNumber === '466-22')).toBe(false);
+  expect((await api(request, 'DrUser').get(`/disaster-responses/${s.dr}/shipments/other-dr-destinations`)).status()).toBe(403);
+});

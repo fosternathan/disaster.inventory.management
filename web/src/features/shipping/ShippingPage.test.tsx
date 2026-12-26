@@ -48,6 +48,7 @@ vi.mock('./shipping.api', () => ({
   useShip: () => mutation(mocks.ship),
   useSetShipDate: () => mutation(mocks.setShipDate),
   useWarehouseCases: () => query(mocks.warehouse),
+  useOtherDrDestinations: () => ({ data: [] }),
   useReceiveCase: () => mutation(mocks.receive),
   useCancelShipment: () => mutation(mocks.cancel),
   findByTracking: (...args: unknown[]) => mocks.find(...args),

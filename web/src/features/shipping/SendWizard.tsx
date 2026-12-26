@@ -10,7 +10,8 @@ import { useLocations } from '../equipment/equipment.api';
 import { CaseContentsCheck } from '../cases/CaseContentsCheck';
 import { lookupCase, newBox, useCases } from '../cases/cases.api';
 import { CarrierDropdown, LocationDropdown, openLocations, today } from './shippingFields';
-import { downloadPackingList, useCreateShipment, useShip, useWarehouseCases } from './shipping.api';
+import { useOtherDrDestinations, downloadPackingList, useCreateShipment, useShip, useWarehouseCases } from './shipping.api';
+import type { Location } from '../../api/types';
 
 type Step = 'where' | 'cases' | 'contents' | 'ship' | 'done';
 const titles: Record<Step, string> = {
@@ -45,6 +46,9 @@ export function SendWizard({ drId, draft, onClose }: { drId: number; draft?: Shi
   // What is on the shelf, so the person knows which boxes to go and scan.
   const warehouse = useWarehouseCases(drId, fromCenter);
   const drCases = useCases(drId);
+  // Straight to another DR: only from this DR's own shelves, and only for the center's staff.
+  const elsewhere = useOtherDrDestinations(drId, sendsFromCenter && !!from && !fromCenter).data ?? [];
+  const otherDrs = elsewhere.map((d) => ({ id: d.id, code: `DR ${d.drNumber}`, name: d.name } as Location));
   const shelf = (fromCenter
     ? (warehouse.data ?? []).filter((c) => c.locationId === fromId)
     : (drCases.data ?? []).filter((c) => c.status === 'InStock' && c.locationId === fromId)).map((c) => c.itemNumber);
@@ -122,7 +126,7 @@ export function SendWizard({ drId, draft, onClose }: { drId: number; draft?: Shi
             {step === 'where' && (
               <>
                 <LocationDropdown label="From" value={fromId} locations={openLocations(locations).filter((l) => sendsFromCenter || !l.isLogisticsCenter)} onChange={(id) => { setFromId(id); setToId(null); setBoxes([]); setChecked({}); }} />
-                <LocationDropdown label="To" value={toId} locations={openLocations(locations).filter((l) => l.id !== fromId && !(fromCenter && l.isLogisticsCenter))} onChange={setToId} />
+                <LocationDropdown label="To" value={toId} locations={[...openLocations(locations).filter((l) => l.id !== fromId && !(fromCenter && l.isLogisticsCenter)), ...(fromCenter ? [] : otherDrs)]} onChange={setToId} />
               </>
             )}
             {step === 'cases' && (

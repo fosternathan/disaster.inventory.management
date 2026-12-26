@@ -1514,6 +1514,9 @@ namespace Dims.Infrastructure.Migrations
                     b.Property<int>("DisasterResponseId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("FromDisasterResponseId")
+                        .HasColumnType("int");
+
                     b.Property<int>("FromLocationId")
                         .HasColumnType("int");
 

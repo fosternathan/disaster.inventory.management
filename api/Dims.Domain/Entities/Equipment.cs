@@ -199,6 +199,11 @@ public class Shipment : AuditableEntity
     public Location? ToLocation { get; set; }
     public DateTime? ShippedAtUtc { get; set; }
     public DateTime? ReceivedAtUtc { get; set; }
+    /// <summary>
+    /// Set when one DR ships straight to another: the sender. The shipment and its equipment belong to the receiving DR from the
+    /// moment it ships, and the sender can still see it.
+    /// </summary>
+    public int? FromDisasterResponseId { get; set; }
     /// <summary>The shipper's import file this shipment was created from, if any.</summary>
     public string ImportFileName { get; set; } = string.Empty;
     public List<ShipmentCase> Cases { get; set; } = [];

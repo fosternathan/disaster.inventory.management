@@ -159,3 +159,14 @@ export async function downloadShipperFile(drId: number, shipmentId: number) {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+export interface DrDestination { id: number; code: string; name: string; drNumber: string }
+
+/** Places on other DRs a case can be sent straight to. Only asked for by those who may send that way. */
+export function useOtherDrDestinations(drId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['shipments', drId, 'other-dr-destinations'],
+    enabled: enabled && drId > 0,
+    queryFn: async () => (await apiClient.get<DrDestination[]>(`/disaster-responses/${drId}/shipments/other-dr-destinations`)).data,
+  });
+}

@@ -39,6 +39,7 @@ vi.mock('./shipping.api', () => ({
   useShip: () => ({ mutateAsync: mocks.ship, isPending: false, isError: false, error: null }),
   useWarehouseCases: () => ({ data: [{ id: 40, locationId: 2, itemNumber: 'LFC-C01' }] }),
   downloadPackingList: (...args: unknown[]) => mocks.print(...(args as [])),
+  useOtherDrDestinations: (_: number, enabled: boolean) => ({ data: enabled ? [{ id: 90, code: 'STG', name: 'Other staging', drNumber: '999-99' }] : [] }),
   findByTracking: (...args: unknown[]) => mocks.find(...args),
   fetchShipmentDetail: async () => mocks.detail,
   receiveCase: (...args: unknown[]) => mocks.receive(...args),
@@ -81,6 +82,17 @@ async function toContents(user: ReturnType<typeof userEvent.setup>) {
 const confirm = () => screen.getByRole('button', { name: 'Confirm contents of VZN-C01', hidden: true })
 
 describe('SendWizard', () => {
+  // Scenario 187 in docs/test-scenarios.md.
+  it("offers another DR's places once the shipment starts on this DR", async () => {
+    const user = userEvent.setup()
+    mocks.role = 'Admin'
+    wrap(<SendWizard drId={7} onClose={() => undefined} />)
+    await user.click(screen.getByRole('combobox', { name: /From/, hidden: true }))
+    await user.click(await screen.findByRole('option', { name: /HQ – Headquarters/, hidden: true }))
+    await user.click(screen.getByRole('combobox', { name: /To/, hidden: true }))
+    expect(await screen.findByRole('option', { name: /DR 999-99 – Other staging/, hidden: true })).toBeInTheDocument()
+  })
+
   it('needs every item scanned or removed, takes a scanned extra, then ships and prints', async () => {
     const user = userEvent.setup()
     await toContents(user)

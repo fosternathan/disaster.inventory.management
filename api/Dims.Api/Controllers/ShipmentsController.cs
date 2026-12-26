@@ -12,6 +12,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Api.Controllers;
 
+public record DrDestinationDto(int Id, string Code, string Name, string DrNumber);
+
 /// <summary>
 /// Shipping and receiving. A shipment moves whole cases between two locations (the national Logistics Fulfillment Center, or a DR's own
 /// sites). Each case carries its own carrier tracking number. Sending out: pack cases that are in stock, add tracking, ship; the cases and
@@ -39,7 +41,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         s.ToLocation?.DisasterResponseId == drId && s.FromLocation?.DisasterResponseId != drId,
         s.ShippedAtUtc, s.ReceivedAtUtc, s.ImportFileName, s.Cases.Count, s.Cases.Count(c => c.IsReceived), s.Cases.Sum(c => c.Items.Count),
         string.Join(", ", s.Cases.Select(c => c.TrackingNumber).Where(t => t.Length > 0).Distinct()), s.CreatedAtUtc, s.CreatedBy,
-        ReceivingRules.CanReceive(currentUser.Role, s.ToLocation?.IsLogisticsCenter ?? false), s.DisasterResponseId,
+        ReceivingRules.CanReceive(currentUser.Role, s.ToLocation?.IsLogisticsCenter ?? false) && s.DisasterResponseId == drId, s.DisasterResponseId,
         MaySend(s.FromLocation, s.ToLocation));
 
     private bool MaySend(Location? from) => from is not { IsLogisticsCenter: true } || ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
@@ -76,7 +78,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         .Include(s => s.FromLocation).Include(s => s.ToLocation)
         .Include(s => s.Cases).ThenInclude(c => c.CaseItem)
         .Include(s => s.Cases).ThenInclude(c => c.Items).ThenInclude(i => i.Item)
-        .Where(s => s.DisasterResponseId == drId);
+        .Where(s => s.DisasterResponseId == drId || s.FromDisasterResponseId == drId);
 
     private ShipmentDetailDto Detail(Shipment s, int drId) => new(ToDto(s, drId), s.Cases.OrderBy(c => c.Id).Select(ToDto).ToList());
 
@@ -135,6 +137,26 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         return matches.Count == 0 ? NotFound() : matches[0];
     }
 
+    /// <summary>Open DRs' own locations that are not this DR's and not shared with it.</summary>
+    private IQueryable<Location> OtherDrLocations(int drId) => Db.Locations.Include(l => l.AlsoOn).Where(l => l.DisasterResponseId != null && l.DisasterResponseId != drId
+        && l.DisasterResponse!.Status == Dims.Domain.Enums.DisasterResponseStatus.Open && !l.AlsoOn.Any(a => a.DisasterResponseId == drId));
+
+    private static int? OtherDrOf(Location to, int drId) =>
+        to.DisasterResponseId is { } owner && owner != drId && to.AlsoOn.All(a => a.DisasterResponseId != drId) ? owner : null;
+
+    /// <summary>Where a case can be sent on another DR. For the center's staff only.</summary>
+    [HttpGet("other-dr-destinations")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<ActionResult<List<DrDestinationDto>>> OtherDrDestinations(int drId, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)) return CenterOnly();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return await OtherDrLocations(drId).Where(l => l.DateClosed == null || l.DateClosed >= today)
+            .OrderBy(l => l.DisasterResponse!.DrNumber).ThenBy(l => l.Name)
+            .Select(l => new DrDestinationDto(l.Id, l.Code, l.Name, l.DisasterResponse!.DrNumber)).ToListAsync(ct);
+    }
+
     /// <summary>
     /// The cases on the shelf at the Logistics Fulfillment Center that can be sent to this DR, whichever DR they last belonged to.
     /// Only for those who may send from the center, so a DR user never sees another DR's equipment here.
@@ -165,6 +187,9 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var from = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.FromLocationId && ((l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))) || l.IsLogisticsCenter), ct);
         var to = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.ToLocationId && (l.DisasterResponseId == drId || l.IsLogisticsCenter
             || Db.DrOutsidePlaces.Any(p => p.LocationId == l.Id && p.DisasterResponseId == drId)), ct);
+        // Straight to another open DR: for the center's staff only, and only from this DR's own shelves.
+        if (to is null && ShippingRules.CanSendFromLogisticsCenter(currentUser.Role) && from is { IsLogisticsCenter: false } && (dto.ExpectedCases?.Count ?? 0) == 0)
+            to = await OtherDrLocations(drId).FirstOrDefaultAsync(l => l.Id == dto.ToLocationId, ct);
         if (from is null || to is null) return BadRequest("Choose locations in this Disaster Response, or the Logistics Fulfillment Center.");
         if (ShipDateProblem(dto.ShipDate) is { } badDate) return BadRequest(badDate);
         if (from.IsLogisticsCenter && to.IsLogisticsCenter) return BadRequest("A shipment must go to a different location.");
@@ -192,6 +217,11 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         }
 
         if (await DuplicateTrackingAsync(drId, shipment, ct) is { } duplicate) return Conflict(duplicate);
+        if (OtherDrOf(to, drId) is { } destination)
+        {
+            var moving = shipment.Cases.Select(c => c.CaseItem!).Concat(shipment.Cases.SelectMany(c => c.Items).Select(i => i.Item!)).ToList();
+            if (await NumberClashAsync(destination, moving, ct) is { } clash) return Conflict(clash);
+        }
 
         Db.Shipments.Add(shipment);
         if (shipment.ShippedAtUtc is not null) MarkInTransit(shipment);
@@ -214,7 +244,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (shipment.ShippedAtUtc is null && !MaySend(shipment.FromLocation)) return CenterOnly();
         shipmentCase.TrackingNumber = Clean(dto.TrackingNumber);
         shipmentCase.CarrierCode = Clean(dto.CarrierCode);
-        if (await DuplicateTrackingAsync(drId, shipment, ct) is { } duplicate) return Conflict(duplicate);
+        if (await DuplicateTrackingAsync(shipment.DisasterResponseId, shipment, ct) is { } duplicate) return Conflict(duplicate);
         await Db.SaveChangesAsync(ct);
         return await CurrentDetailAsync(shipment, drId, ct);
     }
@@ -252,10 +282,12 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         if (await LackingAsync(drId, Dims.Domain.Enums.DrPermission.Shipping, ct) is { } lacking) return lacking;
-        var shipment = await Loaded(drId).AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
+        var shipment = await Loaded(drId).Include(s => s.ToLocation!.AlsoOn).AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
         if (shipment is null) return NotFound();
         if (shipment.ShippedAtUtc is not null) return Detail(shipment, drId); // already shipped: replaying the request changes nothing
         if (!MaySend(shipment.FromLocation, shipment.ToLocation)) return CenterOnly();
+        var destination = OtherDrOf(shipment.ToLocation!, drId);
+        if (destination is not null && !ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)) return CenterOnly();
         if (shipment.Cases.Count == 0) return BadRequest("Add at least one case.");
 
         if (ShipDateProblem(dto?.ShipDate) is { } badDate) return BadRequest(badDate);
@@ -301,6 +333,13 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
             if (await NumberClashAsync(drId, moving, ct) is { } clash) return Conflict(clash);
             await HandOverAsync(drId, moving, ct);
         }
+        else if (destination is { } other)
+        {
+            var moving = shipment.Cases.Select(c => c.CaseItem!).Concat(travelling.Select(t => t.Item)).ToList();
+            if (await NumberClashAsync(other, moving, ct) is { } clash) return Conflict(clash);
+            await HandOverAsync(other, moving, ct);
+            (shipment.FromDisasterResponseId, shipment.DisasterResponseId) = (drId, other);
+        }
 
         foreach (var c in shipment.Cases)
         {
@@ -327,6 +366,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (await LackingAsync(drId, Dims.Domain.Enums.DrPermission.Receiving, ct) is { } lacking) return lacking;
         if (FirstError(ReceiveValidator, dto) is { } error) return BadRequest(error);
         var shipment = await Loaded(drId).AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
+        // Only the DR it is coming to receives it; the sender of a DR-to-DR shipment can only look.
+        if (shipment is not null && shipment.DisasterResponseId != drId) return NotFound();
         var shipmentCase = shipment?.Cases.FirstOrDefault(c => c.Id == caseId);
         if (shipment is null || shipmentCase is null) return NotFound();
         // Receiving depends on the role and on where the shipment is going, so a DR user cannot receive at the Logistics Fulfillment Center.

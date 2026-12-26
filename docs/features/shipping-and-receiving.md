@@ -97,3 +97,7 @@ Everyone signed in reads the shipments of the DRs they can reach. Writing (creat
 A shipper's file can be imported: see [shipper-import.md](shipper-import.md). A shipment between two DRs (transfer) is not built; the sample data's transferred printer is a past vendor return.
 
 Scenarios 4 to 7, 43 to 53, 104 to 107 and 122 to 128.
+
+## From one DR to another
+
+Admin, Full Access and Logistics staff can send cases from a DR's location straight to a location on another open DR (**To** lists them with their DR number). When it ships, the equipment and the shipment belong to the receiving DR, which receives it as usual. The sending DR still sees the shipment and can add tracking numbers, but cannot receive it. DR users cannot send this way.

@@ -7,4 +7,3 @@ Remove an entry when it ships.
 - **Notes and notifications.**
 - **Role permissions per item.** Each role has View, Add, Edit and Delete set separately for each area of the app.
 - **Better reports.** Much more thorough, and laid out to look good on screen and on paper.
-- **DR to DR transfer.** Send cases to another DR's location; they move to that DR when received.

@@ -215,7 +215,7 @@ public class DisasterResponsesController : ControllerBase
         // A DR that holds equipment records is never deleted: close it instead. (The foreign keys refuse it too; this gives the reason.)
         var hasRecords = await _db.InventoryItems.AnyAsync(i => i.DisasterResponseId == id, ct)
             || await _db.Locations.AnyAsync(l => l.DisasterResponseId == id, ct)
-            || await _db.Shipments.AnyAsync(x => x.DisasterResponseId == id, ct)
+            || await _db.Shipments.AnyAsync(x => x.DisasterResponseId == id || x.FromDisasterResponseId == id, ct)
             || await _db.Staff.AnyAsync(x => x.DisasterResponseId == id, ct)
             || await _db.Hotels.AnyAsync(x => x.DisasterResponseId == id, ct)
             || await _db.Vehicles.AnyAsync(x => x.DisasterResponseId == id, ct)

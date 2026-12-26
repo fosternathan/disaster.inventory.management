@@ -33,7 +33,10 @@ const query = (data: unknown) => ({ data, isLoading: false, isError: false, data
 // The on-site confirmations have their own tests.
 vi.mock('../missing/ConfirmationsNotice', () => ({ ConfirmationsNotice: () => null }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment, isAdmin: true, canEdit: true }) }))
-vi.mock('../disaster-responses/disasterResponses.api', () => ({ useDrAccess: () => ({ data: mocks.access }) }))
+vi.mock('../disaster-responses/disasterResponses.api', () => ({
+  useDrAccess: () => ({ data: mocks.access }),
+  useDisasterResponses: () => ({ data: [{ id: 7, drNumber: '466-22', name: 'Tornado' }, { id: 99, drNumber: '999-99', name: 'Other' }] }),
+}))
 vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ current: mocks.dr, options: [mocks.dr], select: vi.fn(), canViewAll: mocks.all, allSelected: mocks.all, selectAll: vi.fn() }) }))
 vi.mock('../cases/cases.api', () => ({
   fetchCase: (...args: unknown[]) => mocks.fetchCase(...args),
@@ -373,5 +376,22 @@ describe('CountsPage', () => {
     await user.click(screen.getByRole('button', { name: 'New count' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('button', { name: 'Start' })).toBeDisabled()
+  })
+})
+
+// Scenario 183: a location or vendor can be put on other DRs.
+describe('sharing with other DRs', () => {
+  it('offers the other DRs on a new vendor and sends what is picked', async () => {
+    const user = userEvent.setup()
+    mocks.canEditEquipment = true
+    wrap(<VendorsPage />)
+    await user.click(screen.getByRole('button', { name: 'New vendor' }))
+    await user.type(screen.getByRole('textbox', { name: /Code/ }), 'AB')
+    await user.type(screen.getByRole('textbox', { name: /Company name/ }), 'Acme')
+    await user.click(screen.getByRole('combobox', { name: /Also on these DRs/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: '999-99 Other' }))
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ dto: expect.objectContaining({ alsoOnDrIds: [99] }) }), expect.anything())
   })
 })

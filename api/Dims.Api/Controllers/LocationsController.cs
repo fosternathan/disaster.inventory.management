@@ -29,16 +29,19 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         if (all && !currentUser.IsAdmin) return StatusCode(StatusCodes.Status403Forbidden, "Only an Admin can list every Disaster Response's locations.");
-        var query = Db.Locations.AsNoTracking().Where(l => all || l.DisasterResponseId == drId
+        var query = Db.Locations.AsNoTracking().Where(l => all || (l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId)))
             || (l.DisasterResponseId == null && (l.IsLogisticsCenter || (includeOutside && Db.DrOutsidePlaces.Any(p => p.LocationId == l.Id && p.DisasterResponseId == drId)))));
         // Item counts are for this DR, except in the all-DRs view where each location counts everything stored there.
-        return await query
+        var found = await query
             .OrderByDescending(l => l.IsLogisticsCenter).ThenBy(l => l.DisasterResponse!.DrNumber).ThenBy(l => l.Code)
             .Select(l => new LocationDto(l.Id, l.DisasterResponseId, l.Code, l.Name, l.AddressLine1, l.AddressLine2, l.City, l.State, l.ZipCode,
                 l.ParentLocationId, l.ParentLocation!.Name, l.IsSite, l.IsLogisticsCenter, l.DateOpened, l.DateClosed, l.Notes,
                 Db.InventoryItems.Count(i => i.LocationId == l.Id && (all || i.DisasterResponseId == drId)),
-                l.DisasterResponse != null ? l.DisasterResponse.DrNumber : null, l.ContactEmail))
+                l.DisasterResponse != null ? l.DisasterResponse.DrNumber : null, l.ContactEmail,
+                l.AlsoOn.Select(a => a.DisasterResponseId).ToList()))
             .ToListAsync(ct);
+        // Which other DRs share it is not a DR user's business.
+        return scope.SeesAll ? found : found.Select(l => l with { AlsoOnDrIds = null }).ToList();
     }
 
     [HttpPost]
@@ -59,6 +62,7 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
         if (await ParentError(owner, null, dto.ParentLocationId, ct) is { } parentError) return BadRequest(parentError);
 
         var entity = new Location { DisasterResponseId = owner, IsLogisticsCenter = dto.IsWarehouse };
+        if (await ShareAsync(entity, dto.AlsoOnDrIds, ct) is { } refused) return refused;
         Apply(entity, dto);
         Db.Locations.Add(entity);
         await Db.SaveChangesAsync(ct);
@@ -86,6 +90,7 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
         if (dto.DateClosed is not null && await Db.InventoryItems.AnyAsync(i => i.LocationId == id, ct))
             return Conflict("This location still holds equipment. Move it before closing the location.");
 
+        if (await ShareAsync(entity, dto.AlsoOnDrIds, ct) is { } refused) return refused;
         Apply(entity, dto);
         await Db.SaveChangesAsync(ct);
         logger.LogInformation("Location {LocationId} updated by {User}.", id, currentUser.UserName);
@@ -120,8 +125,24 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
     private async Task<Location?> FindEditableAsync(int id, int drId, CancellationToken ct)
     {
         var national = await scope.HasWarehouseAccessAsync(ct);
-        return await Db.Locations.FirstOrDefaultAsync(
+        return await Db.Locations.Include(l => l.AlsoOn).FirstOrDefaultAsync(
             l => l.Id == id && (l.DisasterResponseId == drId || currentUser.IsAdmin || (national && l.DisasterResponseId == null)), ct);
+    }
+
+    /// <summary>Sets which other DRs use a DR's location; null leaves them as they are. National places have their own lists.</summary>
+    private async Task<ActionResult?> ShareAsync(Location entity, List<int>? drIds, CancellationToken ct)
+    {
+        if (drIds is null || entity.DisasterResponseId is null) return null;
+        if (!scope.SeesAll) return StatusCode(StatusCodes.Status403Forbidden, "Your role cannot share a location with other Disaster Responses.");
+        var wanted = drIds.Where(d => d != entity.DisasterResponseId).Distinct().ToList();
+        if (await Db.DisasterResponses.CountAsync(d => wanted.Contains(d.Id), ct) != wanted.Count) return BadRequest("Choose Disaster Responses that exist.");
+        var gone = entity.AlsoOn.Where(a => !wanted.Contains(a.DisasterResponseId)).ToList();
+        var leaving = gone.Select(a => a.DisasterResponseId).ToList();
+        if (await Db.InventoryItems.AnyAsync(i => i.LocationId == entity.Id && leaving.Contains(i.DisasterResponseId), ct))
+            return Conflict("A Disaster Response you are removing still has equipment here. Move it first.");
+        foreach (var link in gone) Db.DrOutsidePlaces.Remove(link);
+        foreach (var added in wanted.Where(d => entity.AlsoOn.All(a => a.DisasterResponseId != d))) entity.AlsoOn.Add(new DrOutsidePlace { DisasterResponseId = added });
+        return null;
     }
 
     private async Task<string?> ParentError(int? drId, int? selfId, int? parentId, CancellationToken ct)
@@ -165,6 +186,7 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
             .Select(l => new LocationDto(l.Id, l.DisasterResponseId, l.Code, l.Name, l.AddressLine1, l.AddressLine2, l.City, l.State, l.ZipCode,
                 l.ParentLocationId, l.ParentLocation!.Name, l.IsSite, l.IsLogisticsCenter, l.DateOpened, l.DateClosed, l.Notes,
                 Db.InventoryItems.Count(i => i.LocationId == l.Id && i.DisasterResponseId == drId),
-                l.DisasterResponse != null ? l.DisasterResponse.DrNumber : null, l.ContactEmail))
+                l.DisasterResponse != null ? l.DisasterResponse.DrNumber : null, l.ContactEmail,
+                l.AlsoOn.Select(a => a.DisasterResponseId).ToList()))
             .FirstAsync(ct);
 }

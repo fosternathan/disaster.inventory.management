@@ -57,6 +57,7 @@ public static class SeedScenarios
 
     // Outside places: one the tornado DR may ship to, holding an item sent there, and one no DR lists yet.
     public const string OutsideVendorPlace = "MSFT";
+    public const string SharedPlace = "SHRYARD";
     public const string OutsideChapterPlace = "SPFD-CH";
     public const string SentOutsideItem = "OUT-0001";
 

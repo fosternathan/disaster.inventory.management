@@ -155,6 +155,13 @@ public static class ScenarioSeeder
         var drs = await db.DisasterResponses.Include(d => d.Users).ToDictionaryAsync(d => d.DrNumber, ct);
         SeedTornado(new Ctx(db, types, drs[SeedScenarios.TornadoDr], lfc, now), nhq, misc);
         SeedWildfire(new Ctx(db, types, drs[SeedScenarios.WildfireDr], lfc, now), nhq);
+        // A tornado location and vendor that the wildfire DR uses too.
+        var yard = new Location { DisasterResponse = drs[SeedScenarios.TornadoDr], Code = SeedScenarios.SharedPlace, Name = "Shared Staging Yard", City = "Joplin", State = "MO", IsSite = true };
+        yard.AlsoOn.Add(new DrOutsidePlace { DisasterResponse = drs[SeedScenarios.WildfireDr] });
+        var rentals = new Vendor { DisasterResponse = drs[SeedScenarios.TornadoDr], Code = "SHR", CompanyName = "Regional Radio Rentals", City = "Tulsa", State = "OK" };
+        rentals.AlsoOn.Add(new DrVendor { DisasterResponse = drs[SeedScenarios.WildfireDr] });
+        db.Locations.Add(yard);
+        db.Vendors.Add(rentals);
         SeedFlood(new Ctx(db, types, drs[SeedScenarios.FloodDr], lfc, now), nhq);
         // Missing stock: the center is emailed, and something it has turned up is waiting for the site to confirm it.
         lfc.ContactEmail = SeedScenarios.CenterContactEmail;

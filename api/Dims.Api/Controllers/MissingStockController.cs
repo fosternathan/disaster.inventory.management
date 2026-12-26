@@ -51,15 +51,17 @@ public class MissingStockController(IApplicationDbContext db, ICurrentUserServic
         var item = await db.InventoryItems.Include(i => i.Vendor).FirstOrDefaultAsync(i => i.Id == id && i.IsActive, ct);
         if (item is null) return NotFound();
         if (item.Status != ItemStatus.Missing) return Conflict($"{item.ItemNumber} is no longer missing.");
-        var place = await db.Locations.Include(l => l.DisasterResponse).FirstOrDefaultAsync(l => l.Id == dto.LocationId, ct);
+        var place = await db.Locations.Include(l => l.DisasterResponse).Include(l => l.AlsoOn).FirstOrDefaultAsync(l => l.Id == dto.LocationId, ct);
         if (place is null || place.DateClosed <= DateOnly.FromDateTime(DateTime.UtcNow)) return BadRequest("Choose an open location.");
 
-        var drId = place.DisasterResponseId ?? item.DisasterResponseId;
+        // A location shared with the item's own DR keeps the item there.
+        var drId = place.DisasterResponseId is null || place.AlsoOn.Any(a => a.DisasterResponseId == item.DisasterResponseId)
+            ? item.DisasterResponseId : place.DisasterResponseId.Value;
         if (drId != item.DisasterResponseId)
         {
             if (await db.InventoryItems.AnyAsync(i => i.DisasterResponseId == drId && i.ItemNumber == item.ItemNumber, ct))
                 return Conflict($"Item number {item.ItemNumber} is already used in that Disaster Response. Renumber the missing item first.");
-            if (item.Vendor?.DisasterResponseId is { } owner && owner != drId) item.VendorId = null;
+            if (item.Vendor?.DisasterResponseId is { } owner && owner != drId && !await db.DrVendors.AnyAsync(v => v.VendorId == item.VendorId && v.DisasterResponseId == drId, ct)) item.VendorId = null;
             item.DisasterResponseId = drId;
         }
         // It turned up on its own: not in a case, and whatever was recorded inside it is still to be found.

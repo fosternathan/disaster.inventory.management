@@ -162,7 +162,7 @@ public class ReportsController(IApplicationDbContext db, IDrAccessScope scope, I
                 }
             case "situation":
                 {
-                    var sites = await Db.Locations.AsNoTracking().Where(l => l.DisasterResponseId == drId).OrderBy(l => l.Name).Select(l => new { l.Id, l.Name }).ToListAsync(ct);
+                    var sites = await Db.Locations.AsNoTracking().Where(l => (l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId)))).OrderBy(l => l.Name).Select(l => new { l.Id, l.Name }).ToListAsync(ct);
                     var shelf = await Held(drId).Where(i => i.LocationId != null).Select(i => i.LocationId!.Value).ToListAsync(ct);
                     var out_ = await Db.IssueRecords.AsNoTracking().Where(r => r.DisasterResponseId == drId && r.ReturnedAtUtc == null && !r.Item!.NationalControl)
                         .Select(r => new { r.LocationId, r.StaffId }).ToListAsync(ct);

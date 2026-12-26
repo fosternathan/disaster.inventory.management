@@ -62,7 +62,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         if (await LackingAsync(drId, DrPermission.Shipping, ct) is { } lacking) return lacking;
         var center = ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
-        var location = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.LocationId && (l.DisasterResponseId == drId || (center && l.IsLogisticsCenter)), ct);
+        var location = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.LocationId && ((l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))) || (center && l.IsLogisticsCenter)), ct);
         if (location is null || location.DateClosed is not null) return BadRequest("Choose an open location in this Disaster Response.");
         var type = await Db.ItemTypes.FirstOrDefaultAsync(t => t.Name == CaseFit.BoxTypeName && t.IsActive, ct);
         if (type is null) return Conflict("The box item type is not in the catalog.");

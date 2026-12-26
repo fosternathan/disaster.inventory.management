@@ -136,7 +136,7 @@ public class OutsidePlacesController(IApplicationDbContext db, ICurrentUserServi
         var ids = (dto.ItemIds ?? []).Distinct().ToList();
         if (ids.Count == 0) return BadRequest("Choose what is coming back.");
         var location = await db.Locations.AsNoTracking()
-            .FirstOrDefaultAsync(l => l.Id == dto.LocationId && (l.DisasterResponseId == dto.DisasterResponseId || l.IsLogisticsCenter), ct);
+            .FirstOrDefaultAsync(l => l.Id == dto.LocationId && ((l.DisasterResponseId == dto.DisasterResponseId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == dto.DisasterResponseId))) || l.IsLogisticsCenter), ct);
         if (location is null || !await db.DisasterResponses.AnyAsync(d => d.Id == dto.DisasterResponseId, ct)) return BadRequest("Choose a location in that Disaster Response.");
         var items = await db.InventoryItems.Where(i => ids.Contains(i.Id) && i.LocationId == id && i.Status == ItemStatus.ReturnedToVendor).ToListAsync(ct);
         if (items.Count != ids.Count || !await Places.AnyAsync(l => l.Id == id, ct)) return NotFound();

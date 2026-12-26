@@ -14,6 +14,7 @@ import type { Location, UpsertLocation } from '../../api/types';
 import { useDeleteLocation, useLocations, useSaveLocation, useWarehouseAccess } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
 import { locationTree, type LocationNode } from './locationTree';
+import { AlsoOnDrs } from './AlsoOnDrs';
 import { Option } from '@fluentui/react-components';
 
 const EMPTY: UpsertLocation = { code: '', name: '', isSite: true, addressLine1: '', city: '', state: '', zipCode: '', notes: '', parentLocationId: null, dateOpened: null, dateClosed: null };
@@ -22,7 +23,7 @@ function toForm(l: Location): UpsertLocation {
   return {
     code: l.code, name: l.name, isSite: l.isSite, addressLine1: l.addressLine1, addressLine2: l.addressLine2, city: l.city, state: l.state,
     zipCode: l.zipCode, notes: l.notes, parentLocationId: l.parentLocationId, dateOpened: l.dateOpened, dateClosed: l.dateClosed,
-    isWarehouse: l.isLogisticsCenter, contactEmail: l.contactEmail ?? '',
+    isWarehouse: l.isLogisticsCenter, contactEmail: l.contactEmail ?? '', alsoOnDrIds: l.alsoOnDrIds ?? undefined,
   };
 }
 
@@ -145,6 +146,9 @@ export function LocationsPage() {
                         {parents.map((p) => <Option key={p.id} value={String(p.id)} text={p.name}>{p.code} – {p.name}</Option>)}
                       </Dropdown>
                     </Field>
+                    {!editing?.national && editingDrId !== null && (
+                      <AlsoOnDrs ownerDrId={editingDrId} value={form.alsoOnDrIds ?? []} onChange={(ids) => set('alsoOnDrIds', ids)} />
+                    )}
                     <Field label="Address"><Input value={form.addressLine1 ?? ''} onChange={(_, d) => set('addressLine1', d.value)} /></Field>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
                       <Field label="City"><Input style={{ minWidth: 0 }} input={{ style: { minWidth: 0 } }} value={form.city ?? ''} onChange={(_, d) => set('city', d.value)} /></Field>

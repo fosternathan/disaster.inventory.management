@@ -201,7 +201,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         if (entity is null) return NotFound();
         if (entity.Status != ItemStatus.InStock) return Conflict("Only an item that is in stock can be moved.");
         if (entity.ParentCaseId is not null) return Conflict("This item is packed in a case. Move the case, or unpack the item first.");
-        var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == dto.LocationId && l.DisasterResponseId == drId, ct);
+        var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == dto.LocationId && (l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))), ct);
         if (location is null) return BadRequest("Choose a location in this Disaster Response.");
         if (location.DateClosed is not null) return BadRequest("That location is closed.");
 
@@ -273,7 +273,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
             {
                 if (locationId is null) return "Choose where the item is kept.";
                 var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(
-                    l => l.Id == locationId && (l.DisasterResponseId == drId || (l.IsLogisticsCenter && locationId == entity.LocationId)), ct);
+                    l => l.Id == locationId && ((l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))) || (l.IsLogisticsCenter && locationId == entity.LocationId)), ct);
                 // An item already at the Logistics Fulfillment Center stays there when it is saved; a new location must be in this DR.
                 if (location is null) return "Choose a location in this Disaster Response.";
                 if (location.DateClosed is not null && locationId != entity.LocationId) return "That location is closed.";
@@ -281,7 +281,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         }
 
         if (dto.VendorId is { } vendorId
-            && !await Db.Vendors.AsNoTracking().AnyAsync(v => v.Id == vendorId && (v.DisasterResponseId == drId || v.DisasterResponseId == null), ct))
+            && !await Db.Vendors.AsNoTracking().AnyAsync(v => v.Id == vendorId && (v.DisasterResponseId == drId || v.DisasterResponseId == null || v.AlsoOn.Any(a => a.DisasterResponseId == drId)), ct))
             return "Choose a vendor from this Disaster Response or a national vendor.";
 
         entity.ItemNumber = Clean(dto.ItemNumber);

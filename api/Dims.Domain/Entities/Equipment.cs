@@ -71,6 +71,8 @@ public class ItemTypeValidCase
 /// <summary>A place equipment is kept: a DR's headquarters, a shelter, a kitchen, or the national logistics fulfillment center (no DR).</summary>
 public class Location : AuditableEntity
 {
+    /// <summary>Other Disaster Responses that may use it too: listed outside places, and another DR's location shared with them.</summary>
+    public ICollection<DrOutsidePlace> AlsoOn { get; set; } = [];
     /// <summary>The Disaster Response this location belongs to; null for a national location such as the Logistics Fulfillment Center.</summary>
     public int? DisasterResponseId { get; set; }
     public DisasterResponse? DisasterResponse { get; set; }
@@ -100,6 +102,8 @@ public class Location : AuditableEntity
 /// <summary>Who equipment is bought from and returned to.</summary>
 public class Vendor : AuditableEntity
 {
+    /// <summary>Other Disaster Responses that may use a DR's own vendor.</summary>
+    public ICollection<DrVendor> AlsoOn { get; set; } = [];
     public int? DisasterResponseId { get; set; }
     public DisasterResponse? DisasterResponse { get; set; }
     public string Code { get; set; } = string.Empty;
@@ -193,6 +197,15 @@ public class Shipment : AuditableEntity
     /// <summary>The shipper's import file this shipment was created from, if any.</summary>
     public string ImportFileName { get; set; } = string.Empty;
     public List<ShipmentCase> Cases { get; set; } = [];
+}
+
+/// <summary>A Disaster Response that uses a vendor belonging to another one.</summary>
+public class DrVendor : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public int VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
 }
 
 /// <summary>An outside place a Disaster Response may send to. A new DR starts with none.</summary>

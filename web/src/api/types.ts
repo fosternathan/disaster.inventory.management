@@ -189,6 +189,7 @@ export interface ReturnItems {
 export type ShipmentStatus = 'Draft' | 'InTransit' | 'PartlyReceived' | 'Received';
 
 export interface Location {
+  alsoOnDrIds?: number[] | null;
   contactEmail?: string;
   id: number;
   disasterResponseId: number | null;
@@ -212,6 +213,7 @@ export interface Location {
 }
 
 export interface UpsertLocation {
+  alsoOnDrIds?: number[] | null;
   /** Needs warehouse access: create the location without a DR (a national location). */
   isNational?: boolean;
   /** Needs warehouse access, national locations only: this is a warehouse. */
@@ -232,6 +234,7 @@ export interface UpsertLocation {
 }
 
 export interface Vendor {
+  alsoOnDrIds?: number[] | null;
   id: number;
   disasterResponseId: number | null;
   code: string;
@@ -244,6 +247,7 @@ export interface Vendor {
 }
 
 export interface UpsertVendor {
+  alsoOnDrIds?: number[] | null;
   code: string;
   companyName: string;
   addressLine1?: string;

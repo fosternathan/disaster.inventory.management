@@ -67,7 +67,7 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
     private Task<Location?> IssuePlaceAsync(int drId, int locationId, CancellationToken ct)
     {
         var center = IsCenterStaff;
-        return Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == locationId && (l.DisasterResponseId == drId || (center && l.IsLogisticsCenter)), ct);
+        return Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == locationId && ((l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))) || (center && l.IsLogisticsCenter)), ct);
     }
 
     /// <summary>

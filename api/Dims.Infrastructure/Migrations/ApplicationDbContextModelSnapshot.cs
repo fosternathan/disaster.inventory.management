@@ -526,6 +526,44 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("DrOutsidePlaces");
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.DrVendor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DisasterResponseId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("DisasterResponseId", "VendorId")
+                        .IsUnique();
+
+                    b.ToTable("DrVendors");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.EmailSignInCode", b =>
                 {
                     b.Property<int>("Id")
@@ -2076,7 +2114,7 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("Dims.Domain.Entities.Location", "Location")
-                        .WithMany()
+                        .WithMany("AlsoOn")
                         .HasForeignKey("LocationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -2084,6 +2122,25 @@ namespace Dims.Infrastructure.Migrations
                     b.Navigation("DisasterResponse");
 
                     b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.DrVendor", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.DisasterResponse", "DisasterResponse")
+                        .WithMany()
+                        .HasForeignKey("DisasterResponseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dims.Domain.Entities.Vendor", "Vendor")
+                        .WithMany("AlsoOn")
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DisasterResponse");
+
+                    b.Navigation("Vendor");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.Hotel", b =>
@@ -2439,6 +2496,11 @@ namespace Dims.Infrastructure.Migrations
                     b.Navigation("ValidCases");
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.Location", b =>
+                {
+                    b.Navigation("AlsoOn");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.RoleDefinition", b =>
                 {
                     b.Navigation("ScreenAccess");
@@ -2452,6 +2514,11 @@ namespace Dims.Infrastructure.Migrations
             modelBuilder.Entity("Dims.Domain.Entities.ShipmentCase", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.Vendor", b =>
+                {
+                    b.Navigation("AlsoOn");
                 });
 #pragma warning restore 612, 618
         }

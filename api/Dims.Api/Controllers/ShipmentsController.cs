@@ -162,7 +162,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (await LackingAsync(drId, Dims.Domain.Enums.DrPermission.Shipping, ct) is { } lacking) return lacking;
         if (FirstError(CreateValidator, dto) is { } error) return BadRequest(error);
 
-        var from = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.FromLocationId && (l.DisasterResponseId == drId || l.IsLogisticsCenter), ct);
+        var from = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.FromLocationId && ((l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))) || l.IsLogisticsCenter), ct);
         var to = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.ToLocationId && (l.DisasterResponseId == drId || l.IsLogisticsCenter
             || Db.DrOutsidePlaces.Any(p => p.LocationId == l.Id && p.DisasterResponseId == drId)), ct);
         if (from is null || to is null) return BadRequest("Choose locations in this Disaster Response, or the Logistics Fulfillment Center.");
@@ -560,7 +560,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var ids = movingIds.ToList();
         var packed = await Db.InventoryItems.Where(i => i.ParentCaseId != null && ids.Contains(i.ParentCaseId.Value)).ToListAsync(ct);
         foreach (var item in packed.Where(i => !movingIds.Contains(i.Id))) item.ParentCaseId = null;
-        var foreignVendors = (await Db.Vendors.AsNoTracking().Where(v => v.DisasterResponseId != null && v.DisasterResponseId != drId)
+        var foreignVendors = (await Db.Vendors.AsNoTracking().Where(v => v.DisasterResponseId != null && v.DisasterResponseId != drId && !v.AlsoOn.Any(a => a.DisasterResponseId == drId))
             .Select(v => v.Id).ToListAsync(ct)).ToHashSet();
         foreach (var item in moving)
         {

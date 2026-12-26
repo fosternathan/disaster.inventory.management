@@ -2,7 +2,6 @@
 
 Remove an entry when it ships.
 
-- **Locations and vendors on several DRs.** One record that more than one DR can use.
 - **Dashboard colours and restock.** A custom colour per inventory item type; a restock threshold; a number of days before a DR closes at which restock warnings stop; a way to mark a DR as not restocking.
 - **Customize for another organization.** One organization per installation: an Admin renames menus, titles and terms and sets the logo and colours.
 - **Everything about an item.** More of the history and lists from the earlier inventory on the web: where it has been, how it was used, maintenance issues.

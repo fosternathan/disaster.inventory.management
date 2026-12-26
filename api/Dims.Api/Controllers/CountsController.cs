@@ -56,9 +56,9 @@ public class CountsController(IApplicationDbContext db, IDrAccessScope scope, IC
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         if (FirstError(StartValidator, dto) is { } error) return BadRequest(error);
-        var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == dto.LocationId && l.DisasterResponseId == drId, ct);
+        var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == dto.LocationId && (l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))), ct);
         if (location is null) return BadRequest("Choose a location in this Disaster Response.");
-        if (await Db.CountSessions.AnyAsync(s => s.LocationId == location.Id && s.CompletedAtUtc == null, ct))
+        if (await Db.CountSessions.AnyAsync(s => s.LocationId == location.Id && s.DisasterResponseId == drId && s.CompletedAtUtc == null, ct))
             return Conflict($"A count of {location.Name} is already open. Finish it first.");
 
         var now = DateTime.UtcNow;

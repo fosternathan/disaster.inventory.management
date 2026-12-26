@@ -4,16 +4,16 @@ namespace Dims.Application.Dtos;
 
 public record LocationDto(
     int Id, int? DisasterResponseId, string Code, string Name, string AddressLine1, string AddressLine2, string City, string State, string ZipCode,
-    int? ParentLocationId, string? ParentName, bool IsSite, bool IsLogisticsCenter, DateOnly? DateOpened, DateOnly? DateClosed, string Notes, int ItemCount, string? DrNumber = null, string ContactEmail = "");
+    int? ParentLocationId, string? ParentName, bool IsSite, bool IsLogisticsCenter, DateOnly? DateOpened, DateOnly? DateClosed, string Notes, int ItemCount, string? DrNumber = null, string ContactEmail = "", List<int>? AlsoOnDrIds = null);
 
 public record UpsertLocationDto(
     string Code, string Name, string? AddressLine1 = null, string? AddressLine2 = null, string? City = null, string? State = null, string? ZipCode = null,
     int? ParentLocationId = null, bool IsSite = true, DateOnly? DateOpened = null, DateOnly? DateClosed = null, string? Notes = null,
-    bool IsNational = false, bool IsWarehouse = false, string? ContactEmail = null);
+    bool IsNational = false, bool IsWarehouse = false, string? ContactEmail = null, List<int>? AlsoOnDrIds = null);
 
-public record VendorDto(int Id, int? DisasterResponseId, string Code, string CompanyName, string AddressLine1, string City, string State, string ZipCode, bool IsActive);
+public record VendorDto(int Id, int? DisasterResponseId, string Code, string CompanyName, string AddressLine1, string City, string State, string ZipCode, bool IsActive, List<int>? AlsoOnDrIds = null);
 
-public record UpsertVendorDto(string Code, string CompanyName, string? AddressLine1 = null, string? City = null, string? State = null, string? ZipCode = null, bool IsActive = true);
+public record UpsertVendorDto(string Code, string CompanyName, string? AddressLine1 = null, string? City = null, string? State = null, string? ZipCode = null, bool IsActive = true, List<int>? AlsoOnDrIds = null);
 
 public record ItemTypeDto(
     int Id, string Name, string Description, bool IsCase, int ItemGroupId, string ItemGroupName, string? ContainerName, string Prefix,

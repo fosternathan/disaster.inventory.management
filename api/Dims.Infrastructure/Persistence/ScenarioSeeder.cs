@@ -166,6 +166,15 @@ public static class ScenarioSeeder
         rentals.AlsoOn.Add(new DrVendor { DisasterResponse = drs[SeedScenarios.WildfireDr] });
         db.Locations.Add(yard);
         db.Vendors.Add(rentals);
+        await db.SaveChangesAsync(ct);
+        // Notes and a notification, on the tornado DR.
+        var tornadoId = drs[SeedScenarios.TornadoDr].Id;
+        var noted = await db.InventoryItems.Where(i => i.DisasterResponseId == tornadoId && i.IsActive).OrderBy(i => i.ItemNumber).FirstAsync(ct);
+        db.ItemNotes.AddRange(
+            new ItemNote { ItemId = noted.Id, DisasterResponseId = tornadoId, Text = "Loaned to the shelter overnight." },
+            new ItemNote { ItemId = noted.Id, DisasterResponseId = tornadoId, Text = "Screen is cracked.", IsMaintenance = true });
+        noted.MaintenanceNote = noted.MaintenanceNote.Length > 0 ? noted.MaintenanceNote : "Screen is cracked.";
+        db.Notifications.Add(new Notification { DisasterResponseId = tornadoId, Title = "Welcome to DR 466-22", Body = "Notices about your equipment appear here.", Link = "/inventory", CreatedAtUtc = now, CreatedBy = "seed" });
         SeedFlood(new Ctx(db, types, drs[SeedScenarios.FloodDr], lfc, now), nhq);
         // Missing stock: the center is emailed, and something it has turned up is waiting for the site to confirm it.
         lfc.ContactEmail = SeedScenarios.CenterContactEmail;

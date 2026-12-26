@@ -201,6 +201,9 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 186 | No restock warnings for a DR that is not restocking or is within its stop days of closing | `RestockTests` |
 | 187 | A case sent from one DR to another joins it, and the sender still sees the shipment | `DrToDrShippingTests`, `wizards.test.tsx`, `shipping.spec.ts` |
 | 188 | A DR user cannot send to another DR | `DrToDrShippingTests`, `shipping.spec.ts` |
+| 189 | A maintenance note marks the item until it is marked fixed; the record shows where it has been and who had it | `NotesAndNoticesTests`, `equipmentPages.test.tsx`, `home.spec.ts` |
+| 190 | A user sees only their DRs' notes and notifications; reading clears the count | `NotesAndNoticesTests`, `NotificationsBell.test.tsx`, `home.spec.ts` |
+| 191 | Missing equipment raises a notification | `NotesAndNoticesTests` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

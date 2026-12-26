@@ -50,3 +50,19 @@ test('the dashboard flags low stock of a watched type', async ({ page }) => {
   await page.getByRole('button', { name: 'Item colours and restock levels' }).click();
   await expect(page.getByRole('dialog', { name: 'Item colours and restock levels' })).toBeVisible();
 });
+
+// Scenarios 189 and 190: notes on an item and the notification bell.
+test('the bell lists notifications, and a note can be written on an item', async ({ page, request }) => {
+  await actAs(page, 'Admin');
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await expect(page.getByRole('list', { name: 'Notifications' })).toContainText('Welcome to DR 466-22');
+
+  const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+  const dr = drs.find((d) => d.drNumber === '466-22')!.id;
+  const items = (await (await api(request).get(`/disaster-responses/${dr}/inventory`)).json()) as { id: number }[];
+  const path = `/disaster-responses/${dr}/inventory/${items[0].id}`;
+  expect((await api(request).post(`${path}/notes`, { text: 'Checked by the e2e run' })).status()).toBe(204);
+  expect(((await (await api(request).get(`${path}/notes`)).json()) as { text: string }[]).map((n) => n.text)).toContain('Checked by the e2e run');
+  expect((await api(request).get(`${path}/history/places`)).status()).toBe(200);
+});

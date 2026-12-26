@@ -27,3 +27,37 @@ public class ItemConfirmation : AuditableEntity
     public string ResolvedBy { get; set; } = string.Empty;
     public bool? Present { get; set; }
 }
+
+/// <summary>Something a person wrote about an item. A maintenance note stays open until someone marks it fixed.</summary>
+public class ItemNote : AuditableEntity
+{
+    public int ItemId { get; set; }
+    public InventoryItem? Item { get; set; }
+    /// <summary>The DR the item was on when this was written.</summary>
+    public int DisasterResponseId { get; set; }
+    public string Text { get; set; } = string.Empty;
+    public bool IsMaintenance { get; set; }
+    public DateTime? ResolvedAtUtc { get; set; }
+    public string ResolvedBy { get; set; } = string.Empty;
+}
+
+/// <summary>Something that happened on a Disaster Response that its people should know about, shown in the app.</summary>
+public class Notification
+{
+    public int Id { get; set; }
+    public int DisasterResponseId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    /// <summary>The screen it is about, such as /inventory.</summary>
+    public string Link { get; set; } = string.Empty;
+    public DateTime CreatedAtUtc { get; set; }
+    public string CreatedBy { get; set; } = string.Empty;
+}
+
+/// <summary>How far down the list of notifications a person has read.</summary>
+public class NotificationRead
+{
+    public int Id { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public int LastReadId { get; set; }
+}

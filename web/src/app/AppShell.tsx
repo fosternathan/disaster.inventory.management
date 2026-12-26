@@ -1,4 +1,5 @@
 import { OfflineStatus } from '../offline/OfflineStatus';
+import { NotificationsBell } from '../features/notifications/NotificationsBell';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { MenuCheckedValueChangeData } from '@fluentui/react-components';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -426,6 +427,7 @@ export function AppShell() {
               ))}
             </Dropdown>
           )}
+          <NotificationsBell />
           <Menu
             checkedValues={{ theme: [preference], role: [user.role] }}
             onCheckedValueChange={(_, d: MenuCheckedValueChangeData) => {

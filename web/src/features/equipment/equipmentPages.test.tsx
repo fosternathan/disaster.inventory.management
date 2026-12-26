@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CountSessionDetail, InventoryItem, Location, Vendor } from '../../api/types'
 
 const mocks = vi.hoisted(() => ({
+  noteChange: vi.fn(),
   canEditEquipment: true,
   all: false,
   warehouse: true,
@@ -54,6 +55,10 @@ vi.mock('./equipment.api', () => ({
   useWarehouseAccess: () => query({ allowed: mocks.warehouse }),
   useVendors: () => query(mocks.vendors),
   useAllDrsInventory: () => query(mocks.inventory),
+  useItemPlaces: () => query([{ code: 'HQ', name: 'Headquarters', drNumber: '466-22', atUtc: '2026-12-01T10:00:00Z' }]),
+  useItemIssues: () => query([]),
+  useItemNotes: () => query([{ id: 4, text: 'Screen is cracked.', isMaintenance: true, createdAtUtc: '2026-12-01T10:00:00Z', createdBy: 'lead@example.org', resolvedAtUtc: null, resolvedBy: '', drNumber: '466-22' }]),
+  useItemNoteChange: () => mutation(mocks.noteChange),
   useItemHistory: () => query([{ atUtc: '2026-12-01T10:00:00Z', by: 'lead@example.org', what: 'Issued', details: 'To Alex Rivera at HQ', drNumber: '466-22' }]),
   useInventory: (_: unknown, filter: unknown) => { mocks.lastInventoryFilter = filter; return query(mocks.inventory) },
   useSaveInventoryItem: () => mutation(mocks.save),
@@ -393,5 +398,26 @@ describe('sharing with other DRs', () => {
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ dto: expect.objectContaining({ alsoOnDrIds: [99] }) }), expect.anything())
+  })
+})
+
+// Scenario 189: the item's record shows where it has been and takes notes.
+describe('item record', () => {
+  it('has tabs for places and notes, adds a maintenance note and marks one fixed', async () => {
+    const user = userEvent.setup()
+    mocks.canEditEquipment = true
+    mocks.all = true
+    wrap(<InventoryPage />)
+    await user.click(screen.getAllByRole('button', { name: /^History of / })[0])
+    await user.click(screen.getByRole('tab', { name: 'Where it has been' }))
+    expect(screen.getByText('HQ – Headquarters')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Notes' }))
+    await user.type(screen.getByRole('textbox', { name: 'New note' }), 'Lost its charger')
+    await user.click(screen.getByRole('checkbox', { name: 'It needs maintenance' }))
+    await user.click(screen.getByRole('button', { name: 'Add note' }))
+    expect(mocks.noteChange).toHaveBeenCalledWith({ text: 'Lost its charger', isMaintenance: true }, expect.anything())
+    await user.click(screen.getByRole('button', { name: 'Mark fixed' }))
+    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: 4 })
+    mocks.all = false
   })
 })

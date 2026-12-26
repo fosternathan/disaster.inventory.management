@@ -243,3 +243,28 @@ export function useCountReview(drId: number, countId: number, enabled: boolean) 
     queryFn: async () => (await apiClient.get<CountReview>(`${base(drId)}/counts/${countId}/review`)).data,
   });
 }
+
+export interface ItemPlace { code: string; name: string; drNumber: string; atUtc: string }
+export interface ItemIssue { person: string; memberNumber: string; function: string; issuedAt: string; issuedAtUtc: string; issuedBy: string; returnedAtUtc: string | null; returnedBy: string | null; drNumber: string }
+export interface ItemNote { id: number; text: string; isMaintenance: boolean; createdAtUtc: string; createdBy: string; resolvedAtUtc: string | null; resolvedBy: string; drNumber: string }
+
+const record = <T,>(drId: number, id: number, part: string) => ({
+  queryKey: ['inventory', drId, 'record', id, part],
+  queryFn: async () => (await apiClient.get<T>(`${base(drId)}/inventory/${id}/${part}`)).data,
+});
+
+export const useItemPlaces = (drId: number, id: number, enabled: boolean) => useQuery({ ...record<ItemPlace[]>(drId, id, 'history/places'), enabled });
+export const useItemIssues = (drId: number, id: number, enabled: boolean) => useQuery({ ...record<ItemIssue[]>(drId, id, 'history/issues'), enabled });
+export const useItemNotes = (drId: number, id: number, enabled: boolean) => useQuery({ ...record<ItemNote[]>(drId, id, 'notes'), enabled });
+
+/** Adds a note, or marks a maintenance note fixed. The item's list and history follow. */
+export function useItemNoteChange(drId: number, id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: { text: string; isMaintenance: boolean } | { fixed: number }) => {
+      if ('fixed' in change) await apiClient.post(`${base(drId)}/inventory/${id}/notes/${change.fixed}/fixed`);
+      else await apiClient.post(`${base(drId)}/inventory/${id}/notes`, change);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+  });
+}

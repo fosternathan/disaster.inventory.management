@@ -25,3 +25,11 @@ Viewers read only; Full Access, Admin and DR users (in assigned DRs) edit. Scena
 - **A Viewer** changes nothing.
 
 Each item carries `inWarehouse` and `canModify` for the signed-in user. Tests: `InventoryWarehouseAccessTests`. Scenarios 70 to 72.
+
+## An item's record
+
+The history button opens everything recorded about an item: **Timeline**, **Where it has been**, **Issued to** and **Notes**. A note ticked **It needs maintenance** becomes the item's current maintenance issue until **Mark fixed**. Admin, Logistics Fulfillment and DR users (for their DRs' items) see the record.
+
+## Notifications
+
+The bell in the header lists what happened on your Disaster Responses: a shipment on the way, equipment recorded as missing, found equipment to confirm, and new maintenance notes. A number shows how many you have not read; closing the list marks them read.

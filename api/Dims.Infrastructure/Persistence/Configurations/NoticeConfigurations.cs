@@ -55,3 +55,35 @@ public class ImportMappingConfiguration : IEntityTypeConfiguration<ImportMapping
         builder.HasOne(m => m.ItemType).WithMany().HasForeignKey(m => m.ItemTypeId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public sealed class ItemNoteConfiguration : IEntityTypeConfiguration<ItemNote>
+{
+    public void Configure(EntityTypeBuilder<ItemNote> builder)
+    {
+        builder.Property(n => n.Text).HasMaxLength(1000).IsRequired();
+        builder.Property(n => n.ResolvedBy).HasMaxLength(256);
+        builder.HasIndex(n => n.ItemId);
+        builder.HasOne(n => n.Item).WithMany().HasForeignKey(n => n.ItemId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> builder)
+    {
+        builder.Property(n => n.Title).HasMaxLength(200).IsRequired();
+        builder.Property(n => n.Body).HasMaxLength(1000);
+        builder.Property(n => n.Link).HasMaxLength(100);
+        builder.Property(n => n.CreatedBy).HasMaxLength(256);
+        builder.HasIndex(n => new { n.DisasterResponseId, n.Id });
+    }
+}
+
+public sealed class NotificationReadConfiguration : IEntityTypeConfiguration<NotificationRead>
+{
+    public void Configure(EntityTypeBuilder<NotificationRead> builder)
+    {
+        builder.Property(n => n.UserName).HasMaxLength(256).IsRequired();
+        builder.HasIndex(n => n.UserName).IsUnique();
+    }
+}

@@ -8,6 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Api.Controllers;
 
+public record ItemPlaceDto(string Code, string Name, string DrNumber, DateTime AtUtc);
+
+public record ItemIssueDto(string Person, string MemberNumber, string Function, string IssuedAt, DateTime IssuedAtUtc, string IssuedBy,
+    DateTime? ReturnedAtUtc, string? ReturnedBy, string DrNumber);
+
 /// <summary>
 /// Everything recorded about one item, across every Disaster Response it has been on: for Admin, Logistics Fulfillment, and a DR user
 /// for an item that is on one of their DRs now (where it has been, its maintenance issues, and who it was issued to and received by).
@@ -19,9 +24,7 @@ public class ItemHistoryController(IApplicationDbContext db, IDrAccessScope scop
     [HttpGet]
     public async Task<ActionResult<List<ItemEventDto>>> Get(int drId, int id, CancellationToken ct)
     {
-        if (currentUser.Role is not (AppRole.Admin or AppRole.Logistics or AppRole.DrUser)) return StatusCode(StatusCodes.Status403Forbidden);
-        if (!await CanUseDrAsync(drId, ct)) return NotFound();
-        if (!await Db.InventoryItems.AnyAsync(i => i.Id == id && i.DisasterResponseId == drId, ct)) return NotFound();
+        if (await RefusedAsync(drId, id, ct) is { } refused) return refused;
 
         var drs = await Db.DisasterResponses.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.DrNumber, ct);
         var events = new List<ItemEventDto>();
@@ -76,6 +79,49 @@ public class ItemHistoryController(IApplicationDbContext db, IDrAccessScope scop
             drs.GetValueOrDefault(l.DisasterResponseId, ""))));
 
         return events.OrderByDescending(e => e.AtUtc).ToList();
+    }
+
+    /// <summary>Each place the item has been put, newest first.</summary>
+    [HttpGet("places")]
+    public async Task<ActionResult<List<ItemPlaceDto>>> Places(int drId, int id, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, id, ct) is { } refused) return refused;
+        var moves = await Db.AuditLog.AsNoTracking()
+            .Where(a => a.EntityName == nameof(InventoryItem) && a.EntityId == id && a.FieldName == nameof(InventoryItem.LocationId))
+            .OrderBy(a => a.Id).ToListAsync(ct);
+        var item = await Db.InventoryItems.AsNoTracking().FirstAsync(i => i.Id == id, ct);
+        var places = await Db.Locations.AsNoTracking().Select(l => new { l.Id, l.Code, l.Name, Dr = l.DisasterResponse != null ? l.DisasterResponse.DrNumber : "" })
+            .ToDictionaryAsync(l => l.Id, ct);
+        var been = new List<(DateTime At, int Place)>();
+        // Where it was when first recorded: what the first move left, or where it still is if it never moved.
+        var first = moves.Count > 0 ? moves[0].OldValue : item.LocationId?.ToString();
+        if (int.TryParse(first, out var start)) been.Add((item.CreatedAtUtc, start));
+        foreach (var move in moves)
+            if (int.TryParse(move.NewValue, out var place)) been.Add((move.ChangedAtUtc, place));
+        return been.OrderByDescending(b => b.At).Where(b => places.ContainsKey(b.Place))
+            .Select(b => new ItemPlaceDto(places[b.Place].Code, places[b.Place].Name, places[b.Place].Dr, b.At)).ToList();
+    }
+
+    /// <summary>Who it has been issued to, newest first.</summary>
+    [HttpGet("issues")]
+    public async Task<ActionResult<List<ItemIssueDto>>> Issues(int drId, int id, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, id, ct) is { } refused) return refused;
+        return await Db.IssueRecords.AsNoTracking().Where(r => r.ItemId == id).OrderByDescending(r => r.IssuedAtUtc)
+            .Select(r => new ItemIssueDto(
+                r.Staff != null ? r.Staff.FirstName + " " + r.Staff.LastName : "",
+                r.Staff != null ? r.Staff.MemberNumber : "",
+                r.FunctionalGroupCode, r.Location!.Name, r.IssuedAtUtc, r.IssuedBy, r.ReturnedAtUtc, r.ReturnedBy,
+                Db.DisasterResponses.Where(d => d.Id == r.DisasterResponseId).Select(d => d.DrNumber).FirstOrDefault() ?? ""))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>The same rule for every part of an item's record.</summary>
+    private async Task<ActionResult?> RefusedAsync(int drId, int id, CancellationToken ct)
+    {
+        if (currentUser.Role is not (AppRole.Admin or AppRole.Logistics or AppRole.DrUser)) return StatusCode(StatusCodes.Status403Forbidden);
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        return await Db.InventoryItems.AnyAsync(i => i.Id == id && i.DisasterResponseId == drId, ct) ? null : NotFound();
     }
 
     /// <summary>The record's own field changes from the audit log, one event for each save, with ids turned into names.</summary>

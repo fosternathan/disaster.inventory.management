@@ -10,9 +10,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Api.Controllers;
 
+public record CountMismatchDto(int? ItemId, string Number, string Description, string Why);
+
+/// <summary>What finishing a count will change: items to be marked missing, items to be put on this shelf, and what is left alone.</summary>
+public record CountReviewDto(List<CountMismatchDto> Missing, List<CountMismatchDto> Found, List<CountMismatchDto> LeftAlone);
+
 /// <summary>
 /// Physical counts of one location. Start a count, scan what is on the shelf, then complete it: anything the system expected but was not
-/// scanned is marked Missing. Scanning the same number twice is harmless, so a phone that replays its offline queue cannot double count.
+/// scanned is marked Missing, and something scanned that was missing or recorded on another shelf is put on this one. Scanning the same number twice is harmless, so a phone that replays its offline queue cannot double count.
 /// </summary>
 [ApiController]
 [Route("api/disaster-responses/{drId:int}/counts")]
@@ -100,7 +105,26 @@ public class CountsController(IApplicationDbContext db, IDrAccessScope scope, IC
         return new CountLineDto(line.Id, line.ItemId, item?.ItemNumber, item?.Description, number, outcome);
     }
 
-    /// <summary>Ends the count. Items the system holds at this location that were not scanned become Missing and leave the shelf.</summary>
+    /// <summary>What does not match, and what finishing would do about it. Nothing is changed.</summary>
+    [HttpGet("{id:int}/review")]
+    public async Task<ActionResult<CountReviewDto>> Review(int drId, int id, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        var session = await Db.CountSessions.AsNoTracking().Include(s => s.Lines).FirstOrDefaultAsync(s => s.Id == id && s.DisasterResponseId == drId, ct);
+        if (session is null) return NotFound();
+        if (session.CompletedAtUtc is not null) return Conflict("This count is already finished.");
+        var (missing, found, leftAlone) = await MismatchesAsync(session, ct);
+        return new CountReviewDto(
+            missing.Select(i => new CountMismatchDto(i.Id, i.ItemNumber, i.Description, "Not scanned")).ToList(),
+            found.Select(f => new CountMismatchDto(f.Item.Id, f.Item.ItemNumber, f.Item.Description,
+                f.Item.Status == ItemStatus.Missing ? "Was missing" : "Recorded at another location")).ToList(),
+            leftAlone);
+    }
+
+    /// <summary>
+    /// Ends the count and updates the inventory to match it: items held here and not scanned become Missing and leave the shelf,
+    /// and scanned items that were missing or recorded on another shelf of this DR are put here.
+    /// </summary>
     [HttpPost("{id:int}/complete")]
     [Authorize(Policy = Policies.CanEditEquipment)]
     public async Task<ActionResult<CountSessionDetailDto>> Complete(int drId, int id, CancellationToken ct)
@@ -110,20 +134,53 @@ public class CountsController(IApplicationDbContext db, IDrAccessScope scope, IC
         if (session is null) return NotFound();
         if (session.CompletedAtUtc is not null) return Conflict("This count is already finished.");
 
-        var scanned = session.Lines.Where(l => l.ItemId != null).Select(l => l.ItemId!.Value).ToHashSet();
-        var notScanned = await Db.InventoryItems
-            .Where(i => i.DisasterResponseId == drId && i.LocationId == session.LocationId && i.Status == ItemStatus.InStock && i.IsActive && !scanned.Contains(i.Id))
-            .ToListAsync(ct);
+        var (notScanned, found, _) = await MismatchesAsync(session, ct);
         foreach (var item in notScanned)
         {
             session.Lines.Add(new CountLine { ItemId = item.Id, ScannedNumber = item.ItemNumber, Outcome = CountOutcome.NotFound });
             item.Status = ItemStatus.Missing;
             item.LocationId = null;
         }
+        var here = found.Select(f => f.Item.Id).ToHashSet();
+        foreach (var (item, _) in found)
+        {
+            item.Status = ItemStatus.InStock;
+            item.LocationId = session.LocationId;
+            // It was found on its own: it stays in a case only if that case was found here with it, or is already here.
+            if (item.ParentCase is { } holder && !here.Contains(holder.Id) && holder.LocationId != session.LocationId) item.ParentCaseId = null;
+        }
         session.CompletedAtUtc = DateTime.UtcNow;
         await Db.SaveChangesAsync(ct);
-        logger.LogInformation("Count {CountId} completed by {User}: {Missing} item(s) marked missing.", id, currentUser.UserName, notScanned.Count);
+        logger.LogInformation("Count {CountId} completed by {User}: {Missing} item(s) marked missing, {Found} put back.", id, currentUser.UserName, notScanned.Count, found.Count);
         return await DetailAsync(drId, id, ct) ?? throw new InvalidOperationException("The count disappeared.");
+    }
+
+    private async Task<(List<InventoryItem> Missing, List<(InventoryItem Item, CountLine Line)> Found, List<CountMismatchDto> LeftAlone)> MismatchesAsync(
+        CountSession session, CancellationToken ct)
+    {
+        var drId = session.DisasterResponseId;
+        var scanned = session.Lines.Where(l => l.ItemId != null).Select(l => l.ItemId!.Value).ToHashSet();
+        var missing = await Db.InventoryItems
+            .Where(i => i.DisasterResponseId == drId && i.LocationId == session.LocationId && i.Status == ItemStatus.InStock && i.IsActive && !scanned.Contains(i.Id))
+            .OrderBy(i => i.ItemNumber).ToListAsync(ct);
+
+        var unexpected = session.Lines.Where(l => l.Outcome == CountOutcome.Unexpected).ToList();
+        var ids = unexpected.Where(l => l.ItemId != null).Select(l => l.ItemId!.Value).ToList();
+        var items = await Db.InventoryItems.Include(i => i.ParentCase).Where(i => ids.Contains(i.Id) && i.DisasterResponseId == drId).ToDictionaryAsync(i => i.Id, ct);
+        var found = new List<(InventoryItem, CountLine)>();
+        var leftAlone = new List<CountMismatchDto>();
+        foreach (var line in unexpected)
+        {
+            if (line.ItemId is not { } itemId || !items.TryGetValue(itemId, out var item))
+                leftAlone.Add(new CountMismatchDto(null, line.ScannedNumber, "", "Nothing in this Disaster Response has that number"));
+            else if (item.IsActive && item.Status is ItemStatus.Missing or ItemStatus.InStock)
+                found.Add((item, line));
+            else
+                leftAlone.Add(new CountMismatchDto(item.Id, item.ItemNumber, item.Description,
+                    !item.IsActive ? "Retired" : item.Status == ItemStatus.Issued ? "Recorded as issued: return it first"
+                    : item.Status == ItemStatus.InTransit ? "Recorded as in transit: receive it first" : "Recorded as sent outside"));
+        }
+        return (missing, found, leftAlone);
     }
 
     private static CountLineDto ToLine(CountLine l) => new(l.Id, l.ItemId, l.Item?.ItemNumber, l.Item?.Description, l.ScannedNumber, l.Outcome);

@@ -12,8 +12,22 @@ import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { useAuth } from '../../auth/AuthContext';
 import { getErrorMessage } from '../../api/errors';
 import type { CountLine, CountSession } from '../../api/types';
-import { useCompleteCount, useCount, useCounts, useLocations, useScan, useStartCount } from './equipment.api';
+import type { CountMismatch } from './equipment.api';
+import { useCompleteCount, useCount, useCountReview, useCounts, useLocations, useScan, useStartCount } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
+
+function Mismatches({ title, list, empty }: { title: string; list: CountMismatch[]; empty: string }) {
+  return (
+    <div style={{ flexShrink: 0 }}>
+      <strong>{`${title} (${list.length})`}</strong>
+      {list.length === 0 ? <div>{empty}</div> : (
+        <ul aria-label={title} style={{ margin: 0, paddingLeft: 20 }}>
+          {list.map((m) => <li key={`${m.itemId}-${m.number}`}>{`${m.number} ${m.description} – ${m.why}`}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** The open count: type or scan a number and press Enter; the box clears and keeps focus so a barcode scanner can run down the shelf. */
 function CountWorkspace({ drId, countId, onClose }: { drId: number; countId: number; onClose: () => void }) {
@@ -26,6 +40,8 @@ function CountWorkspace({ drId, countId, onClose }: { drId: number; countId: num
   const [recent, setRecent] = useState<CountLine[]>([]);
   const session = data?.session;
   const open = !!session && session.completedAtUtc === null;
+  const [reviewing, setReviewing] = useState(false);
+  const review = useCountReview(drId, countId, reviewing && open);
   const lines = [...recent, ...(data?.lines ?? [])].filter((l, i, all) => all.findIndex((x) => x.id === l.id) === i).sort((a, b) => b.id - a.id);
 
   const submit = () => {
@@ -56,7 +72,16 @@ function CountWorkspace({ drId, countId, onClose }: { drId: number; countId: num
             )}
             {scan.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(scan.error)}</MessageBarBody></MessageBar>}
             {complete.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(complete.error)}</MessageBarBody></MessageBar>}
-            {open && canEditEquipment && (
+            {reviewing && open && review.isLoading && <Spinner label="Comparing with the inventory..." />}
+            {reviewing && open && review.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(review.error)}</MessageBarBody></MessageBar>}
+            {reviewing && open && review.data && (
+              <>
+                <Mismatches title="Will be marked missing" list={review.data.missing} empty="Everything expected here was scanned." />
+                <Mismatches title="Will be put on this shelf" list={review.data.found} empty="Nothing extra to put back." />
+                <Mismatches title="Left as they are" list={review.data.leftAlone} empty="Nothing else does not match." />
+              </>
+            )}
+            {open && canEditEquipment && !reviewing && (
               <Field label="Scan or type an item, serial or asset number">
                 <Input
                   ref={input}
@@ -73,9 +98,12 @@ function CountWorkspace({ drId, countId, onClose }: { drId: number; countId: num
           </DialogContent>
           <DialogActions>
             <Button appearance="secondary" onClick={onClose}>Close</Button>
-            {open && canEditEquipment && (
-              <Button appearance="primary" disabled={complete.isPending} onClick={() => complete.mutate()}>Finish count</Button>
-            )}
+            {open && canEditEquipment && (reviewing ? (
+              <>
+                <Button onClick={() => setReviewing(false)}>Keep counting</Button>
+                <Button appearance="primary" disabled={!review.data || complete.isPending} onClick={() => complete.mutate()}>Update the inventory and finish</Button>
+              </>
+            ) : <Button appearance="primary" onClick={() => setReviewing(true)}>Finish count</Button>)}
           </DialogActions>
         </DialogBody>
       </DialogSurface>

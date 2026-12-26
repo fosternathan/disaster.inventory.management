@@ -64,6 +64,7 @@ vi.mock('./equipment.api', () => ({
   useStartCount: () => mutation(mocks.start),
   useScan: () => mutation(mocks.scan),
   useCompleteCount: () => mutation(mocks.complete),
+  useCountReview: () => ({ data: { missing: [{ itemId: 3, number: 'GONE-1', description: 'Phone', why: 'Not scanned' }], found: [{ itemId: 4, number: 'BACK-1', description: 'Radio', why: 'Was missing' }], leftAlone: [] } }),
 }))
 vi.mock('../../app/PreferencesContext', () => ({ usePreferences: () => ({ get: () => undefined, set: vi.fn(), remove: vi.fn() }) }))
 
@@ -347,7 +348,12 @@ describe('CountsPage', () => {
     await user.type(screen.getByLabelText(/Scan or type/), 'E547-0002{Enter}')
     expect(mocks.scan).toHaveBeenCalledWith('E547-0002', expect.anything())
 
+    // Scenario 182: what does not match is shown before anything changes.
     await user.click(screen.getByRole('button', { name: 'Finish count' }))
+    expect(screen.getByText('GONE-1 Phone – Not scanned')).toBeInTheDocument()
+    expect(screen.getByText('BACK-1 Radio – Was missing')).toBeInTheDocument()
+    expect(mocks.complete).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Update the inventory and finish' }))
     expect(mocks.complete).toHaveBeenCalled()
   })
 

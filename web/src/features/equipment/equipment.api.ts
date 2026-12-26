@@ -219,3 +219,16 @@ export function useWarehouseAccess() {
     queryFn: async () => (await apiClient.get<{ allowed: boolean }>('/me/warehouse-access')).data,
   });
 }
+
+export interface CountMismatch { itemId: number | null; number: string; description: string; why: string }
+export interface CountReview { missing: CountMismatch[]; found: CountMismatch[]; leftAlone: CountMismatch[] }
+
+/** What finishing the count would change. Asked for only when the review is open, and never from cache. */
+export function useCountReview(drId: number, countId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['counts', drId, countId, 'review'],
+    enabled,
+    gcTime: 0,
+    queryFn: async () => (await apiClient.get<CountReview>(`${base(drId)}/counts/${countId}/review`)).data,
+  });
+}

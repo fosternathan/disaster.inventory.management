@@ -30,6 +30,7 @@ public class AuthorizationPolicyTests
         "UserPreferencesController", // the caller's own preferences only
         "DrRequestsController",      // DR users only ([AllowDrUser]); checks the role and the assignment itself
         "TestDataController",        // answers 404 outside Development/Test before checking for an admin
+        "NotificationsController",  // marks only the caller's own place in the notification list
     ];
 
     // Individual actions that are open on purpose: opening the contracts grid refreshes e-signature statuses for every role, and

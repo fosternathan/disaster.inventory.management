@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
+import { setCustomization, type Customization } from '../../app/brandingStore';
 
 const KEY = 'branding';
 
@@ -7,7 +8,7 @@ const KEY = 'branding';
 export const MAX_LOGO_BYTES = 256 * 1024;
 export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
-interface Branding {
+interface Branding extends Partial<Customization> {
   logoDataUrl: string | null;
 }
 
@@ -16,7 +17,11 @@ export function useBranding() {
   return useQuery({
     queryKey: [KEY],
     staleTime: 5 * 60 * 1000,
-    queryFn: async () => (await apiClient.get<Branding>('/branding')).data,
+    queryFn: async () => {
+      const { data } = await apiClient.get<Branding>('/branding');
+      setCustomization(data);
+      return data;
+    },
   });
 }
 
@@ -48,6 +53,18 @@ export function useResetLogo() {
   return useMutation({
     mutationFn: async () => (await apiClient.delete<Branding>('/branding/logo')).data,
     onSuccess: (data) => {
+      queryClient.setQueryData([KEY], data);
+      queryClient.invalidateQueries({ queryKey: ['auditLogs'] });
+    },
+  });
+}
+
+export function useSaveCustomization() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (own: Customization) => (await apiClient.put<Branding>('/branding/customization', own)).data,
+    onSuccess: (data) => {
+      setCustomization(data);
       queryClient.setQueryData([KEY], data);
       queryClient.invalidateQueries({ queryKey: ['auditLogs'] });
     },

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FluentProvider } from '@fluentui/react-components';
+import { useCustomization } from './brandingStore';
 import { getAppEnvironment, getThemeFor, type ThemeMode, type ThemePreference } from './theme';
 
 export const THEME_STORAGE_KEY = 'dims-theme-preference';
@@ -43,7 +44,8 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const mode: ThemeMode = preference === 'system' ? system : preference;
-  const theme = useMemo(() => getThemeFor(getAppEnvironment(), mode), [mode]);
+  const { color } = useCustomization();
+  const theme = useMemo(() => getThemeFor(getAppEnvironment(), mode, color), [mode, color]);
 
   useEffect(() => {
     document.documentElement.style.colorScheme = mode;

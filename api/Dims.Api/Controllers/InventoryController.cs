@@ -36,7 +36,9 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         return items.Select(i => new InventoryItemDto(
         i.Id, i.DisasterResponseId, i.ItemNumber, i.AssetNumber, i.SerialNumber, i.Description,
         i.ItemTypeId, i.ItemType!.Name, i.ItemType.IsCase, i.Manufacturer, i.ModelNumber,
-        i.ParentCaseId, i.ParentCase != null ? i.ParentCase.ItemNumber : null, i.Status, i.LocationId, i.Location != null ? i.Location.Name : null,
+        i.ParentCaseId, i.ParentCase != null ? i.ParentCase.ItemNumber : null, i.Status, i.LocationId,
+        // Something issued is on no shelf; it is listed at the location it was issued at.
+        i.Location != null ? i.Location.Name : Db.IssueRecords.Where(r => r.ItemId == i.Id && r.ReturnedAtUtc == null).Select(r => r.Location!.Name).FirstOrDefault(),
         i.VendorId, i.Vendor != null ? i.Vendor.CompanyName : null, i.PurchasePrice, i.ReceivedVia, i.DateInStockUtc, i.IsActive,
         Db.InventoryItems.Count(c => c.ParentCaseId == i.Id),
         i.CreatedAtUtc, i.CreatedBy, i.ModifiedAtUtc, i.ModifiedBy, null,
@@ -61,13 +63,21 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         return dto with { RowVersion = EntityMappingExtensions.RowVersionOf(version) };
     }
 
+    /// <summary>Missing stock is not part of any site's or DR's inventory. The center's staff can still ask for it by status.</summary>
+    private IQueryable<InventoryItem> Shown(IQueryable<InventoryItem> items, ItemStatus? status) =>
+        // Missing items, and ones sent to an outside place, are no longer the DR's to see; the center can ask for them by status.
+        status is ItemStatus.Missing or ItemStatus.ReturnedToVendor && ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)
+            ? items
+            // Something sent outside is at that place; older vendor returns have no location and are still listed.
+            : items.Where(i => i.Status != ItemStatus.Missing && !(i.Status == ItemStatus.ReturnedToVendor && i.LocationId != null));
+
     [HttpGet]
     public async Task<ActionResult<List<InventoryItemDto>>> GetAll(
         int drId, [FromQuery] ItemStatus? status, [FromQuery] int? locationId, [FromQuery] int? itemTypeId, [FromQuery] int? parentCaseId,
         [FromQuery] string? q, [FromQuery] bool includeInactive, CancellationToken ct)
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
-        var query = Filtered(Db.InventoryItems.AsNoTracking().Where(i => i.DisasterResponseId == drId), status, locationId, itemTypeId, parentCaseId, q, includeInactive);
+        var query = Filtered(Shown(Db.InventoryItems.AsNoTracking().Where(i => i.DisasterResponseId == drId && !i.NationalControl), status), status, locationId, itemTypeId, parentCaseId, q, includeInactive);
         // Order the entities, then project: ordering the projected DTO (which holds a correlated count) cannot be translated to SQL.
         return await Project(query.OrderBy(i => i.ItemNumber)).ToListAsync(ct);
     }
@@ -79,7 +89,8 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
     {
         var query = Db.InventoryItems.AsNoTracking();
         if (await ReachableDrIdsAsync(ct) is { } reachable) query = query.Where(i => reachable.Contains(i.DisasterResponseId));
-        query = Filtered(query, status, null, itemTypeId, null, q, includeInactive);
+        if (IsDrUser) query = query.Where(i => !i.NationalControl);
+        query = Filtered(Shown(query, status), status, null, itemTypeId, null, q, includeInactive);
         return await Project(query.OrderBy(i => i.DisasterResponse!.DrNumber).ThenBy(i => i.ItemNumber)).ToListAsync(ct);
     }
 
@@ -190,7 +201,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         if (entity is null) return NotFound();
         if (entity.Status != ItemStatus.InStock) return Conflict("Only an item that is in stock can be moved.");
         if (entity.ParentCaseId is not null) return Conflict("This item is packed in a case. Move the case, or unpack the item first.");
-        var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == dto.LocationId && l.DisasterResponseId == drId, ct);
+        var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == dto.LocationId && (l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))), ct);
         if (location is null) return BadRequest("Choose a location in this Disaster Response.");
         if (location.DateClosed is not null) return BadRequest("That location is closed.");
 
@@ -262,7 +273,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
             {
                 if (locationId is null) return "Choose where the item is kept.";
                 var location = await Db.Locations.AsNoTracking().FirstOrDefaultAsync(
-                    l => l.Id == locationId && (l.DisasterResponseId == drId || (l.IsLogisticsCenter && locationId == entity.LocationId)), ct);
+                    l => l.Id == locationId && ((l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))) || (l.IsLogisticsCenter && locationId == entity.LocationId)), ct);
                 // An item already at the Logistics Fulfillment Center stays there when it is saved; a new location must be in this DR.
                 if (location is null) return "Choose a location in this Disaster Response.";
                 if (location.DateClosed is not null && locationId != entity.LocationId) return "That location is closed.";
@@ -270,7 +281,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         }
 
         if (dto.VendorId is { } vendorId
-            && !await Db.Vendors.AsNoTracking().AnyAsync(v => v.Id == vendorId && (v.DisasterResponseId == drId || v.DisasterResponseId == null), ct))
+            && !await Db.Vendors.AsNoTracking().AnyAsync(v => v.Id == vendorId && (v.DisasterResponseId == drId || v.DisasterResponseId == null || v.AlsoOn.Any(a => a.DisasterResponseId == drId)), ct))
             return "Choose a vendor from this Disaster Response or a national vendor.";
 
         entity.ItemNumber = Clean(dto.ItemNumber);

@@ -10,8 +10,10 @@ import { CountsPage } from '../features/equipment/CountsPage';
 import { ShippingPage } from '../features/shipping/ShippingPage';
 import { IssueReturnPage } from '../features/issue/IssueReturnPage';
 import { DrTeamPage } from '../features/disaster-responses/DrTeamPage';
-import { VendorReturnsPage } from '../features/vendor-returns/VendorReturnsPage';
-import { PlannedScreen } from '../features/planned/PlannedScreen';
+import { MissingStockPage } from '../features/missing/MissingStockPage';
+import { OutsidePlacesPage } from '../features/outside/OutsidePlacesPage';
+import { ReportsPage } from '../features/reports/ReportsPage';
+import { HotelsPage, SitRepsPage, StaffPage, VehiclesPage } from '../features/staffing/StaffingPages';
 import { CurrentDrProvider } from '../features/disaster-responses/CurrentDrContext';
 import { DisasterResponsesListPage } from '../features/disaster-responses/DisasterResponsesListPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
@@ -27,14 +29,6 @@ import { AuditLogsPage } from '../features/audit-logs/AuditLogsPage';
  * Screens the rebuild has not reached yet. They show in the navigation from the first release so the whole app is visible;
  * each is replaced by its real page in the phase named here (see docs/web-app-plan.html).
  */
-const PLANNED: { path: string; title: string; phase: number; summary: string }[] = [
-  { path: 'staff', title: 'Staff', phase: 6, summary: 'Disaster staff, their assignments and qualifications.' },
-  { path: 'vehicles', title: 'Vehicles', phase: 6, summary: 'Vehicles assigned to the Disaster Response.' },
-  { path: 'hotels', title: 'Hotels', phase: 6, summary: 'Hotels used by the Disaster Response.' },
-  { path: 'sitreps', title: 'SitReps', phase: 6, summary: 'Situation reports for the Disaster Response.' },
-  { path: 'reports', title: 'Reports', phase: 5, summary: 'Dashboards and the printed reports of the legacy Access app.' },
-];
-
 /** The built equipment screens. A DR user reaches all but vendor returns (inside their assigned DRs). */
 function equipmentRoutes(vendorReturns: boolean) {
   return (
@@ -47,16 +41,11 @@ function equipmentRoutes(vendorReturns: boolean) {
       {/* Cases are opened from Inventory; old links still land there. */}
       <Route path="cases" element={<Navigate to="/inventory" replace />} />
       <Route path="issue-return" element={<IssueReturnPage />} />
-      {vendorReturns && <Route path="vendor-returns" element={<VendorReturnsPage />} />}
+      {vendorReturns && <Route path="vendor-returns" element={<OutsidePlacesPage />} />}
+      {vendorReturns && <Route path="missing-stock" element={<MissingStockPage />} />}
       <Route path="dr-team" element={<DrTeamPage />} />
     </>
   );
-}
-
-function plannedRoutes() {
-  return PLANNED.map((p) => (
-    <Route key={p.path} path={p.path} element={<PlannedScreen title={p.title} phase={p.phase} summary={p.summary} />} />
-  ));
 }
 
 export function AppRoutes() {
@@ -82,7 +71,11 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
           {equipmentRoutes(true)}
-          {plannedRoutes()}
+          <Route path="staff" element={<StaffPage />} />
+          <Route path="vehicles" element={<VehiclesPage />} />
+          <Route path="hotels" element={<HotelsPage />} />
+          <Route path="sitreps" element={<SitRepsPage />} />
+          <Route path="reports" element={<ReportsPage />} />
           <Route path="disaster-responses" element={<DisasterResponsesListPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="logs" element={<LogsPage />} />

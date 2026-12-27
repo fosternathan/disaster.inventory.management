@@ -1,6 +1,8 @@
 export type DisasterResponseStatus = 'Open' | 'Closed';
 
 export interface DisasterResponse {
+  noRestock?: boolean;
+  restockStopDays?: number;
   id: number;
   /** The DR number and two-digit fiscal year, for example 466-22. */
   drNumber: string;
@@ -18,6 +20,8 @@ export interface DisasterResponse {
   locationState: string;
   locationZip: string;
   incomingFax: string;
+  email?: string;
+  sitRepEmails?: string;
   /** Number of users assigned to this Disaster Response. */
   userCount: number;
   createdAtUtc: string;
@@ -29,6 +33,8 @@ export interface DisasterResponse {
 }
 
 export interface UpsertDisasterResponse {
+  noRestock?: boolean;
+  restockStopDays?: number;
   drNumber: string;
   name: string;
   status: DisasterResponseStatus;
@@ -44,6 +50,8 @@ export interface UpsertDisasterResponse {
   locationState?: string;
   locationZip?: string;
   incomingFax?: string;
+  email?: string;
+  sitRepEmails?: string;
   rowVersion?: string | null;
 }
 
@@ -185,6 +193,8 @@ export interface ReturnItems {
 export type ShipmentStatus = 'Draft' | 'InTransit' | 'PartlyReceived' | 'Received';
 
 export interface Location {
+  alsoOnDrIds?: number[] | null;
+  contactEmail?: string;
   id: number;
   disasterResponseId: number | null;
   code: string;
@@ -207,10 +217,12 @@ export interface Location {
 }
 
 export interface UpsertLocation {
+  alsoOnDrIds?: number[] | null;
   /** Needs warehouse access: create the location without a DR (a national location). */
   isNational?: boolean;
   /** Needs warehouse access, national locations only: this is a warehouse. */
   isWarehouse?: boolean;
+  contactEmail?: string;
   code: string;
   name: string;
   addressLine1?: string;
@@ -226,6 +238,7 @@ export interface UpsertLocation {
 }
 
 export interface Vendor {
+  alsoOnDrIds?: number[] | null;
   id: number;
   disasterResponseId: number | null;
   code: string;
@@ -238,6 +251,7 @@ export interface Vendor {
 }
 
 export interface UpsertVendor {
+  alsoOnDrIds?: number[] | null;
   code: string;
   companyName: string;
   addressLine1?: string;
@@ -248,6 +262,8 @@ export interface UpsertVendor {
 }
 
 export interface ItemType {
+  dashboardColor?: string;
+  restockBelow?: number | null;
   lengthInches?: number | null;
   widthInches?: number | null;
   heightInches?: number | null;
@@ -451,20 +467,13 @@ export interface WarehouseCase {
 }
 
 export interface CreateShipment {
+  importFileName?: string;
   shipDate?: string;
   fromLocationId: number;
   toLocationId: number;
   cases?: ShipCase[];
   expectedCases?: ExpectedCase[];
 }
-
-export interface VendorReturn {
-  id: number; itemId: number; itemNumber: string; description: string; itemType: string; serialNumber: string; vendorId: number; vendorName: string;
-  returnedAtUtc: string; methodCode: string; trackingNumber: string; reason: string; caseNumber: string;
-}
-export interface Returnable { id: number; itemNumber: string; description: string; serialNumber: string; vendorId: number | null; isCase: boolean; contentCount: number; blocker: string }
-export interface VendorReturnOptions { methods: { code: string; name: string }[]; items: Returnable[] }
-export interface CreateVendorReturn { vendorId: number; methodCode: string; lines: { itemId: number; trackingNumber?: string }[]; shipDate?: string; reason?: string }
 
 export interface CaseContent {
   isCase?: boolean;

@@ -3,6 +3,7 @@ import { Button, Checkbox, Divider, Field, Input, MessageBar, MessageBarBody, Te
 import { apiClient } from '../api/client';
 import { getErrorMessage } from '../api/errors';
 import { entraEnabled } from './msal';
+import { DEFAULT_NAME, useCustomization } from '../app/brandingStore';
 
 interface LoginPageProps {
   /** Why the user is here (for example, their session ended). */
@@ -16,6 +17,7 @@ const CODE_SENT = 'If that address can sign in to the Disaster Inventory Managem
 
 /** Two ways in: Microsoft (Entra ID), and a six-digit code emailed to an address that has been given access. */
 export function LoginPage({ message, onSessionStarted, onMicrosoftSignIn }: LoginPageProps) {
+  const own = useCustomization();
   const [email, setEmail] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
@@ -52,7 +54,7 @@ export function LoginPage({ message, onSessionStarted, onMicrosoftSignIn }: Logi
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <div style={{ width: 'min(420px, 100%)', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <h1 style={{ margin: 0, fontSize: 24 }}>Disaster Inventory Management System</h1>
+        <h1 style={{ margin: 0, fontSize: 24 }}>{own.appName || DEFAULT_NAME}</h1>
         <Text>Sign in to continue.</Text>
         {message && (
           <MessageBar intent="warning">

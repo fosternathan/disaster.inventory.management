@@ -7,3 +7,7 @@ Equipment > Counts (`/counts`). A physical count of one location. Legacy: the in
 3. **Finish count**: everything the system expected at the location that was not scanned becomes **Not found**, its status becomes Missing and it leaves the shelf. A finished count takes no more scans.
 
 The grid shows expected, found, not found and unexpected per count. Writers: Admin, Full Access, and DR users inside assigned DRs. Scenarios 9, 37 to 41.
+
+## Updating the inventory from a count
+
+**Finish count** first shows what does not match: items that will be marked missing, items that were missing or on another shelf of the DR and will be put on this one, and anything left as it is (issued, in transit, sent outside, retired or unknown). **Update the inventory and finish** applies it.

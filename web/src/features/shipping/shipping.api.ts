@@ -148,3 +148,25 @@ export async function downloadPackingList(drId: number, shipmentId: number) {
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/** The shipment as a shipper file (CSV), in the columns the import reads. */
+export async function downloadShipperFile(drId: number, shipmentId: number) {
+  const response = await apiClient.get<Blob>(`${base(drId)}/${shipmentId}/shipper-file`, { responseType: 'blob' });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = /filename="?([^";]+)/.exec(String(response.headers['content-disposition'] ?? ''))?.[1] ?? 'shipper-file.csv';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export interface DrDestination { id: number; code: string; name: string; drNumber: string }
+
+/** Places on other DRs a case can be sent straight to. Only asked for by those who may send that way. */
+export function useOtherDrDestinations(drId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['shipments', drId, 'other-dr-destinations'],
+    enabled: enabled && drId > 0,
+    queryFn: async () => (await apiClient.get<DrDestination[]>(`/disaster-responses/${drId}/shipments/other-dr-destinations`)).data,
+  });
+}

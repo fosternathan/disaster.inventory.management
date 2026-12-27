@@ -91,6 +91,7 @@ export function DisasterResponsesListPage() {
     { id: 'status', accessorFn: (item) => item.status, header: 'Status', enableColumnFilter: false, sortingFn: (a, b) => a.original.status.localeCompare(b.original.status), cell: ({ row }) => <DisasterResponseStatusPill status={row.original.status} /> },
     { id: 'startDate', accessorFn: (item) => item.startDate ?? '', header: 'Start', enableColumnFilter: false },
     { id: 'closeDate', accessorFn: (item) => item.closeDate ?? '', header: 'Close', enableColumnFilter: false },
+    { id: 'email', accessorFn: (item) => item.email ?? '', header: 'DR email' },
     { id: 'location', accessorFn: (item) => [item.locationCity, item.locationState].filter(Boolean).join(', '), header: 'Location' },
     {
       id: 'userCount',

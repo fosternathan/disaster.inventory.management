@@ -130,8 +130,12 @@ const testDark: Theme = {
 const REQUIRED_FIELD_TOKEN = 'colorRequiredFieldBackground';
 const REQUIRED_FIELD_DARK = '#2E1C20'; // faint red wash over the dark surface; keeps text contrast
 
-export function getThemeFor(environment: AppEnvironment, mode: ThemeMode): Theme {
-  const base =
+export function getThemeFor(environment: AppEnvironment, mode: ThemeMode, color = ''): Theme {
+  // An organization's own colour replaces the built-in one; the header still says when this is a test copy.
+  const own = /^#[0-9a-f]{6}$/i.test(color) ? createBrandRampFromHex(color) : null;
+  const base = own
+    ? mode === 'dark' ? createDarkTheme(own) : createLightTheme(own)
+    :
     environment === 'Production'
       ? mode === 'dark' ? productionDark : productionLight
       : mode === 'dark' ? testDark : testLight;

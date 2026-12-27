@@ -3,7 +3,7 @@ import { matchesNumber } from './issueHelpers';
 
 export type Lookup = { item: InventoryItem; problem?: undefined } | { item?: undefined; problem: string };
 
-const status: Record<string, string> = { Issued: 'already issued', InTransit: 'on a shipment that has not been received', ReturnedToVendor: 'returned to its vendor' };
+const status: Record<string, string> = { Issued: 'already issued', InTransit: 'on a shipment that has not been received', ReturnedToVendor: 'at an outside place' };
 
 /** Looks up a scanned or typed number and says whether it can be issued, and if not, who has it or why. */
 export function lookUpForIssue(number: string, data: { allItems: InventoryItem[]; records: IssueRecord[]; waitingItems: Set<number>; offline: boolean }): Lookup {

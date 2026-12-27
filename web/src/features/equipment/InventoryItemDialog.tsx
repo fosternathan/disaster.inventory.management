@@ -85,14 +85,14 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
 
   return (
     <Dialog open={open} onOpenChange={(_, d) => onOpenChange(d.open)}>
-      <DialogSurface style={{ width: 'min(720px, 95vw)', maxWidth: 'min(720px, 95vw)' }}>
+      <DialogSurface style={{ width: 'min(980px, 95vw)', maxWidth: 'min(980px, 95vw)' }}>
         <form onSubmit={(e) => { e.preventDefault(); if (canSave) onSubmit({ ...form, itemNumber: form.itemNumber.trim(), accessories }); }}>
           <DialogBody>
             <ThemedDialogTitle>{itemId === undefined ? 'New item' : 'Edit item'}</ThemedDialogTitle>
-            <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {errorMessage && <MessageBar intent="error"><MessageBarBody>{errorMessage}</MessageBarBody></MessageBar>}
+            <DialogContent className="form-grid">
+              {errorMessage && <MessageBar intent="error" className="full"><MessageBarBody>{errorMessage}</MessageBarBody></MessageBar>}
               {drChoices && (
-                <Field label="Disaster Response" required>
+                <Field label="Disaster Response" required className="full">
                   <Dropdown
                     value={chosenDr ? `${chosenDr.drNumber} ${chosenDr.name}` : ''}
                     selectedOptions={[String(drId)]}
@@ -102,29 +102,23 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
                   </Dropdown>
                 </Field>
               )}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                <Field label="Item number" required hint="Unique in this Disaster Response."><Input value={form.itemNumber} maxLength={50} onChange={(_, d) => set('itemNumber', d.value)} /></Field>
-                <Field label="Type" required>
-                  <Dropdown
-                    value={type?.name ?? ''}
-                    selectedOptions={form.itemTypeId ? [String(form.itemTypeId)] : []}
-                    onOptionSelect={(_, d) => set('itemTypeId', d.optionValue ? Number(d.optionValue) : 0)}
-                  >
-                    {(types.data ?? []).filter((t) => t.isActive || t.id === form.itemTypeId).map((t) => (
-                      <Option key={t.id} value={String(t.id)} text={t.name}>{t.name} – {t.description}</Option>
-                    ))}
-                  </Dropdown>
-                </Field>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                <Field label="Serial number"><Input value={form.serialNumber ?? ''} maxLength={200} onChange={(_, d) => set('serialNumber', d.value)} /></Field>
-                <Field label="Asset number"><Input value={form.assetNumber ?? ''} maxLength={50} onChange={(_, d) => set('assetNumber', d.value)} /></Field>
-              </div>
-              <Field label="Description" hint={type ? `Left blank it becomes "${type.description}".` : undefined}><Input value={form.description ?? ''} maxLength={100} onChange={(_, d) => set('description', d.value)} /></Field>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                <Field label="Manufacturer"><Input value={form.manufacturer ?? ''} onChange={(_, d) => set('manufacturer', d.value)} /></Field>
-                <Field label="Model"><Input value={form.modelNumber ?? ''} onChange={(_, d) => set('modelNumber', d.value)} /></Field>
-              </div>
+              <Field label="Item number" required hint="Unique in this Disaster Response."><Input value={form.itemNumber} maxLength={50} onChange={(_, d) => set('itemNumber', d.value)} /></Field>
+              <Field label="Type" required>
+                <Dropdown
+                  value={type?.name ?? ''}
+                  selectedOptions={form.itemTypeId ? [String(form.itemTypeId)] : []}
+                  onOptionSelect={(_, d) => set('itemTypeId', d.optionValue ? Number(d.optionValue) : 0)}
+                >
+                  {(types.data ?? []).filter((t) => t.isActive || t.id === form.itemTypeId).map((t) => (
+                    <Option key={t.id} value={String(t.id)} text={t.name}>{t.name} – {t.description}</Option>
+                  ))}
+                </Dropdown>
+              </Field>
+              <Field label="Serial number"><Input value={form.serialNumber ?? ''} maxLength={200} onChange={(_, d) => set('serialNumber', d.value)} /></Field>
+              <Field label="Asset number"><Input value={form.assetNumber ?? ''} maxLength={50} onChange={(_, d) => set('assetNumber', d.value)} /></Field>
+              <Field label="Description" className="wide" hint={type ? `Left blank it becomes "${type.description}".` : undefined}><Input value={form.description ?? ''} maxLength={100} onChange={(_, d) => set('description', d.value)} /></Field>
+              <Field label="Manufacturer"><Input value={form.manufacturer ?? ''} onChange={(_, d) => set('manufacturer', d.value)} /></Field>
+              <Field label="Model"><Input value={form.modelNumber ?? ''} onChange={(_, d) => set('modelNumber', d.value)} /></Field>
               {type && (
                 <Field label="Packed in case" hint="Choose a case, or leave empty to keep the item loose.">
                   <Dropdown
@@ -148,29 +142,27 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
                   </Dropdown>
                 </Field>
               )}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                <Field label="Vendor">
-                  <Dropdown
-                    value={(vendors.data ?? []).find((v) => v.id === form.vendorId)?.companyName ?? ''}
-                    selectedOptions={form.vendorId ? [String(form.vendorId)] : []}
-                    onOptionSelect={(_, d) => set('vendorId', d.optionValue ? Number(d.optionValue) : null)}
-                  >
-                    <Option value="">(none)</Option>
-                    {(vendors.data ?? []).filter((v) => v.isActive || v.id === form.vendorId).map((v) => <Option key={v.id} value={String(v.id)} text={v.companyName}>{v.companyName}</Option>)}
-                  </Dropdown>
-                </Field>
-                <Field label="Purchase price"><Input type="number" min={0} step="0.01" value={price} onChange={(_, d) => set('purchasePrice', d.value === '' ? null : Number(d.value))} /></Field>
-              </div>
-              <Field label="Accessories" hint="What goes with this item. These are offered as ticks when it is issued.">
-                <div role="group" aria-label="Accessories" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+              <Field label="Vendor">
+                <Dropdown
+                  value={(vendors.data ?? []).find((v) => v.id === form.vendorId)?.companyName ?? ''}
+                  selectedOptions={form.vendorId ? [String(form.vendorId)] : []}
+                  onOptionSelect={(_, d) => set('vendorId', d.optionValue ? Number(d.optionValue) : null)}
+                >
+                  <Option value="">(none)</Option>
+                  {(vendors.data ?? []).filter((v) => v.isActive || v.id === form.vendorId).map((v) => <Option key={v.id} value={String(v.id)} text={v.companyName}>{v.companyName}</Option>)}
+                </Dropdown>
+              </Field>
+              <Field label="Purchase price"><Input type="number" min={0} step="0.01" value={price} onChange={(_, d) => set('purchasePrice', d.value === '' ? null : Number(d.value))} /></Field>
+              <Field label="Accessories" className="full" hint="What goes with this item. These are offered as ticks when it is issued.">
+                <div role="group" aria-label="Accessories" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
                   {choices.map((name) => (
                     <Checkbox key={name} label={name} checked={ticked.includes(name)} onChange={(_, d) => setTicked((t) => (d.checked ? [...t, name] : t.filter((a) => a !== name)))} />
                   ))}
                 </div>
               </Field>
-              <Field label="Other accessories" hint="Separate several with commas. Add to the list to offer them on every item."><Input value={other} maxLength={300} onChange={(_, d) => setOther(d.value)} /></Field>
-              <div><Button type="button" disabled={!other.trim() || addAccessory.isPending} onClick={() => void addToList()}>Add to the list</Button></div>
-              {addAccessory.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(addAccessory.error)}</MessageBarBody></MessageBar>}
+              <Field label="Other accessories" className="wide" hint="Separate several with commas. Add to the list to offer them on every item."><Input value={other} maxLength={300} onChange={(_, d) => setOther(d.value)} /></Field>
+              <div style={{ alignSelf: 'center' }}><Button type="button" disabled={!other.trim() || addAccessory.isPending} onClick={() => void addToList()}>Add to the list</Button></div>
+              {addAccessory.isError && <MessageBar intent="error" layout="multiline" className="full"><MessageBarBody>{getErrorMessage(addAccessory.error)}</MessageBarBody></MessageBar>}
             </DialogContent>
             <DialogActions>
               <Button appearance="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>

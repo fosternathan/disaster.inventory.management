@@ -1,6 +1,7 @@
 using Dims.Application.Abstractions;
 using Dims.Domain.Common;
 using Dims.Domain.Entities;
+using Dims.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Infrastructure.Persistence;
@@ -16,6 +17,11 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     }
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+    public DbSet<OutboundEmail> Outbox => Set<OutboundEmail>();
+    public DbSet<ItemNote> ItemNotes => Set<ItemNote>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<NotificationRead> NotificationReads => Set<NotificationRead>();
+    public DbSet<ItemConfirmation> ItemConfirmations => Set<ItemConfirmation>();
     public DbSet<SecurityLogEntry> SecurityLog => Set<SecurityLogEntry>();
     public DbSet<RoleDefinition> RoleDefinitions => Set<RoleDefinition>();
     public DbSet<RoleScreenAccess> RoleScreenAccess => Set<RoleScreenAccess>();
@@ -41,6 +47,9 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<ShipmentCaseItem> ShipmentCaseItems => Set<ShipmentCaseItem>();
     public DbSet<IssueRecord> IssueRecords => Set<IssueRecord>();
     public DbSet<VendorReturn> VendorReturns => Set<VendorReturn>();
+    public DbSet<DrOutsidePlace> DrOutsidePlaces => Set<DrOutsidePlace>();
+    public DbSet<DrVendor> DrVendors => Set<DrVendor>();
+    public DbSet<ImportMapping> ImportMappings => Set<ImportMapping>();
     public DbSet<CountSession> CountSessions => Set<CountSession>();
     public DbSet<CountLine> CountLines => Set<CountLine>();
     public DbSet<Hotel> Hotels => Set<Hotel>();
@@ -63,6 +72,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
             .ToList();
 
         StampTimestamps(tracked);
+        await QueueMissingStockEmailsAsync(cancellationToken);
+        QueueNotifications();
 
         var addedEntries = tracked.Where(e => e.State == EntityState.Added).ToList();
         var modifiedOrDeletedEntries = tracked.Where(e => e.State != EntityState.Added).ToList();
@@ -94,6 +105,57 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return result;
+    }
+
+    /// <summary>
+    /// However an item comes to be Missing (a count, a receipt, opening a case), the Logistics Fulfillment Center is told. Doing it
+    /// here means no path can forget to.
+    /// </summary>
+    private async Task QueueMissingStockEmailsAsync(CancellationToken ct)
+    {
+        var gone = ChangeTracker.Entries<InventoryItem>()
+            .Where(e => e.State == EntityState.Modified && e.Entity.Status == ItemStatus.Missing
+                && !Equals(e.OriginalValues[nameof(InventoryItem.Status)], ItemStatus.Missing))
+            .Select(e => e.Entity).ToList();
+        if (gone.Count == 0) return;
+        var contacts = await Locations.AsNoTracking().Where(l => l.IsLogisticsCenter && l.ContactEmail != "").Select(l => l.ContactEmail).Distinct().ToListAsync(ct);
+        if (contacts.Count == 0) return;
+        var drIds = gone.Select(i => i.DisasterResponseId).Distinct().ToList();
+        var drs = await DisasterResponses.AsNoTracking().Where(d => drIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.DrNumber, ct);
+        var lines = gone.OrderBy(i => i.ItemNumber).Select(i => $"- {i.ItemNumber} {i.Description} (DR {drs.GetValueOrDefault(i.DisasterResponseId, "")})".Replace("  ", " "));
+        var body = "These items have been recorded as missing:\n\n" + string.Join("\n", lines)
+            + "\n\nWhen one turns up, record where it is on the Missing Stock screen.";
+        foreach (var to in contacts)
+            Outbox.Add(new OutboundEmail { To = to, Subject = $"Missing stock: {gone.Count} item(s)", Body = body, CreatedAtUtc = DateTime.UtcNow });
+    }
+
+    /// <summary>Tells a DR's people what happened to their equipment. Here so that no path can forget to.</summary>
+    private void QueueNotifications()
+    {
+        void Tell(int drId, string title, string body, string link) => Notifications.Add(new Notification
+        {
+            DisasterResponseId = drId,
+            Title = title,
+            Body = body.Length > 1000 ? body[..997] + "..." : body,
+            Link = link,
+            CreatedAtUtc = DateTime.UtcNow,
+            CreatedBy = _currentUser.UserName,
+        });
+
+        foreach (var gone in ChangeTracker.Entries<InventoryItem>()
+            .Where(e => e.State == EntityState.Modified && e.Entity.Status == ItemStatus.Missing
+                && !Equals(e.OriginalValues[nameof(InventoryItem.Status)], ItemStatus.Missing))
+            .Select(e => e.Entity).GroupBy(i => i.DisasterResponseId).ToList())
+            Tell(gone.Key, $"{gone.Count()} item(s) recorded as missing", string.Join(", ", gone.Select(i => i.ItemNumber).Order()), "/inventory");
+
+        foreach (var drId in ChangeTracker.Entries<ItemConfirmation>().Where(e => e.State == EntityState.Added)
+            .Select(e => e.Entity.DisasterResponseId).Distinct().ToList())
+            Tell(drId, "Found equipment to confirm", "Equipment was recorded at one of your locations. Confirm it is there.", "/inventory");
+
+        foreach (var shipment in ChangeTracker.Entries<Shipment>().Where(e => e.State is EntityState.Added or EntityState.Modified
+                && e.Entity.ShippedAtUtc != null && (e.State == EntityState.Added || e.OriginalValues[nameof(Shipment.ShippedAtUtc)] is null))
+            .Select(e => e.Entity).ToList())
+            Tell(shipment.DisasterResponseId, "A shipment is on the way", "Open Shipping and Receiving to see its cases.", "/shipping-receiving");
     }
 
     private static readonly HashSet<string> StampFieldNames =

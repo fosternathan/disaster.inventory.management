@@ -90,3 +90,12 @@ export const emailDocument = async (drId: number, recordId: number) =>
 export function useEmailDocument(drId: number) {
   return useMutation({ mutationFn: (recordId: number) => emailDocument(drId, recordId) });
 }
+
+/** Hands issued equipment to national control; the person keeps it and returns it to the warehouse. */
+export function useMoveToNational(drId: number) {
+  const invalidate = useInvalidateIssues(drId);
+  return useMutation({
+    mutationFn: async (dto: { issueIds: number[]; locationId: number }) => (await apiClient.post<IssueRecord[]>(`${base(drId)}/issues/national`, dto)).data,
+    onSuccess: invalidate,
+  });
+}

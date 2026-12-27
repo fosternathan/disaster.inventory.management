@@ -56,6 +56,8 @@ public static class ScenarioSeeder
                 PersonnelClassCode = "Volunteer",
                 StaffingCategoryCode = "Visiting",
                 FunctionalGroupCode = group,
+                // A chief belongs to the group itself; everyone else has an activity under it.
+                ActivityCode = position == "Chief" ? "" : group == "MassCare" ? "Feeding" : position == "Manager" ? "Generalist" : "Networking",
                 IsActive = active,
                 ArrivedOn = DateOnly.FromDateTime(Now.AddDays(-20)),
                 DepartedOn = active ? null : DateOnly.FromDateTime(Now.AddDays(-3)),
@@ -149,11 +151,47 @@ public static class ScenarioSeeder
         await CatalogSeeder.EnsureDefaultsAsync(db, ct);
         var types = await db.ItemTypes.ToDictionaryAsync(t => t.Name, ct);
         var (lfc, nhq, misc) = National(db);
+        // The dashboard watches two item types: laptops, with a restock level no DR meets, and printers, in their own colour.
+        var laptop = types["LT-E5480"];
+        (laptop.DashboardColor, laptop.RestockBelow) = ("#0f6cbd", 100);
+        types["PRN-OKI"].DashboardColor = "#c239b3";
 
         var drs = await db.DisasterResponses.Include(d => d.Users).ToDictionaryAsync(d => d.DrNumber, ct);
         SeedTornado(new Ctx(db, types, drs[SeedScenarios.TornadoDr], lfc, now), nhq, misc);
         SeedWildfire(new Ctx(db, types, drs[SeedScenarios.WildfireDr], lfc, now), nhq);
+        // A tornado location and vendor that the wildfire DR uses too.
+        var yard = new Location { DisasterResponse = drs[SeedScenarios.TornadoDr], Code = SeedScenarios.SharedPlace, Name = "Shared Staging Yard", City = "Joplin", State = "MO", IsSite = true };
+        yard.AlsoOn.Add(new DrOutsidePlace { DisasterResponse = drs[SeedScenarios.WildfireDr] });
+        var rentals = new Vendor { DisasterResponse = drs[SeedScenarios.TornadoDr], Code = "SHR", CompanyName = "Regional Radio Rentals", City = "Tulsa", State = "OK" };
+        rentals.AlsoOn.Add(new DrVendor { DisasterResponse = drs[SeedScenarios.WildfireDr] });
+        db.Locations.Add(yard);
+        db.Vendors.Add(rentals);
+        await db.SaveChangesAsync(ct);
+        // Notes and a notification, on the tornado DR.
+        var tornadoId = drs[SeedScenarios.TornadoDr].Id;
+        var noted = await db.InventoryItems.Where(i => i.DisasterResponseId == tornadoId && i.IsActive).OrderBy(i => i.ItemNumber).FirstAsync(ct);
+        db.ItemNotes.AddRange(
+            new ItemNote { ItemId = noted.Id, DisasterResponseId = tornadoId, Text = "Loaned to the shelter overnight." },
+            new ItemNote { ItemId = noted.Id, DisasterResponseId = tornadoId, Text = "Screen is cracked.", IsMaintenance = true });
+        noted.MaintenanceNote = noted.MaintenanceNote.Length > 0 ? noted.MaintenanceNote : "Screen is cracked.";
+        db.Notifications.Add(new Notification { DisasterResponseId = tornadoId, Title = "Welcome to DR 466-22", Body = "Notices about your equipment appear here.", Link = "/inventory", CreatedAtUtc = now, CreatedBy = "seed" });
         SeedFlood(new Ctx(db, types, drs[SeedScenarios.FloodDr], lfc, now), nhq);
+        // Missing stock: the center is emailed, and something it has turned up is waiting for the site to confirm it.
+        lfc.ContactEmail = SeedScenarios.CenterContactEmail;
+        var tornado = drs[SeedScenarios.TornadoDr];
+        var hq = db.Locations.Local.Single(l => l.DisasterResponse == tornado && l.Code == "DROHQ");
+        var turnedUp = new InventoryItem
+        {
+            DisasterResponse = tornado,
+            ItemType = types["BAR"],
+            ItemNumber = SeedScenarios.TurnedUpItem,
+            Description = "Scanner that turned up",
+            Status = ItemStatus.InStock,
+            Location = hq,
+            DateInStockUtc = now,
+        };
+        db.InventoryItems.Add(turnedUp);
+        db.ItemConfirmations.Add(new ItemConfirmation { DisasterResponse = tornado, Item = turnedUp, Location = hq });
         // Made-up sizes (inches), so there is something to suggest what fits. Sizes already entered are left alone.
         foreach (var (name, length, width, height) in SeedScenarios.SampleSizes)
             if (types.TryGetValue(name, out var type) && type.LengthInches is null)
@@ -172,6 +210,32 @@ public static class ScenarioSeeder
             if (type.Capacity is null && name != CaseFit.BoxTypeName && Regex.Match(type.Description, @"(\d+) ?PK") is { Success: true } pack)
                 type.Capacity = int.Parse(pack.Groups[1].Value, CultureInfo.InvariantCulture);
         }
+        await db.SaveChangesAsync(ct);
+        await LodgeStaffAsync(db, ct);
+        await SeedImportMappingsAsync(db, ct);
+    }
+
+    /// <summary>What the lines of the sample shipper file mean (docs/features/shipper-import-sample.csv).</summary>
+    private static async Task SeedImportMappingsAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        var types = await db.ItemTypes.Where(t => t.Name == CaseFit.BoxTypeName || t.Name == "LT-E5470").ToDictionaryAsync(t => t.Name, t => t.Id, ct);
+        db.ImportMappings.AddRange(
+            new ImportMapping { Description = "SHIPPING BOX", ItemTypeId = types[CaseFit.BoxTypeName] },
+            new ImportMapping { Description = "DELL LATITUDE E5470", ItemTypeId = types["LT-E5470"] },
+            new ImportMapping { Description = "PACKING SLIP" });
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Gives one person a full GAP assignment with a hotel and a vehicle, once those have their ids.</summary>
+    private static async Task LodgeStaffAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        var alex = await db.Staff.Include(s => s.DisasterResponse)
+            .FirstOrDefaultAsync(s => s.FirstName == "Alex" && s.LastName == "Rivera" && s.DisasterResponse!.DrNumber == SeedScenarios.TornadoDr, ct);
+        if (alex is null) return;
+        alex.ActivityCode = "Communications";
+        alex.ArrivedOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-9));
+        alex.HotelId = await db.Hotels.Where(h => h.DisasterResponseId == alex.DisasterResponseId).OrderBy(h => h.Name).Select(h => (int?)h.Id).FirstOrDefaultAsync(ct);
+        alex.VehicleId = await db.Vehicles.Where(v => v.DisasterResponseId == alex.DisasterResponseId).OrderBy(v => v.Make).Select(v => (int?)v.Id).FirstOrDefaultAsync(ct);
         await db.SaveChangesAsync(ct);
     }
 
@@ -212,6 +276,8 @@ public static class ScenarioSeeder
         var blake = c.Person("Blake", "Nguyen", "Manager");
         var casey = c.Person("Casey", "Morgan", "ServiceAssociate");
         var drew = c.Person("Drew", "Patel", "Supervisor", "MassCare");
+        // The sample DR user is on the staff as well: adding a user to a DR adds staff.
+        foreach (var user in c.Dr.Users) c.Person("Dana", "Reyes", "Manager", email: user.UserEmail);
         c.Person("Jordan", "Ellis", "ServiceAssociate", active: false, email: SeedScenarios.DepartedStaffEmail);
 
         // 1. Loose items in stock: with a serial number, with only an asset number, one that a count will not find, one retired
@@ -268,6 +334,22 @@ public static class ScenarioSeeder
         for (var i = 1; i <= 2; i++) c.Item("LT-E5480", $"E548-{100 + i:0000}", "Laptop: Dell E5480", null, ItemStatus.InTransit, parent: returnCase, serial: $"SN-E548-{100 + i:0000}", vendor: nhq);
         var shipD = c.Ship(hq, c.Lfc, shippedDaysAgo: 1, receivedDaysAgo: null);
         c.Pack(shipD, returnCase, SeedScenarios.ReturnTracking, "Ups", shipped: true, received: false);
+
+        // Outside places, and an item already sent to one.
+        var microsoft = new Location
+        {
+            Code = SeedScenarios.OutsideVendorPlace,
+            Name = "Microsoft",
+            City = "Redmond",
+            State = "WA",
+            IsSite = true,
+            ContactName = "Pat Jordan",
+            Phone = "555-0142",
+            ContactEmail = "returns@example.org"
+        };
+        c.Db.Locations.AddRange(microsoft, new Location { Code = SeedScenarios.OutsideChapterPlace, Name = "Springfield Chapter", City = "Springfield", State = "IL", IsSite = true });
+        c.Db.DrOutsidePlaces.Add(new DrOutsidePlace { DisasterResponse = c.Dr, Location = microsoft });
+        c.Item("LT-E5480", SeedScenarios.SentOutsideItem, "Laptop: Dell E5480", null, ItemStatus.ReturnedToVendor, serial: "SN-OUT-0001").Location = microsoft;
 
         // 8. Vendor returns, one per method
         var p1 = c.Item("PRN-OKI", SeedScenarios.PrinterReturnedFedExShipManager, "Okidata Laser Printer", null, ItemStatus.ReturnedToVendor, vendor: nhq, serial: "SN-OKI-0001");

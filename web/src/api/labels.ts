@@ -21,7 +21,7 @@ export const ITEM_STATUS_LABELS: Record<ItemStatus, string> = {
   InStock: 'In stock',
   Issued: 'Issued',
   InTransit: 'In transit',
-  ReturnedToVendor: 'Returned to vendor',
+  ReturnedToVendor: 'Sent outside',
   Missing: 'Missing',
 };
 

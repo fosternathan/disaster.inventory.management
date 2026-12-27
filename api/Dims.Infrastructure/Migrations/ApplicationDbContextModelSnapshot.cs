@@ -341,6 +341,11 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<string>("IncomingFax")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -404,11 +409,27 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<bool>("NoRestock")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ReportNotes")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("RestockStopDays")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<string>("SitRepEmails")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<DateOnly?>("StartDate")
                         .HasColumnType("date");
@@ -471,6 +492,82 @@ namespace Dims.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("DisasterResponseUsers", (string)null);
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.DrOutsidePlace", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DisasterResponseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("DisasterResponseId", "LocationId")
+                        .IsUnique();
+
+                    b.ToTable("DrOutsidePlaces");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.DrVendor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DisasterResponseId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("DisasterResponseId", "VendorId")
+                        .IsUnique();
+
+                    b.ToTable("DrVendors");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.EmailSignInCode", b =>
@@ -574,6 +671,46 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("Hotels", (string)null);
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.ImportMapping", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("ItemTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Description")
+                        .IsUnique();
+
+                    b.HasIndex("ItemTypeId");
+
+                    b.ToTable("ImportMappings");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.InventoryItem", b =>
                 {
                     b.Property<int>("Id")
@@ -650,6 +787,9 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("NationalControl")
+                        .HasColumnType("bit");
 
                     b.Property<int?>("ParentCaseId")
                         .HasColumnType("int");
@@ -795,6 +935,59 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("IssueRecords", (string)null);
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.ItemConfirmation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DisasterResponseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool?>("Present")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ResolvedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("DisasterResponseId", "ResolvedAtUtc");
+
+                    b.ToTable("ItemConfirmations");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.ItemGroup", b =>
                 {
                     b.Property<int>("Id")
@@ -846,6 +1039,57 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("ItemGroups", (string)null);
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.ItemNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DisasterResponseId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsMaintenance")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ResolvedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.ToTable("ItemNotes");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.ItemType", b =>
                 {
                     b.Property<int>("Id")
@@ -867,6 +1111,10 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("DashboardColor")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -913,6 +1161,9 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("RestockBelow")
+                        .HasColumnType("int");
 
                     b.Property<bool>("ValidCasesCustomized")
                         .HasColumnType("bit");
@@ -988,6 +1239,15 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("nvarchar(8)");
 
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ContactName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1031,6 +1291,11 @@ namespace Dims.Infrastructure.Migrations
 
                     b.Property<int?>("ParentLocationId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("State")
                         .IsRequired()
@@ -1106,6 +1371,109 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("LookupValues", (string)null);
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("DisasterResponseId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisasterResponseId", "Id");
+
+                    b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.NotificationRead", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("LastReadId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserName")
+                        .IsUnique();
+
+                    b.ToTable("NotificationReads");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.OutboundEmail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("To")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAtUtc");
+
+                    b.ToTable("Outbox");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.RoleDefinition", b =>
                 {
                     b.Property<int>("Id")
@@ -1164,8 +1532,8 @@ namespace Dims.Infrastructure.Migrations
 
                     b.Property<string>("Access")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
@@ -1260,6 +1628,9 @@ namespace Dims.Infrastructure.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.Property<int>("DisasterResponseId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FromDisasterResponseId")
                         .HasColumnType("int");
 
                     b.Property<int>("FromLocationId")
@@ -1453,6 +1824,11 @@ namespace Dims.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ActivityCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<DateOnly?>("ArrivedOn")
                         .HasColumnType("date");
 
@@ -1484,6 +1860,9 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("HotelId")
+                        .HasColumnType("int");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -1525,6 +1904,9 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("VehicleId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -1855,6 +2237,44 @@ namespace Dims.Infrastructure.Migrations
                     b.Navigation("DisasterResponse");
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.DrOutsidePlace", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.DisasterResponse", "DisasterResponse")
+                        .WithMany()
+                        .HasForeignKey("DisasterResponseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dims.Domain.Entities.Location", "Location")
+                        .WithMany("AlsoOn")
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DisasterResponse");
+
+                    b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.DrVendor", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.DisasterResponse", "DisasterResponse")
+                        .WithMany()
+                        .HasForeignKey("DisasterResponseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dims.Domain.Entities.Vendor", "Vendor")
+                        .WithMany("AlsoOn")
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DisasterResponse");
+
+                    b.Navigation("Vendor");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.Hotel", b =>
                 {
                     b.HasOne("Dims.Domain.Entities.DisasterResponse", "DisasterResponse")
@@ -1864,6 +2284,16 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("DisasterResponse");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.ImportMapping", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.ItemType", "ItemType")
+                        .WithMany()
+                        .HasForeignKey("ItemTypeId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("ItemType");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.InventoryItem", b =>
@@ -1938,6 +2368,44 @@ namespace Dims.Infrastructure.Migrations
                     b.Navigation("Location");
 
                     b.Navigation("Staff");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.ItemConfirmation", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.DisasterResponse", "DisasterResponse")
+                        .WithMany()
+                        .HasForeignKey("DisasterResponseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Dims.Domain.Entities.InventoryItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dims.Domain.Entities.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DisasterResponse");
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.ItemNote", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.InventoryItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.ItemType", b =>
@@ -2171,6 +2639,11 @@ namespace Dims.Infrastructure.Migrations
                     b.Navigation("ValidCases");
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.Location", b =>
+                {
+                    b.Navigation("AlsoOn");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.RoleDefinition", b =>
                 {
                     b.Navigation("ScreenAccess");
@@ -2184,6 +2657,11 @@ namespace Dims.Infrastructure.Migrations
             modelBuilder.Entity("Dims.Domain.Entities.ShipmentCase", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.Vendor", b =>
+                {
+                    b.Navigation("AlsoOn");
                 });
 #pragma warning restore 612, 618
         }

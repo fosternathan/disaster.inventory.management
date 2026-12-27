@@ -12,6 +12,7 @@ import { getErrorMessage } from '../../api/errors';
 import type { UpsertVendor, Vendor } from '../../api/types';
 import { useSaveVendor, useVendors } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
+import { AlsoOnDrs } from './AlsoOnDrs';
 
 const EMPTY: UpsertVendor = { code: '', companyName: '', addressLine1: '', city: '', state: '', zipCode: '', isActive: true };
 
@@ -26,15 +27,16 @@ export function VendorsPage() {
     { id: 'code', accessorFn: (v) => v.code, header: 'Code' },
     { id: 'name', accessorFn: (v) => v.companyName, header: 'Company' },
     { id: 'city', accessorFn: (v) => [v.city, v.state].filter(Boolean).join(', '), header: 'City' },
-    { id: 'scope', accessorFn: (v) => (v.disasterResponseId === null ? 'National' : 'This DR'), header: 'Shared' },
+    { id: 'scope', accessorFn: (v) => (v.disasterResponseId === null ? 'National' : v.disasterResponseId !== dr?.id ? 'Shared with this DR' : v.alsoOnDrIds?.length ? 'This DR and others' : 'This DR'), header: 'Shared' },
     { id: 'active', accessorFn: (v) => (v.isActive ? 'Active' : 'Inactive'), header: 'Status', cell: ({ row }) => <Badge appearance="tint" color={row.original.isActive ? 'success' : 'subtle'}>{row.original.isActive ? 'Active' : 'Inactive'}</Badge> },
     ...(canEditEquipment
       ? [{
           id: 'actions', size: 64, header: '', enableSorting: false, enableColumnFilter: false,
           // National vendors are shared by every DR, so they are not edited from one.
-          cell: ({ row }) => row.original.disasterResponseId === null ? null : (
+          // One shared from another DR is changed there.
+          cell: ({ row }) => row.original.disasterResponseId !== dr?.id ? null : (
             <Tooltip content={`Edit ${row.original.companyName}`} relationship="label">
-              <Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); const v = row.original; setEditing({ id: v.id, form: { code: v.code, companyName: v.companyName, addressLine1: v.addressLine1, city: v.city, state: v.state, zipCode: v.zipCode, isActive: v.isActive } }); }} />
+              <Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); const v = row.original; setEditing({ id: v.id, form: { code: v.code, companyName: v.companyName, addressLine1: v.addressLine1, city: v.city, state: v.state, zipCode: v.zipCode, isActive: v.isActive, alsoOnDrIds: v.alsoOnDrIds ?? undefined } }); }} />
             </Tooltip>
           ),
         } satisfies ColumnDef<Vendor>]
@@ -74,6 +76,7 @@ export function VendorsPage() {
                       <Field label="State"><Input value={form.state ?? ''} maxLength={2} onChange={(_, d) => set('state', d.value)} /></Field>
                       <Field label="Zip"><Input value={form.zipCode ?? ''} onChange={(_, d) => set('zipCode', d.value)} /></Field>
                     </div>
+                    <AlsoOnDrs ownerDrId={dr?.id ?? null} value={form.alsoOnDrIds ?? []} onChange={(ids) => set('alsoOnDrIds', ids)} />
                     <Checkbox label="Active (offered when adding equipment)" checked={form.isActive} onChange={(_, d) => set('isActive', !!d.checked)} />
                   </>
                 )}

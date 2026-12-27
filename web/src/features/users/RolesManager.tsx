@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogBody,
@@ -11,7 +12,6 @@ import {
   Input,
   MessageBar,
   MessageBarBody,
-  Option,
   Spinner,
   Switch,
   Text,
@@ -23,8 +23,7 @@ import { AddRegular, DeleteRegular, EditRegular } from '@fluentui/react-icons';
 import { DataTable } from '../../components/DataTable';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { getErrorMessage } from '../../api/errors';
-import { ACCESS_LEVELS, useCreateRole, useDeleteRole, useRoleScreens, useRoles, useUpdateRole, type AccessLevel, type AppRoleDef, type RoleAccess, type SaveRole, type ScreenDef } from './roles.api';
-import { Dropdown } from '../../components/Dropdown';
+import { holds, PERMISSIONS, withPermission, useCreateRole, useDeleteRole, useRoleScreens, useRoles, useUpdateRole, type AppRoleDef, type RoleAccess, type SaveRole, type ScreenDef } from './roles.api';
 
 interface RoleDialogProps {
   /** null = adding a role. */
@@ -42,7 +41,7 @@ export function RoleDialog({ editing, screens, open, onOpenChange, isSubmitting,
   const protectedRole = !!editing?.isProtected;
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
-  const [access, setAccess] = useState<RoleAccess>(() => editing?.access ?? Object.fromEntries(screens.map((s) => [s.key, 'None' as AccessLevel])));
+  const [access, setAccess] = useState<RoleAccess>(() => editing?.access ?? Object.fromEntries(screens.map((s) => [s.key, 'None'])));
   const [warehouseAccess, setWarehouseAccess] = useState(editing?.warehouseAccess ?? false);
   const warehouseSwitchable = editing?.name === 'Logistics';
   // A built-in role keeps its name.
@@ -85,22 +84,22 @@ export function RoleDialog({ editing, screens, open, onOpenChange, isSubmitting,
               </div>
             )}
             <Text weight="semibold">Access by screen</Text>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(120px, 180px)', gap: '10px 20px', alignItems: 'center', paddingRight: 8 }}>
+            <Text size={200}>Unticking takes something away from the role. A tick cannot give more than the role can do by its nature: a Viewer stays read-only.</Text>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)', gap: '2px 4px', alignItems: 'center', paddingRight: 8 }}>
+              <span />
+              {PERMISSIONS.map((p) => <Text key={p} size={200} align="center">{p}</Text>)}
               {screens.map((screen) => (
                 <div key={screen.key} style={{ display: 'contents' }}>
                   <Text>{screen.name}</Text>
-                  <Dropdown
-                    aria-label={`Access to ${screen.name}`}
-                    style={{ minWidth: 0, width: '100%' }}
-                    disabled={protectedRole}
-                    value={access[screen.key] ?? 'None'}
-                    selectedOptions={[access[screen.key] ?? 'None']}
-                    onOptionSelect={(_, d) => d.optionValue && setAccess((prev) => ({ ...prev, [screen.key]: d.optionValue as AccessLevel }))}
-                  >
-                    {ACCESS_LEVELS.map((level) => (
-                      <Option key={level} value={level}>{level}</Option>
-                    ))}
-                  </Dropdown>
+                  {PERMISSIONS.map((p) => (
+                    <Checkbox
+                      key={p}
+                      aria-label={`${p} on ${screen.name}`}
+                      disabled={protectedRole}
+                      checked={protectedRole || holds(access[screen.key], p)}
+                      onChange={(_, d) => setAccess((prev) => ({ ...prev, [screen.key]: withPermission(prev[screen.key], p, !!d.checked) }))}
+                    />
+                  ))}
                 </div>
               ))}
             </div>

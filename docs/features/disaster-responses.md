@@ -12,3 +12,15 @@ Administration > Disaster Responses (`/disaster-responses`). A DR is the scope f
 - **Current DR**: the top bar dropdown chooses the DR the user works in, remembered per device (`dims.currentDr`). Users assigned to none see a message asking them to contact an administrator.
 
 Only administrators create, edit, delete or assign. Everyone else gets the DRs they can reach. Scenarios 13, 15 to 17.
+
+## Names and new users
+
+The DR user list shows each person's name. An Admin can add an existing DR user (the email box suggests them) or type a new email and the person's name, which creates their account with the DR User role. A DR Lead can add emails but cannot create accounts. The Users page lists the Disaster Responses each person is on.
+
+## DR email
+
+Each Disaster Response has its own email address, set on its Details tab and listed in the grid. Nothing is sent to it yet.
+
+## Users are staff
+
+Everyone added to a DR's users is also put on its staff (matched by email). Removing their access leaves the staff record.

@@ -82,6 +82,8 @@ public class LocationConfiguration : IEntityTypeConfiguration<Location>
         b.Property(e => e.Notes).HasMaxLength(2000);
         // A location code is unique within its Disaster Response (the national center has none, so SQL Server treats its null as one value).
         b.HasIndex(e => new { e.DisasterResponseId, e.Code }).IsUnique();
+        b.Property(e => e.ContactName).HasMaxLength(100);
+        b.Property(e => e.Phone).HasMaxLength(30);
         b.HasOne(e => e.DisasterResponse).WithMany().HasForeignKey(e => e.DisasterResponseId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(e => e.ParentLocation).WithMany().HasForeignKey(e => e.ParentLocationId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -115,6 +117,7 @@ public class StaffConfiguration : IEntityTypeConfiguration<Staff>
         b.Property(e => e.Phone).HasMaxLength(30);
         b.Property(e => e.PositionCode).HasMaxLength(50);
         b.Property(e => e.PersonnelClassCode).HasMaxLength(50);
+        b.Property(e => e.ActivityCode).HasMaxLength(50);
         b.Property(e => e.StaffingCategoryCode).HasMaxLength(50);
         b.Property(e => e.FunctionalGroupCode).HasMaxLength(50);
         b.HasOne(e => e.DisasterResponse).WithMany().HasForeignKey(e => e.DisasterResponseId).OnDelete(DeleteBehavior.Restrict);

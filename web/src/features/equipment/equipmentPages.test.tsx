@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CountSessionDetail, InventoryItem, Location, Vendor } from '../../api/types'
 
 const mocks = vi.hoisted(() => ({
+  noteChange: vi.fn(),
   canEditEquipment: true,
   all: false,
   warehouse: true,
@@ -30,8 +31,13 @@ const mocks = vi.hoisted(() => ({
 const mutation = (fn: ReturnType<typeof vi.fn>) => ({ mutate: fn, reset: vi.fn(), isPending: false, isError: false, error: null })
 const query = (data: unknown) => ({ data, isLoading: false, isError: false, dataUpdatedAt: 0, isFetching: false })
 
+// The on-site confirmations have their own tests.
+vi.mock('../missing/ConfirmationsNotice', () => ({ ConfirmationsNotice: () => null }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment, isAdmin: true, canEdit: true }) }))
-vi.mock('../disaster-responses/disasterResponses.api', () => ({ useDrAccess: () => ({ data: mocks.access }) }))
+vi.mock('../disaster-responses/disasterResponses.api', () => ({
+  useDrAccess: () => ({ data: mocks.access }),
+  useDisasterResponses: () => ({ data: [{ id: 7, drNumber: '466-22', name: 'Tornado' }, { id: 99, drNumber: '999-99', name: 'Other' }] }),
+}))
 vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ current: mocks.dr, options: [mocks.dr], select: vi.fn(), canViewAll: mocks.all, allSelected: mocks.all, selectAll: vi.fn() }) }))
 vi.mock('../cases/cases.api', () => ({
   fetchCase: (...args: unknown[]) => mocks.fetchCase(...args),
@@ -49,6 +55,10 @@ vi.mock('./equipment.api', () => ({
   useWarehouseAccess: () => query({ allowed: mocks.warehouse }),
   useVendors: () => query(mocks.vendors),
   useAllDrsInventory: () => query(mocks.inventory),
+  useItemPlaces: () => query([{ code: 'HQ', name: 'Headquarters', drNumber: '466-22', atUtc: '2026-12-01T10:00:00Z' }]),
+  useItemIssues: () => query([]),
+  useItemNotes: () => query([{ id: 4, text: 'Screen is cracked.', isMaintenance: true, createdAtUtc: '2026-12-01T10:00:00Z', createdBy: 'lead@example.org', resolvedAtUtc: null, resolvedBy: '', drNumber: '466-22' }]),
+  useItemNoteChange: () => mutation(mocks.noteChange),
   useItemHistory: () => query([{ atUtc: '2026-12-01T10:00:00Z', by: 'lead@example.org', what: 'Issued', details: 'To Alex Rivera at HQ', drNumber: '466-22' }]),
   useInventory: (_: unknown, filter: unknown) => { mocks.lastInventoryFilter = filter; return query(mocks.inventory) },
   useSaveInventoryItem: () => mutation(mocks.save),
@@ -62,6 +72,7 @@ vi.mock('./equipment.api', () => ({
   useStartCount: () => mutation(mocks.start),
   useScan: () => mutation(mocks.scan),
   useCompleteCount: () => mutation(mocks.complete),
+  useCountReview: () => ({ data: { missing: [{ itemId: 3, number: 'GONE-1', description: 'Phone', why: 'Not scanned' }], found: [{ itemId: 4, number: 'BACK-1', description: 'Radio', why: 'Was missing' }], leftAlone: [] } }),
 }))
 vi.mock('../../app/PreferencesContext', () => ({ usePreferences: () => ({ get: () => undefined, set: vi.fn(), remove: vi.fn() }) }))
 
@@ -345,7 +356,12 @@ describe('CountsPage', () => {
     await user.type(screen.getByLabelText(/Scan or type/), 'E547-0002{Enter}')
     expect(mocks.scan).toHaveBeenCalledWith('E547-0002', expect.anything())
 
+    // Scenario 182: what does not match is shown before anything changes.
     await user.click(screen.getByRole('button', { name: 'Finish count' }))
+    expect(screen.getByText('GONE-1 Phone – Not scanned')).toBeInTheDocument()
+    expect(screen.getByText('BACK-1 Radio – Was missing')).toBeInTheDocument()
+    expect(mocks.complete).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Update the inventory and finish' }))
     expect(mocks.complete).toHaveBeenCalled()
   })
 
@@ -365,5 +381,43 @@ describe('CountsPage', () => {
     await user.click(screen.getByRole('button', { name: 'New count' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('button', { name: 'Start' })).toBeDisabled()
+  })
+})
+
+// Scenario 183: a location or vendor can be put on other DRs.
+describe('sharing with other DRs', () => {
+  it('offers the other DRs on a new vendor and sends what is picked', async () => {
+    const user = userEvent.setup()
+    mocks.canEditEquipment = true
+    wrap(<VendorsPage />)
+    await user.click(screen.getByRole('button', { name: 'New vendor' }))
+    await user.type(screen.getByRole('textbox', { name: /Code/ }), 'AB')
+    await user.type(screen.getByRole('textbox', { name: /Company name/ }), 'Acme')
+    await user.click(screen.getByRole('combobox', { name: /Also on these DRs/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: '999-99 Other' }))
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ dto: expect.objectContaining({ alsoOnDrIds: [99] }) }), expect.anything())
+  })
+})
+
+// Scenario 189: the item's record shows where it has been and takes notes.
+describe('item record', () => {
+  it('has tabs for places and notes, adds a maintenance note and marks one fixed', async () => {
+    const user = userEvent.setup()
+    mocks.canEditEquipment = true
+    mocks.all = true
+    wrap(<InventoryPage />)
+    await user.click(screen.getAllByRole('button', { name: /^History of / })[0])
+    await user.click(screen.getByRole('tab', { name: 'Where it has been' }))
+    expect(screen.getByText('HQ – Headquarters')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Notes' }))
+    await user.type(screen.getByRole('textbox', { name: 'New note' }), 'Lost its charger')
+    await user.click(screen.getByRole('checkbox', { name: 'It needs maintenance' }))
+    await user.click(screen.getByRole('button', { name: 'Add note' }))
+    expect(mocks.noteChange).toHaveBeenCalledWith({ text: 'Lost its charger', isMaintenance: true }, expect.anything())
+    await user.click(screen.getByRole('button', { name: 'Mark fixed' }))
+    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: 4 })
+    mocks.all = false
   })
 })

@@ -12,6 +12,8 @@ public class UpsertLocationValidator : AbstractValidator<UpsertLocationDto>
         RuleFor(l => l.Code).MaximumLength(8).WithMessage("Code can be at most 8 characters.");
         RuleFor(l => l.Name).Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Name is required.");
         RuleFor(l => l.Name).MaximumLength(200).WithMessage("Name can be at most 200 characters.");
+        RuleFor(l => l.ContactEmail).Must(e => string.IsNullOrWhiteSpace(e) || (e.Trim().Length <= 320 && System.Net.Mail.MailAddress.TryCreate(e.Trim(), out _)))
+            .WithMessage("Enter a valid contact email address.");
         RuleFor(l => l).Must(l => l.DateOpened is null || l.DateClosed is null || l.DateClosed >= l.DateOpened)
             .WithMessage("The closed date cannot be before the opened date.");
     }

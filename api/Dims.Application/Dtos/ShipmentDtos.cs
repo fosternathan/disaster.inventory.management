@@ -32,7 +32,7 @@ public record ExpectedItemDto(string ItemNumber, int ItemTypeId, string? SerialN
 
 /// <summary>Start a shipment. Sending out from a DR location: list <c>Cases</c>. Receiving from the national center: list <c>ExpectedCases</c>.</summary>
 public record CreateShipmentDto(int FromLocationId, int ToLocationId, List<ShipCaseDto>? Cases = null, List<ExpectedCaseDto>? ExpectedCases = null,
-    DateOnly? ShipDate = null);
+    DateOnly? ShipDate = null, string? ImportFileName = null);
 
 public record CaseTrackingDto(string TrackingNumber, string CarrierCode);
 

@@ -41,7 +41,7 @@ function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemTy
   const shown = cases.filter((c) => !term || `${c.name} ${c.description}`.toLowerCase().includes(term));
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && onClose()}>
-      <DialogSurface style={{ maxWidth: 'min(560px, 95vw)' }}>
+      <DialogSurface style={{ width: 'min(880px, 95vw)', maxWidth: 'min(880px, 95vw)' }}>
         <DialogBody>
           <ThemedDialogTitle>{`${type.name}: size and cases`}</ThemedDialogTitle>
           <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -64,7 +64,7 @@ function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemTy
               <div><Button onClick={() => setChosen(bigEnough.map((c) => c.id))}>{`Tick the ${bigEnough.length} big enough`}</Button></div>
             )}
             <Field label="Find a case type"><Input value={search} onChange={(_, d) => setSearch(d.value)} /></Field>
-            <div role="group" aria-label="Case types" style={{ display: 'flex', flexDirection: 'column' }}>
+            <div role="group" aria-label="Case types" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(250px, 100%), 1fr))', flexShrink: 0 }}>
               {shown.filter((c) => c.id !== type.id).map((c) => (
                 <Checkbox key={c.id} label={`${c.name} – ${c.description}${fitsSize(thing, c) === true ? ' (big enough)' : fitsSize(thing, c) === false ? ' (too small)' : ''}`} checked={chosen.includes(c.id)}
                   onChange={(_, d) => setChosen((list) => (d.checked ? [...list, c.id] : list.filter((x) => x !== c.id)))} />
@@ -102,7 +102,7 @@ export function CaseContentsPage() {
   return (
     <div>
       <PageHeader title="Case Contents" icon={<BoxMultipleRegular />} />
-      <p>Which cases each kind of item, or case, can be packed in, and sizes to suggest what fits. A cardboard box (CASE-BOX) takes anything. Filter the Ships in column to see what one case type holds.</p>
+      <p>These are the packing rules for each kind of item: which case types it may go in, and sizes to suggest what fits. To put a particular item in a particular case, or take it out, open the case from Inventory. A cardboard box (CASE-BOX) takes anything.</p>
       {isLoading && <Spinner label="Loading item types..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(error)}</MessageBarBody></MessageBar>}
       {data && (

@@ -139,7 +139,7 @@ public class EquipmentControllerTests
     {
         var (db, tornado, _) = await SeededAsync();
         var national = await db.Vendors.Where(v => v.DisasterResponseId == null).Select(v => v.Id).FirstAsync();
-        var own = await db.Vendors.Where(v => v.DisasterResponseId == tornado).Select(v => v.Id).FirstAsync();
+        var own = await db.Vendors.Where(v => v.DisasterResponseId == tornado && v.Code == "VZW").Select(v => v.Id).FirstAsync();
 
         var list = ValueOf(await Vendors(db).GetAll(tornado, default));
 

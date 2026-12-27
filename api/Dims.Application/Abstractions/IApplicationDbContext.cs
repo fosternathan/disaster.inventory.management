@@ -28,6 +28,7 @@ public interface IApplicationDbContext
     DbSet<ItemTypeValidCase> ItemTypeValidCases { get; }
     DbSet<Location> Locations { get; }
     DbSet<Vendor> Vendors { get; }
+    DbSet<DrVendor> DrVendors { get; }
     DbSet<Staff> Staff { get; }
     DbSet<InventoryItem> InventoryItems { get; }
     DbSet<Shipment> Shipments { get; }
@@ -35,8 +36,15 @@ public interface IApplicationDbContext
     DbSet<ShipmentCaseItem> ShipmentCaseItems { get; }
     DbSet<IssueRecord> IssueRecords { get; }
     DbSet<VendorReturn> VendorReturns { get; }
+    DbSet<DrOutsidePlace> DrOutsidePlaces { get; }
+    DbSet<ImportMapping> ImportMappings { get; }
     DbSet<CountSession> CountSessions { get; }
     DbSet<CountLine> CountLines { get; }
+    DbSet<OutboundEmail> Outbox { get; }
+    DbSet<ItemNote> ItemNotes { get; }
+    DbSet<Notification> Notifications { get; }
+    DbSet<NotificationRead> NotificationReads { get; }
+    DbSet<ItemConfirmation> ItemConfirmations { get; }
     DbSet<Hotel> Hotels { get; }
     DbSet<Vehicle> Vehicles { get; }
     DbSet<SitRep> SitReps { get; }

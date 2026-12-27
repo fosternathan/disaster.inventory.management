@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, MessageBar, MessageBarBody, Spinner, Tab, TabList } from '@fluentui/react-components';
-import { AddRegular, ArrowSwapRegular, ArrowUndoRegular, DocumentRegular } from '@fluentui/react-icons';
+import { AddRegular, ArrowSwapRegular, ArrowUndoRegular, BuildingRegular, DocumentRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { IssueRecord } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
@@ -10,6 +10,7 @@ import { useDrAccess } from '../disaster-responses/disasterResponses.api';
 import { useRequiredDr } from '../equipment/NoCurrentDr';
 import { IssueDialog } from './IssueDialog';
 import { IssueDocumentDialog } from './IssueDocument';
+import { NationalDialog } from './NationalDialog';
 import { ReturnDialog } from './ReturnDialog';
 import { useIssueData } from './useIssueData';
 
@@ -22,7 +23,7 @@ function IssueWorkspace({ drId }: { drId: number }) {
   const canIssue = canEditEquipment && access.data?.issuing !== false;
   const data = useIssueData(drId);
   const [view, setView] = useState<'out' | 'history'>('out');
-  const [dialog, setDialog] = useState<{ type: 'issue' } | { type: 'return'; record?: IssueRecord } | { type: 'document'; record: IssueRecord } | null>(null);
+  const [dialog, setDialog] = useState<{ type: 'issue' } | { type: 'return'; record?: IssueRecord } | { type: 'document'; record: IssueRecord } | { type: 'national'; record: IssueRecord } | null>(null);
   const rows = view === 'history' ? data.records : data.records.filter((r) => !r.returnedAtUtc);
   const gapName = (list: 'groups' | 'activities' | 'positions', code = '') => data.gap[list].find((v) => v.code === code)?.name ?? code;
 
@@ -43,12 +44,15 @@ function IssueWorkspace({ drId }: { drId: number }) {
     { id: 'accessories', accessorFn: (r) => r.accessories, header: 'Accessories' },
     { id: 'comments', accessorFn: (r) => r.comments, header: 'Comments' },
     {
-      id: 'actions', size: 104, header: '', enableSorting: false, enableColumnFilter: false,
+      id: 'actions', size: 140, header: '', enableSorting: false, enableColumnFilter: false,
       cell: ({ row }) => {
         const r = row.original;
         const canReturn = !r.returnedAtUtc && canIssue;
+        // Only something still out, and not already at the warehouse.
+        const canHandOver = canReturn && data.center && data.warehouses.length > 0 && !data.warehouses.some((w) => w.id === r.locationId);
         return (
           <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+            {canHandOver && <Button appearance="subtle" aria-label={`Move ${r.itemNumber} to national control`} icon={<BuildingRegular />} onClick={() => setDialog({ type: 'national', record: r })} />}
             <Button appearance="subtle" aria-label={`Issue document for ${r.itemNumber}`} icon={<DocumentRegular />} onClick={() => setDialog({ type: 'document', record: r })} />
             {canReturn && (data.waitingReturns.has(r.id)
               ? <span>Waiting to send</span>
@@ -79,6 +83,7 @@ function IssueWorkspace({ drId }: { drId: number }) {
       )}
       {dialog?.type === 'issue' && <IssueDialog drId={drId} data={data} onClose={() => setDialog(null)} />}
       {dialog?.type === 'document' && <IssueDocumentDialog drId={drId} record={dialog.record} canEmail={canIssue} onClose={() => setDialog(null)} />}
+      {dialog?.type === 'national' && <NationalDialog drId={drId} record={dialog.record} warehouses={data.warehouses} onClose={() => setDialog(null)} />}
       {dialog?.type === 'return' && <ReturnDialog drId={drId} data={data} initial={dialog.record} onClose={() => setDialog(null)} />}
     </>
   );

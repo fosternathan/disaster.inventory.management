@@ -6,6 +6,9 @@ namespace Dims.Infrastructure.Persistence;
 /// </summary>
 public static class SeedScenarios
 {
+    public const string CenterContactEmail = "lfc@example.org";
+    public const string TurnedUpItem = "FOUND-0001";
+
     // Disaster Responses
     public const string TornadoDr = "466-22";   // open, the scoped sample user is assigned: the full equipment lifecycle
     public const string WildfireDr = "512-27";  // open, nobody assigned: proves scoping and per-DR item numbers
@@ -51,6 +54,12 @@ public static class SeedScenarios
     // 7. Return shipment DR to LFC, in transit
     public const string ReturnCase = "E548-C01";
     public const string ReturnTracking = "1Z999AA10123456784";
+
+    // Outside places: one the tornado DR may ship to, holding an item sent there, and one no DR lists yet.
+    public const string OutsideVendorPlace = "MSFT";
+    public const string SharedPlace = "SHRYARD";
+    public const string OutsideChapterPlace = "SPFD-CH";
+    public const string SentOutsideItem = "OUT-0001";
 
     // 8. Vendor returns by each method
     public const string PrinterReturnedFedExShipManager = "OKI-0001";

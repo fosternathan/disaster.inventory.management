@@ -34,6 +34,8 @@ export function useUpdateDisasterResponse() {
 /** One person on a Disaster Response, with what they may do on it. A DR Lead has every permission. */
 export interface DrMember {
   email: string;
+  /** The name on their account; empty until they have one. */
+  name?: string;
   isLead: boolean;
   canInventory: boolean;
   canShip: boolean;
@@ -73,8 +75,8 @@ export function useSetDisasterResponseUsers() {
   return useMutation({
     mutationFn: async ({ id, members }: { id: number; members: DrMember[] }) =>
       (await apiClient.put<{ members: DrMember[] }>(`/disaster-responses/${id}/users`, { members })).data.members,
-    // The grid's Users count comes from the list, and the signed-in user's own access may have changed.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+    // The grid's Users count comes from the list, the signed-in user's own access may have changed, and new users are now staff.
+    onSuccess: () => Promise.all([KEY, 'staffing', 'staff'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
 }
 

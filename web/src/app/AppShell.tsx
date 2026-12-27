@@ -1,4 +1,7 @@
 import { OfflineStatus } from '../offline/OfflineStatus';
+import { NotificationsBell } from '../features/notifications/NotificationsBell';
+import { useCanSeeScreen } from './useMyScreens';
+import { DEFAULT_NAME, useCustomization, useTerms } from './brandingStore';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { MenuCheckedValueChangeData } from '@fluentui/react-components';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -29,8 +32,9 @@ import {
   BoxMultipleRegular,
   VehicleTruckFilled,
   ArrowSwapRegular,
-  ArrowUndoRegular,
+
   NumberSymbolRegular,
+  SearchRegular,
   LocationRegular,
   BuildingShopRegular,
   PeopleTeamRegular,
@@ -259,6 +263,8 @@ type NavItem = {
   nonAdminOnly?: boolean;
   /** Only shown when the API offers the local/Test data reset actions (see useTestDataActions). */
   testDataOnly?: boolean;
+  /** Only for the Logistics Fulfillment Center's staff: not Viewers. */
+  centerOnly?: boolean;
 };
 
 const NAV_ITEMS: { section: string; items: NavItem[] }[] = [
@@ -269,8 +275,9 @@ const NAV_ITEMS: { section: string; items: NavItem[] }[] = [
       { to: '/inventory', label: 'Inventory', icon: <BoxMultipleRegular /> },
       { to: '/shipping-receiving', label: 'Shipping and Receiving', icon: <VehicleTruckFilled style={{ color: tokens.colorPaletteRedForeground1 }} /> },
       { to: '/issue-return', label: 'Issue and Return', icon: <ArrowSwapRegular /> },
-      { to: '/vendor-returns', label: 'Vendor Returns', icon: <ArrowUndoRegular /> },
+      { to: '/vendor-returns', label: 'Outside Places', icon: <BuildingRegular /> },
       { to: '/counts', label: 'Counts', icon: <NumberSymbolRegular /> },
+      { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular />, centerOnly: true },
     ],
   },
   {
@@ -322,7 +329,7 @@ const DR_USER_NAV: { section: string; items: NavItem[] }[] = [
 /** Logistics Fulfillment staff also return equipment to vendors; a DR user does not. */
 const scopedNav = (role: Role): { section: string; items: NavItem[] }[] => (role !== 'Logistics' ? DR_USER_NAV : DR_USER_NAV.map((g) => ({
   ...g,
-  items: g.items.flatMap((i): NavItem[] => (i.to === '/issue-return' ? [i, { to: '/vendor-returns', label: 'Vendor Returns', icon: <ArrowUndoRegular /> }] : [i])),
+  items: g.items.flatMap((i): NavItem[] => (i.to === '/issue-return' ? [i, { to: '/vendor-returns', label: 'Outside Places', icon: <BuildingRegular /> }, { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular /> }] : [i])),
 })));
 
 export function AppShell() {
@@ -372,6 +379,11 @@ export function AppShell() {
   }, [location.pathname]);
 
   const navGroups = NAV_ITEMS;
+  const canSee = useCanSeeScreen();
+  const own = useCustomization();
+  const say = useTerms();
+  const appName = own.appName || DEFAULT_NAME;
+  const shortName = own.shortName || (own.appName ? own.appName.slice(0, 12) : 'DIMS');
 
   const collapsed = !isMobile && !navOpen;
 
@@ -396,7 +408,7 @@ export function AppShell() {
         <div className={styles.brandMark}>
           <BrandMark size={22} />
         </div>
-        <Title3 className={styles.brandTitle}>{isMobile ? 'DIMS' : 'Disaster Inventory Management System'}</Title3>
+        <Title3 className={styles.brandTitle}>{isMobile ? shortName : appName}</Title3>
         <div className={styles.topBarSpacer}>
           {environment !== 'Production' && (
             <Badge color="informative" appearance="filled">
@@ -406,7 +418,7 @@ export function AppShell() {
           {currentDr && (currentDr.options.length > 1 || currentDr.canViewAll) && (
             <Dropdown
               aria-label="Disaster Response"
-              value={currentDr.allSelected ? 'All DRs' : drLabel(currentDr.current ?? undefined)}
+              value={currentDr.allSelected ? say('All DRs') : drLabel(currentDr.current ?? undefined)}
               selectedOptions={currentDr.allSelected ? ['all'] : currentDr.current ? [String(currentDr.current.id)] : []}
               onOptionSelect={(_, d) => {
                 if (d.optionValue === 'all') currentDr.selectAll();
@@ -414,7 +426,7 @@ export function AppShell() {
               }}
               style={{ minWidth: isMobile ? 140 : 240 }}
             >
-              {currentDr.canViewAll && <Option value="all" text="All DRs">All DRs</Option>}
+              {currentDr.canViewAll && <Option value="all" text={say('All DRs')}>{say('All DRs')}</Option>}
               {currentDr.options.map((o) => (
                 <Option key={o.id} value={String(o.id)} text={drLabel(o)}>
                   {drLabel(o)}
@@ -422,6 +434,7 @@ export function AppShell() {
               ))}
             </Dropdown>
           )}
+          <NotificationsBell />
           <Menu
             checkedValues={{ theme: [preference], role: [user.role] }}
             onCheckedValueChange={(_, d: MenuCheckedValueChangeData) => {
@@ -512,12 +525,12 @@ export function AppShell() {
           )}
           {(isEquipmentOnlyRole(user.role) ? scopedNav(user.role) : navGroups).map((group) => {
             const items = group.items.filter(
-              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined),
+              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || user.role !== 'Viewer') && canSee(item.to),
             );
             if (items.length === 0) return null;
             return (
               <div key={group.section}>
-                {!collapsed && <Caption1 className={styles.sectionHeader}>{group.section}</Caption1>}
+                {!collapsed && <Caption1 className={styles.sectionHeader}>{say(group.section)}</Caption1>}
                 {items.map((item) => {
                   const isActive = item.end ? location.pathname === item.to : location.pathname.startsWith(item.to);
                   const link = (
@@ -532,11 +545,11 @@ export function AppShell() {
                       )}
                     >
                       {item.icon}
-                      {!collapsed && item.label}
+                      {!collapsed && (own.menu[item.to] ?? say(item.label))}
                     </NavLink>
                   );
                   return collapsed ? (
-                    <Tooltip key={item.to} content={item.label} relationship="label" positioning="after">
+                    <Tooltip key={item.to} content={own.menu[item.to] ?? say(item.label)} relationship="label" positioning="after">
                       {link}
                     </Tooltip>
                   ) : (

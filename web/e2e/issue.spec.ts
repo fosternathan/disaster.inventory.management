@@ -56,6 +56,22 @@ test.describe('Issue and return', () => {
     expect((await api(request, 'DrUser').get(`${inventory}/${national.id}/history`)).status()).toBe(200);
   });
 
+  // Scenarios 152 and 153.
+  test('equipment issued on a DR moves to national control and is returned at the warehouse', async ({ request }) => {
+    const s = await setup(request);
+    const item = await addItem(request, s, `E2E-NAT-${Date.now()}`);
+    const base = `/disaster-responses/${s.dr}/issues`;
+    const locations = (await (await api(request).get(`/disaster-responses/${s.dr}/locations`)).json()) as { id: number; isLogisticsCenter: boolean }[];
+    const warehouse = locations.find((l) => l.isLogisticsCenter)!.id;
+    const issued = (await (await api(request).post(base, { itemIds: [item.id], locationId: s.hq.id, staffId: s.person.id, groupCode: 'DisasterServicesTechnology', activityCode: 'Communications' })).json()) as Issue[];
+    const move = { issueIds: [issued[0].id], locationId: warehouse };
+
+    expect((await api(request, 'DrUser').post(`${base}/national`, move)).status()).toBe(403);
+    expect((await api(request, 'Logistics').post(`${base}/national`, move)).status()).toBe(200);
+    expect((await api(request, 'DrUser').post(`${base}/return`, { issueIds: [issued[0].id], locationId: s.hq.id })).status()).toBe(403);
+    expect((await api(request, 'Logistics').post(`${base}/return`, { issueIds: [issued[0].id], locationId: warehouse })).status()).toBe(200);
+  });
+
   test('issue, replay, return and history work on SQL Server', async ({ request }) => {
     const s = await setup(request);
     const tag = `I${Date.now()}`;

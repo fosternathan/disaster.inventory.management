@@ -60,3 +60,11 @@ Tests: `IssueControllerTests`, `IssueReturnPage.test.tsx`, `OfflineStatus.test.t
 ## Packed items
 
 An item in a case cannot be issued. Open the case from Inventory first, which takes it out. A whole case can still be issued, with everything in it.
+
+## At the warehouse
+
+Logistics Fulfillment staff, Full Access and Admin can also issue from the warehouse and take returns there. Issued equipment is listed in inventory at the location it was issued at.
+
+## National control
+
+When a DR is closing but some staff keep their equipment, those same roles can move an issued item to national control (Issue and Return, the building icon). The person keeps it; it leaves the DR's inventory, shows under All DRs, and is returned to the warehouse. Shipping it to a DR again makes it that DR's.

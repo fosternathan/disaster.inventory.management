@@ -27,8 +27,8 @@ A new feature adds its scenarios here **and** to the seed, in the same change, w
 | 5 | Shipment partly received | `GALT-C01` on the shelf; `CPK-C01` (`794600000022`) still in transit | `Scenario_5_...` | Shipping and receiving (3, built) |
 | 6 | Received with a discrepancy | `VZH5-C01` arrived with 4 of 5 hotspots; `VHS-0005` is Missing, with a receiving note | `Scenario_6_...` | Shipping and receiving (3, built) |
 | 7 | Return shipment DR to LFC in transit | `E548-C01`, UPS `1Z999AA10123456784` | `Scenario_7_...` | Shipping and receiving (3, built) |
-| 8 | Vendor returns by each method | `OKI-0001` FedEx Ship Manager, `OKI-0002` Manual, `OKI-0003` Transferred | `Scenario_8_...` | Vendor returns (4) |
-| 8b | Transferred item arrives in another DR under the same number | `OKI-0003` in the wildfire DR, "Transfer from DR 466-22" | `Scenario_8b_...` | Vendor returns (4) |
+| 8 | Vendor returns by each method | `OKI-0001` FedEx Ship Manager, `OKI-0002` Manual, `OKI-0003` Transferred | `Scenario_8_...` | Vendor returns (history only) |
+| 8b | Transferred item arrives in another DR under the same number | `OKI-0003` in the wildfire DR, "Transfer from DR 466-22" | `Scenario_8b_...` | Vendor returns (history only) |
 | 9 | Counts: found, not found, unexpected, and an unfinished count | Completed count (3 found, 1 not found so Missing, 2 unexpected) and an open one | `Scenario_9_...` | Counts (2) |
 | 10 | Staff, including someone who has left | Four active staff and `jordan.ellis@example.org` departed | `Scenario_10_...` | Staff (6) |
 | 11 | Locations: parent and child, storage spot (not a site), closed site, national center | `DROHQ` > `SHELTER`, `CLOSET`, `OLDSITE` closed, `LFC` with no DR | `Scenario_11_...` | Locations (2) |
@@ -159,20 +159,63 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 144 | Only the sending side changes a ship date | `ShipmentControllerTests`, `shipping.spec.ts` |
 | 145 | A cardboard box has no unbroken-seal option | `wizards.test.tsx`, `shipping.spec.ts` |
 | 146 | Case types have a size and a capacity; packing fewer asks first; an empty case is not sealed or shipped | `CaseControllerTests`, `wizards.test.tsx`, `shipping.spec.ts` |
+| 147 | Missing stock emails the center and leaves the DR's inventory | `MissingStockTests`, `missing.spec.ts` |
+| 148 | An item found on another DR joins it, and the DR Lead is told | `MissingStockTests`, `missing.test.tsx`, `missing.spec.ts` |
+| 149 | An item that is not at the site goes back to missing | `MissingStockTests`, `missing.test.tsx` |
+| 150 | A confirmed item stays, and another DR cannot answer for it | `MissingStockTests`, `missing.spec.ts` |
+| 151 | Queued email is sent once, and a failing one is given up on | `MissingStockTests` |
+| 152 | Equipment is issued at the warehouse, listed there and returned there | `NationalControlTests`, `issue.spec.ts` |
+| 153 | Issued equipment moves to national control and leaves the DR's inventory | `NationalControlTests`, `IssueReturnPage.test.tsx`, `issue.spec.ts` |
+| 154 | An Admin creates a DR user while adding them to a DR; a DR Lead cannot create accounts | `DrNewUserTests`, `DisasterResponseUsersPanel.test.tsx`, `disaster-responses.spec.ts` |
+| 155 | A DR ships only to outside places listed on it; new DRs list none | `OutsidePlaceTests`, `outside.test.tsx`, `outside.spec.ts` |
+| 156 | What is shipped to an outside place leaves the DR's inventory | `OutsidePlaceTests`, `outside.spec.ts` |
+| 157 | Only the center brings equipment back into a DR | `OutsidePlaceTests`, `outside.test.tsx`, `outside.spec.ts` |
+| 158 | A GAP assignment carries a hotel and a vehicle until the person leaves | `StaffingTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 159 | Another DR's hotel is refused; deleting a hotel clears it from staff | `StaffingTests`, `staffing.test.tsx` |
+| 160 | A situation report is written, changed and listed newest first | `StaffingTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 161 | DR users and Logistics have no staffing screens | `StaffingTests`, `staffing.spec.ts` |
+| 162 | The dashboard counts the DR's own inventory | `ReportTests`, `reports.test.tsx`, `reports.spec.ts` |
+| 163 | Every report has rows that match its columns | `ReportTests`, `reports.spec.ts` |
+| 164 | Reports are closed to DR users and Logistics | `ReportTests`, `reports.spec.ts` |
+| 165 | A shipper file becomes the cases to expect; left out lines are counted | `ShipperImportTests`, `shipperImport.test.tsx`, `import.spec.ts` |
+| 166 | Unknown descriptions and bad lines are reported; the center says what they are | `ShipperImportTests`, `shipperImport.test.tsx` |
+| 167 | A number already in the DR is reported; another DR's import is hidden | `ShipperImportTests` |
+| 168 | A DR has an email address; a bad one is refused | `DrStaffTests`, `DisasterResponseFormDialog.test.tsx`, `disaster-responses.spec.ts` |
+| 169 | Adding a user to a DR adds them to its staff, once | `DrStaffTests`, `disaster-responses.spec.ts` |
+| 170 | Only an Admin gives a staff person sign-in access | `DrStaffTests`, `staffing.test.tsx`, `disaster-responses.spec.ts` |
+| 171 | Group, Activity and Position cascade on the staff form; a mismatch is refused | `DrStaffTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 172 | The long edit screens keep their buttons on screen | `home.spec.ts` |
+| 173 | Home: an Admin and the center see every DR and the warehouses | `OverviewTests`, `HomePage.test.tsx`, `home.spec.ts` |
+| 174 | Home: a DR user sees only their own DR and no warehouse | `OverviewTests` |
+| 175 | An outside place keeps a contact name, phone and email | `OverviewTests`, `outside.test.tsx`, `outside.spec.ts` |
+| 176 | A shipment exports a shipper file that the import reads | `ShipperImportTests`, `import.spec.ts` |
+| 177 | Locations are a tree of DRs and places on no DR | `locationTree.test.ts`, `home.spec.ts` |
+| 178 | Items are added to and removed from a case on the Inventory screen | `CaseDialog.test.tsx`, `cases.spec.ts` |
+| 179 | The DR report lists equipment on hand and staff start and end dates, and keeps notes | `OverviewTests`, `reports.test.tsx`, `reports.spec.ts` |
+| 180 | A SitRep is emailed to the DR's SitRep addresses, from the grid or the report | `SitRepEmailTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 181 | A DR user, lead or not, cannot place missing stock in another DR | `MissingStockTests` |
+| 182 | A count shows what does not match, then marks and clears missing stock | `CountsReviewTests`, `equipmentPages.test.tsx` |
+| 183 | A DR's location or vendor can be put on other DRs, and only its own DR changes it | `SharedPlacesTests`, `equipmentPages.test.tsx`, `locations.spec.ts` |
+| 184 | A DR user cannot share, and sees nothing that is not shared with their DR | `SharedPlacesTests`, `locations.spec.ts` |
+| 185 | A watched item type shows its colour on the dashboard and warns when a DR is low | `RestockTests`, `Overview.test.tsx`, `home.spec.ts` |
+| 186 | No restock warnings for a DR that is not restocking or is within its stop days of closing | `RestockTests` |
+| 187 | A case sent from one DR to another joins it, and the sender still sees the shipment | `DrToDrShippingTests`, `wizards.test.tsx`, `shipping.spec.ts` |
+| 188 | A DR user cannot send to another DR | `DrToDrShippingTests`, `shipping.spec.ts` |
+| 189 | A maintenance note marks the item until it is marked fixed; the record shows where it has been and who had it | `NotesAndNoticesTests`, `equipmentPages.test.tsx`, `home.spec.ts` |
+| 190 | A user sees only their DRs' notes and notifications; reading clears the count | `NotesAndNoticesTests`, `NotificationsBell.test.tsx`, `home.spec.ts` |
+| 191 | Missing equipment raises a notification | `NotesAndNoticesTests` |
+| 192 | A role is held to the View, Add, Edit and Delete ticked for it on each screen | `ScreenAccessTests`, `RolesManager.test.tsx`, `home.spec.ts` |
+| 193 | Without View, a screen leaves the menu and its reports are refused; Administrators are never restricted | `ScreenAccessTests`, `useMyScreens.test.tsx`, `home.spec.ts` |
+| 194 | Reports for maintenance, missing stock, the staff roster, lodging and vehicles, each with only that DR's records | `ReportTests`, `reports.spec.ts` |
+| 195 | A report shows bars, narrows by date and downloads as a PDF | `ReportTests`, `reports.test.tsx`, `reports.spec.ts` |
+| 196 | An Admin renames the app, its menus and words, and sets its colour; others cannot | `CustomizationTests`, `customize.test.tsx`, `customize.spec.ts` |
+| 197 | A colour too light to read, or not a colour, is refused | `CustomizationTests` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |
 | 111 | History is refused to other roles, and an item is not found under another DR | `ItemHistoryTests`, `equipmentPages.test.tsx` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
-| 114 | Returning a case returns its contents with the same tracking number | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 115 | A case with something issued or missing inside is listed with the reason and refused | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 116 | An item inside a case, an issued item, a missing FedEx Online number and an unknown method are refused | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 117 | FedEx needs the vendor's address (`OKI-0004`), the date is within 10 days, and the vendor must match | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 118 | A tracking number added later applies to the case and its contents | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 119 | Undoing a case's return puts it and its contents back; contents alone cannot be undone | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 120 | Another DR's items and returns stay out of this DR | `VendorReturnControllerTests`, `VendorReturnsPage.test.tsx`, `e2e/vendor-returns.spec.ts` |
-| 121 | A DR user has no vendor returns; Logistics Fulfillment does | `VendorReturnControllerTests`, `AppRoutes.test.tsx`, `e2e/vendor-returns.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |
 
 ## Not covered yet

@@ -1,8 +1,10 @@
 import { Body1, Caption1, MessageBar, MessageBarBody, Spinner, Subtitle1, makeStyles, tokens } from '@fluentui/react-components';
+import { ConfirmationsNotice } from '../missing/ConfirmationsNotice';
 import { PageHeader } from '../../components/PageHeader';
 import { DisasterResponseStatusPill } from '../../components/Pills';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
 import { useDisasterResponses } from '../disaster-responses/disasterResponses.api';
+import { Overview } from './Overview';
 
 const useStyles = makeStyles({
   card: {
@@ -14,11 +16,12 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     boxShadow: tokens.shadow4,
     maxWidth: '640px',
+    marginBottom: '16px',
   },
   row: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' },
 });
 
-/** The landing screen: which Disaster Response the equipment screens are working in. Equipment figures arrive with the inventory screens (phase 2). */
+/** The landing screen: which Disaster Response the equipment screens are working in, and the dashboard. */
 export function HomePage() {
   const styles = useStyles();
   const { isLoading, isError } = useDisasterResponses();
@@ -28,6 +31,7 @@ export function HomePage() {
   return (
     <div>
       <PageHeader title="Home" />
+      <ConfirmationsNotice />
       {isLoading && <Spinner label="Loading..." />}
       {isError && (
         <MessageBar intent="error">
@@ -52,6 +56,7 @@ export function HomePage() {
           {currentDr && currentDr.options.length > 1 && <Caption1>Change the Disaster Response from the box at the top of the page.</Caption1>}
         </div>
       )}
+      {!isLoading && !isError && <Overview />}
     </div>
   );
 }

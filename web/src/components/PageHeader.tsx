@@ -8,6 +8,7 @@ import {
   Title3,
   makeStyles,
 } from '@fluentui/react-components';
+import { usePageTitle } from '../app/brandingStore';
 
 const useStyles = makeStyles({
   root: {
@@ -55,6 +56,7 @@ interface PageHeaderProps {
  */
 export function PageHeader({ title, breadcrumbLabel, icon, actions }: PageHeaderProps) {
   const styles = useStyles();
+  const heading = usePageTitle(title);
   const navigate = useNavigate();
   const location = useLocation();
   const fromLabel = (location.state as { fromLabel?: string } | null)?.fromLabel;
@@ -68,14 +70,14 @@ export function PageHeader({ title, breadcrumbLabel, icon, actions }: PageHeader
           </BreadcrumbItem>
           <BreadcrumbDivider />
           <BreadcrumbItem>
-            <BreadcrumbButton current>{breadcrumbLabel ?? title}</BreadcrumbButton>
+            <BreadcrumbButton current>{breadcrumbLabel ?? heading}</BreadcrumbButton>
           </BreadcrumbItem>
         </Breadcrumb>
       )}
       <div className={styles.titleRow}>
         <div className={styles.titleGroup}>
           {icon && <span className={styles.icon}>{icon}</span>}
-          <Title3>{title}</Title3>
+          <Title3>{heading}</Title3>
         </div>
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>

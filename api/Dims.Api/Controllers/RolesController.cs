@@ -160,7 +160,7 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
         foreach (var (key, level) in access)
         {
             if (!Screens.IsKnown(key)) return $"Unknown screen: {key}.";
-            if (!AccessLevels.IsValid(level)) return $"Access must be None, View or Edit (got {level}).";
+            if (!AccessLevels.IsValid(level)) return $"Access is None, or any of View, Add, Edit and Delete including View (got {level}).";
         }
         return null;
     }

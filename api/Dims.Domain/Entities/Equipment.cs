@@ -56,6 +56,11 @@ public class ItemType : AuditableEntity
 
     /// <summary>For a case type, how many items it holds when full. Null: not known, so packing fewer is never questioned.</summary>
     public int? Capacity { get; set; }
+
+    /// <summary>The colour this type is shown in on the Home dashboard (#rrggbb); empty when it has none.</summary>
+    public string DashboardColor { get; set; } = string.Empty;
+    /// <summary>A DR with fewer than this many in stock is flagged to restock. Null: never flagged.</summary>
+    public int? RestockBelow { get; set; }
 }
 
 /// <summary>An item type may be packed in this case type.</summary>
@@ -71,6 +76,8 @@ public class ItemTypeValidCase
 /// <summary>A place equipment is kept: a DR's headquarters, a shelter, a kitchen, or the national logistics fulfillment center (no DR).</summary>
 public class Location : AuditableEntity
 {
+    /// <summary>Other Disaster Responses that may use it too: listed outside places, and another DR's location shared with them.</summary>
+    public ICollection<DrOutsidePlace> AlsoOn { get; set; } = [];
     /// <summary>The Disaster Response this location belongs to; null for a national location such as the Logistics Fulfillment Center.</summary>
     public int? DisasterResponseId { get; set; }
     public DisasterResponse? DisasterResponse { get; set; }
@@ -87,6 +94,11 @@ public class Location : AuditableEntity
     public bool IsSite { get; set; }
     /// <summary>The national Logistics Fulfillment Center, which ships to and receives from every DR.</summary>
     public bool IsLogisticsCenter { get; set; }
+    /// <summary>Where the Logistics Fulfillment Center is emailed about missing stock. Only used on a warehouse.</summary>
+    public string ContactEmail { get; set; } = string.Empty;
+    /// <summary>Who to reach at an outside place, such as a vendor.</summary>
+    public string ContactName { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
     public DateOnly? DateOpened { get; set; }
     public DateOnly? DateClosed { get; set; }
     public string Notes { get; set; } = string.Empty;
@@ -95,6 +107,8 @@ public class Location : AuditableEntity
 /// <summary>Who equipment is bought from and returned to.</summary>
 public class Vendor : AuditableEntity
 {
+    /// <summary>Other Disaster Responses that may use a DR's own vendor.</summary>
+    public ICollection<DrVendor> AlsoOn { get; set; } = [];
     public int? DisasterResponseId { get; set; }
     public DisasterResponse? DisasterResponse { get; set; }
     public string Code { get; set; } = string.Empty;
@@ -124,6 +138,11 @@ public class Staff : AuditableEntity
     public string FunctionalGroupCode { get; set; } = string.Empty;
     public DateOnly? ArrivedOn { get; set; }
     public DateOnly? DepartedOn { get; set; }
+    /// <summary>The Activity part of their GAP (group, activity, position) assignment.</summary>
+    public string ActivityCode { get; set; } = string.Empty;
+    /// <summary>Where they are lodged and what they drive. No foreign key: deleting a hotel or vehicle clears these.</summary>
+    public int? HotelId { get; set; }
+    public int? VehicleId { get; set; }
     public bool IsActive { get; set; } = true;
 }
 
@@ -131,6 +150,12 @@ public class Staff : AuditableEntity
 public class InventoryItem : AuditableEntity
 {
     /// <summary>A case only: its seal has not been broken since it was packed, so its contents have not been looked at.</summary>
+    /// <summary>
+    /// Handed back to Logistics Fulfillment (national) control, still issued or on the warehouse shelf: it is no longer part of the
+    /// DR's inventory. Cleared when it ships to a DR again.
+    /// </summary>
+    public bool NationalControl { get; set; }
+
     public bool IsSealed { get; set; }
     /// <summary>What is wrong with it and needs maintenance; empty when nothing is.</summary>
     public string MaintenanceNote { get; set; } = string.Empty;
@@ -174,9 +199,41 @@ public class Shipment : AuditableEntity
     public Location? ToLocation { get; set; }
     public DateTime? ShippedAtUtc { get; set; }
     public DateTime? ReceivedAtUtc { get; set; }
+    /// <summary>
+    /// Set when one DR ships straight to another: the sender. The shipment and its equipment belong to the receiving DR from the
+    /// moment it ships, and the sender can still see it.
+    /// </summary>
+    public int? FromDisasterResponseId { get; set; }
     /// <summary>The shipper's import file this shipment was created from, if any.</summary>
     public string ImportFileName { get; set; } = string.Empty;
     public List<ShipmentCase> Cases { get; set; } = [];
+}
+
+/// <summary>A Disaster Response that uses a vendor belonging to another one.</summary>
+public class DrVendor : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public int VendorId { get; set; }
+    public Vendor? Vendor { get; set; }
+}
+
+/// <summary>An outside place a Disaster Response may send to. A new DR starts with none.</summary>
+public class DrOutsidePlace : AuditableEntity
+{
+    public int DisasterResponseId { get; set; }
+    public DisasterResponse? DisasterResponse { get; set; }
+    public int LocationId { get; set; }
+    public Location? Location { get; set; }
+}
+
+/// <summary>What a line of a shipper's file means, by its description. Legacy: `IF_Items` and `IF_DoNotImport`.</summary>
+public class ImportMapping : AuditableEntity
+{
+    public string Description { get; set; } = string.Empty;
+    /// <summary>The type such a line is created as; null to leave the line out.</summary>
+    public int? ItemTypeId { get; set; }
+    public ItemType? ItemType { get; set; }
 }
 
 /// <summary>One case on a shipment. Each case travels with its own carrier tracking number.</summary>

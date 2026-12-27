@@ -41,6 +41,20 @@ describe('CaseDialog', () => {
     expect(screen.queryByRole('button', { name: 'Open this case', hidden: true })).not.toBeInTheDocument()
   })
 
+  // Scenario 178 in docs/test-scenarios.md.
+  it('removes an item and adds another from the case itself', async () => {
+    mocks.setContents.mockReset()
+    const user = userEvent.setup()
+    wrap(true)
+    await user.click(screen.getByRole('button', { name: 'Remove P-1 from the case', hidden: true }))
+    expect(mocks.setContents.mock.calls[0][0]).toEqual({ caseId: 40, itemIds: [102], sealed: false })
+
+    await user.click(screen.getByRole('combobox', { name: 'Add an item', hidden: true }))
+    await user.click(screen.getByRole('option', { name: 'P-3 – Phone', hidden: true }))
+    await user.click(screen.getByRole('button', { name: 'Add to case', hidden: true }))
+    expect(mocks.setContents.mock.calls[1][0]).toEqual({ caseId: 40, itemIds: [101, 102, 103], sealed: false })
+  })
+
   it('offers no opening to someone who cannot edit', () => {
     wrap(false)
     expect(screen.queryByRole('button', { name: 'Open this case', hidden: true })).not.toBeInTheDocument()

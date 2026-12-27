@@ -26,7 +26,7 @@ public class RoleScreenAccessConfiguration : IEntityTypeConfiguration<RoleScreen
         builder.ToTable("RoleScreenAccess");
         builder.HasKey(a => a.Id);
         builder.Property(a => a.ScreenKey).HasMaxLength(50).IsRequired();
-        builder.Property(a => a.Access).HasMaxLength(10).IsRequired();
+        builder.Property(a => a.Access).HasMaxLength(30).IsRequired();
         builder.HasIndex(a => new { a.RoleDefinitionId, a.ScreenKey }).IsUnique();
         builder.Property(a => a.CreatedBy).HasMaxLength(256);
         builder.Property(a => a.ModifiedBy).HasMaxLength(256);

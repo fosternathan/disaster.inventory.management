@@ -14,7 +14,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 const string CorsPolicy = "Default";
 
-builder.Services.AddControllers(options => options.Filters.Add<DrUserAccessFilter>())
+builder.Services.AddControllers(options =>
+    {
+        options.Filters.Add<DrUserAccessFilter>();
+        options.Filters.Add<ScreenAccessFilter>();
+    })
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
@@ -40,6 +44,7 @@ builder.Services.AddScoped<SecurityEventLog>();
 builder.Services.AddScoped<IDrAccessScope, DrAccessScope>();
 builder.Services.AddDimsDocumentStorage(builder.Configuration);
 builder.Services.AddDimsEmail();
+builder.Services.AddHostedService<Dims.Api.Services.OutboxSender>();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DimsDb")));

@@ -50,6 +50,8 @@ public static class DatabaseSeeder
         var tornado = new DisasterResponse
         {
             DrNumber = "466-22",
+            Email = "dr466-22@example.org",
+            SitRepEmails = "sitrep@example.org, leads@example.org",
             Name = "Sample Tornado Response",
             Status = DisasterResponseStatus.Open,
             StartDate = new DateOnly(2021, 12, 13),
@@ -59,6 +61,7 @@ public static class DatabaseSeeder
         var wildfire = new DisasterResponse
         {
             DrNumber = "512-27",
+            Email = "dr512-27@example.org",
             Name = "Sample Wildfire Response",
             Status = DisasterResponseStatus.Open,
             StartDate = new DateOnly(2026, 8, 3),
@@ -68,6 +71,7 @@ public static class DatabaseSeeder
         var flood = new DisasterResponse
         {
             DrNumber = "301-26",
+            Email = "dr301-26@example.org",
             Name = "Sample Flood Response",
             Status = DisasterResponseStatus.Closed,
             StartDate = new DateOnly(2025, 9, 1),
@@ -122,6 +126,12 @@ public static class DatabaseSeeder
         db.CountLines.RemoveRange(await db.CountLines.ToListAsync(ct));
         db.CountSessions.RemoveRange(await db.CountSessions.ToListAsync(ct));
         db.VendorReturns.RemoveRange(await db.VendorReturns.ToListAsync(ct));
+        db.DrOutsidePlaces.RemoveRange(await db.DrOutsidePlaces.ToListAsync(ct));
+        db.DrVendors.RemoveRange(await db.DrVendors.ToListAsync(ct));
+        db.ItemNotes.RemoveRange(await db.ItemNotes.ToListAsync(ct));
+        db.Notifications.RemoveRange(await db.Notifications.ToListAsync(ct));
+        db.NotificationReads.RemoveRange(await db.NotificationReads.ToListAsync(ct));
+        db.ImportMappings.RemoveRange(await db.ImportMappings.ToListAsync(ct));
         db.IssueRecords.RemoveRange(await db.IssueRecords.ToListAsync(ct));
         db.ShipmentCaseItems.RemoveRange(await db.ShipmentCaseItems.ToListAsync(ct));
         db.ShipmentCases.RemoveRange(await db.ShipmentCases.ToListAsync(ct));

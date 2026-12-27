@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { getQueueSnapshot, isOffline, isReceive, subscribeQueue } from '../../offline/offlineStore';
+import { useAuth } from '../../auth/AuthContext';
 import { useInventory, useItemTypes, useLocations } from '../equipment/equipment.api';
 import { useGap, useIssues, useStaff } from './issue.api';
 import { readIssueData, saveIssueData, type IssueData } from './issueCache';
@@ -9,6 +10,9 @@ import { readIssueData, saveIssueData, type IssueData } from './issueCache';
  * with an issue or return still waiting to be sent are marked, so they cannot be issued or returned a second time.
  */
 export function useIssueData(drId: number) {
+  // The center's staff also issue from, and take back at, the warehouse.
+  const role = useAuth().user?.role;
+  const center = role === 'Admin' || role === 'FullAccess' || role === 'Logistics';
   // Every item, not only what is in stock, so a scanned number can be explained.
   const items = useInventory(drId);
   const issues = useIssues(drId);
@@ -46,7 +50,9 @@ export function useIssueData(drId: number) {
     records,
     lookUp,
     people: people.data ?? saved.people ?? [],
-    locations: (locations.data ?? saved.locations ?? []).filter((l) => !l.dateClosed && !l.isLogisticsCenter),
+    locations: (locations.data ?? saved.locations ?? []).filter((l) => !l.dateClosed && (center || !l.isLogisticsCenter)),
+    center,
+    warehouses: (locations.data ?? saved.locations ?? []).filter((l) => l.isLogisticsCenter && !l.dateClosed),
     types: types.data ?? saved.types ?? [],
     gap: gap.data ?? saved.gap ?? { groups: [], activities: [], positions: [], combinations: [] },
     waitingItems,

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Dims.Domain.Entities;
 using Dims.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -152,6 +154,24 @@ public static class ScenarioSeeder
         SeedTornado(new Ctx(db, types, drs[SeedScenarios.TornadoDr], lfc, now), nhq, misc);
         SeedWildfire(new Ctx(db, types, drs[SeedScenarios.WildfireDr], lfc, now), nhq);
         SeedFlood(new Ctx(db, types, drs[SeedScenarios.FloodDr], lfc, now), nhq);
+        // Made-up sizes (inches), so there is something to suggest what fits. Sizes already entered are left alone.
+        foreach (var (name, length, width, height) in SeedScenarios.SampleSizes)
+            if (types.TryGetValue(name, out var type) && type.LengthInches is null)
+                (type.LengthInches, type.WidthInches, type.HeightInches) = (length, width, height);
+        // Every case type gets a size (its container's, else a middling one) and, where its description says so ("6PK"), how many it holds.
+        var containers = CatalogDefaults.Containers.ToDictionary(c => c.Name);
+        foreach (var (name, _, isCase, _, container, _, _) in CatalogDefaults.ItemTypes)
+        {
+            if (!isCase || !types.TryGetValue(name, out var type)) continue;
+            if (type.LengthInches is null)
+            {
+                var size = container is not null && containers.TryGetValue(container, out var found) && found.Length is not null
+                    ? (found.Length.Value, found.Width!.Value, found.Depth!.Value) : (24d, 18d, 12d);
+                (type.LengthInches, type.WidthInches, type.HeightInches) = ((decimal)size.Item1, (decimal)size.Item2, (decimal)size.Item3);
+            }
+            if (type.Capacity is null && name != CaseFit.BoxTypeName && Regex.Match(type.Description, @"(\d+) ?PK") is { Success: true } pack)
+                type.Capacity = int.Parse(pack.Groups[1].Value, CultureInfo.InvariantCulture);
+        }
         await db.SaveChangesAsync(ct);
     }
 
@@ -268,6 +288,9 @@ public static class ScenarioSeeder
         var box = c.Item("CASE-BOX", SeedScenarios.MixedBox, "Cardboard box", hq);
         c.Item("BAR", "BAR-0001", "Barcode scanner", hq, parent: box, serial: "SN-BAR-0001", vendor: nhq);
         c.Item("CAM-WEB", "WEB-0001", "USB webcam", hq, parent: box, serial: "SN-WEB-0001", vendor: nhq);
+        // 14. A case packed inside that box, with a phone in it
+        var inner = c.Item("CASE-VZN", SeedScenarios.CaseInTheBox, "Phone case packed in a box", hq, parent: box);
+        c.Item("CELL-VS", SeedScenarios.PhoneInTheInnerCase, "Cell Phone: Verizon smartphone", hq, parent: inner, serial: "SN-VZN-C91", vendor: nhq);
         c.Item("PRN-OKI", SeedScenarios.PrinterFromVendorWithNoAddress, "Okidata Laser Printer", hq, vendor: misc, serial: "SN-OKI-0004");
 
         // 9. A finished count (found, not found, scanned but unknown, scanned but recorded elsewhere) and one still open

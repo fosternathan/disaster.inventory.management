@@ -68,6 +68,16 @@ test.describe('Shipping and receiving', () => {
   });
 
   // Scenario 112: the sample data leaves cases on the center's shelf.
+  // Scenario 146.
+  test('case types have a size and a capacity, and an empty box is not sealed', async ({ request }) => {
+    const s = await setup(request);
+    const types = (await (await api(request).get('/item-types')).json()) as { isCase: boolean; lengthInches: number | null; name: string; capacity: number | null }[];
+    expect(types.filter((t) => t.isCase && t.lengthInches === null)).toEqual([]);
+    expect(types.find((t) => t.name === 'CASE-LE547')!.capacity).toBe(6);
+    const box = (await (await api(request).post(`/disaster-responses/${s.dr}/cases`, { locationId: s.hq })).json()) as { id: number };
+    expect((await api(request).put(`/disaster-responses/${s.dr}/cases/${box.id}/contents`, { itemIds: [], sealed: true })).status()).toBe(400);
+  });
+
   test('the center has the sample cases ready to send', async ({ request }) => {
     const s = await setup(request);
     const cases = (await (await api(request, 'Logistics').get(`/disaster-responses/${s.dr}/shipments/warehouse-cases`)).json()) as { itemNumber: string; itemCount: number }[];
@@ -241,6 +251,7 @@ test.describe('Shipping and receiving', () => {
       await page.getByLabel(`Maintenance issue for E2E-${tag}-1`).fill('Battery swollen');
       await page.screenshot({ path: `test-results/shipping-check-${width}.png` });
       await confirm.click();
+      await page.getByRole('button', { name: 'Pack it anyway' }).click();
       const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
       await page.getByLabel('Ship date').fill(yesterday);
       await page.getByRole('button', { name: 'Ship', exact: true }).click();
@@ -286,6 +297,8 @@ test.describe('Shipping and receiving', () => {
       await expect(page.getByLabel('Scan each item in the case')).toHaveCount(0);
       await page.screenshot({ path: `test-results/shipping-center-${width}.png` });
       await page.getByRole('button', { name: `Confirm contents of E2E-${tag}-C` }).click();
+      // Two phones in a ten-phone case: packing it asks first.
+      await page.getByRole('button', { name: 'Pack it anyway' }).click();
       await page.getByLabel(`Tracking number for E2E-${tag}-C`).fill(`E2E-LFC-${tag}`);
       await page.getByRole('button', { name: 'Ship', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Print inventory list' })).toBeVisible();
@@ -293,6 +306,10 @@ test.describe('Shipping and receiving', () => {
       const found = (await (await api(request, 'DrUser').get(`/disaster-responses/${s.dr}/shipments/by-tracking?number=E2E-LFC-${tag}`)).json()) as { shipmentId: number };
       const inbound = (await (await api(request, 'DrUser').get(`/disaster-responses/${s.dr}/shipments/${found.shipmentId}`)).json()) as { shipment: { status: string; canReceive: boolean; isInbound: boolean } };
       expect(inbound.shipment).toMatchObject({ status: 'InTransit', canReceive: true, isInbound: true });
+      // Scenario 144: the DR it is going to cannot rewrite when the center sent it.
+      const shipDate = { shipDate: new Date().toISOString().slice(0, 10) };
+      expect((await api(request, 'DrUser').put(`/disaster-responses/${s.dr}/shipments/${found.shipmentId}/ship-date`, shipDate)).status()).toBe(403);
+      expect((await api(request, 'Logistics').put(`/disaster-responses/${s.dr}/shipments/${found.shipmentId}/ship-date`, shipDate)).status()).toBe(200);
     });
   }
 
@@ -304,16 +321,28 @@ test.describe('Shipping and receiving', () => {
 
       await page.setViewportSize({ width, height: 900 });
       await actAs(page, 'DrUser');
-      await page.goto('/cases');
-      await page.getByLabel('Scan a case to see inside').fill(`E2E-${tag}-C`);
+      await page.goto('/inventory');
+      await page.getByLabel('Scan a case to open').fill(`E2E-${tag}-C`);
       await page.keyboard.press('Enter');
       await expect(page.getByText('Seal: Sealed.')).toBeVisible();
       await page.getByRole('button', { name: 'Open this case' }).click();
-      await page.getByRole('checkbox', { name: new RegExp(`E2E-${tag}-2`) }).uncheck();
+      const finish = page.getByRole('button', { name: `Open case E2E-${tag}-C` }).last();
+      await expect(finish).toBeDisabled();
+      await page.getByLabel('Scan each item as you take it out').fill(`E2E-${tag}-1`);
+      await page.keyboard.press('Enter');
+      await page.getByRole('checkbox', { name: /1 not scanned/ }).check();
       await page.screenshot({ path: `test-results/case-open-${width}.png` });
+      await finish.click();
+      await expect(page.getByText(/Case opened\. 1 item is now loose/)).toBeVisible();
+      await expect(page.getByText('Nothing is in this case.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Open this case' })).toHaveCount(0);
+      // The row's own icon opens the same thing.
+      await page.getByRole('button', { name: 'Close' }).click();
       await page.getByRole('button', { name: `Open case E2E-${tag}-C` }).click();
-      await expect(page.getByText('Seal: Open.')).toBeVisible();
+      await expect(page.getByText('Nothing is in this case.')).toBeVisible();
 
+      const out = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-1`)).json()) as { status: string; parentCaseId: number | null }[];
+      expect(out[0]).toMatchObject({ status: 'InStock', parentCaseId: null });
       const items = (await (await api(request).get(`/disaster-responses/${s.dr}/inventory?q=E2E-${tag}-2`)).json()) as { status: string }[];
       expect(items[0].status).toBe('Missing');
     });
@@ -340,6 +369,9 @@ test.describe('Shipping and receiving', () => {
       await page.getByRole('button', { name: 'Pack a new box' }).click();
       const number = (await page.getByText(/is ready\. Write that number on the box\./).textContent())!.split(' ')[0];
       await page.getByRole('button', { name: 'Next' }).click();
+      // Scenario 145: a cardboard box has no seal to vouch for what is in it.
+      await expect(page.getByLabel('Scan each item in the case')).toBeVisible();
+      await expect(page.getByLabel('The seal on this case has not been broken')).toHaveCount(0);
       await page.getByLabel('Scan each item in the case').fill(`E2E-${tag}-2`);
       await page.keyboard.press('Enter');
       await page.screenshot({ path: `test-results/box-${width}.png` });
@@ -370,4 +402,38 @@ test.describe('Shipping and receiving', () => {
     expect(await (await api(request).get('/accessories')).json()).toContain(name);
     expect((await api(request, 'Viewer').post('/accessories', { name: 'nope' })).status()).toBe(403);
   });
+
+  for (const width of [375, 768, 1280]) {
+    test(`a case goes in a box, and sizes suggest what fits at ${width}px`, async ({ page, request }) => {
+      const s = await setup(request);
+      const tag = `N${width}-${Date.now()}`;
+      await stockCase(request, s, tag);
+      const inner = (await (await api(request).get(`/disaster-responses/${s.dr}/cases/lookup?number=E2E-${tag}-C`)).json()) as { id: number; locationId: number; items: { id: number }[] };
+      const box = (await (await api(request, 'DrUser').post(`/disaster-responses/${s.dr}/cases`, { locationId: inner.locationId })).json()) as { id: number; itemNumber: string };
+      await api(request).put(`/disaster-responses/${s.dr}/cases/${box.id}/contents`, { itemIds: [inner.id], sealed: false });
+      // It travels with the box, so it cannot be sent by itself.
+      const shown = (await (await api(request).get(`/disaster-responses/${s.dr}/cases/lookup?number=E2E-${tag}-C`)).json()) as { parentCaseNumber: string };
+      expect(shown.parentCaseNumber).toBe(box.itemNumber);
+      const loop = await api(request).put(`/disaster-responses/${s.dr}/cases/${inner.id}/contents`, { itemIds: [box.id], sealed: false });
+      expect(loop.status()).toBe(409);
+
+      await page.setViewportSize({ width, height: 900 });
+      await actAs(page, 'DrUser');
+      await page.goto('/inventory');
+      await expect(page.getByRole('button', { name: `Hide the items in ${box.itemNumber}` })).toBeVisible();
+      await expect(page.getByRole('button', { name: `Hide the items in E2E-${tag}-C` })).toBeVisible();
+
+      await actAs(page, 'Admin');
+      await page.goto('/case-contents');
+      await page.getByRole('button', { name: 'Edit the size and cases for CASE-BOX' }).click();
+      await page.getByLabel('Length (inches)').fill('18');
+      await page.getByLabel('Width (inches)').fill('14');
+      await page.getByLabel('Height (inches)').fill('12');
+      await page.screenshot({ path: `test-results/case-size-${width}.png` });
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      const types = (await (await api(request).get('/item-types')).json()) as { name: string; lengthInches: number | null }[];
+      expect(types.find((t) => t.name === 'CASE-BOX')!.lengthInches).toBe(18);
+    });
+  }
 });

@@ -29,6 +29,33 @@ const choose = async (page: Page, field: string, option: string) => {
 };
 
 test.describe('Issue and return', () => {
+  // Scenarios 140 to 142.
+  test('a packed item is not issued, an empty case still moves, and a DR user leaves national equipment alone', async ({ request }) => {
+    const s = await setup(request);
+    const tag = `K${Date.now()}`;
+    const types = (await (await api(request).get('/item-types')).json()) as Named[];
+    const inventory = `/disaster-responses/${s.dr}/inventory`;
+    const box = (await (await api(request).post(`/disaster-responses/${s.dr}/cases`, { locationId: s.hq.id })).json()) as { id: number };
+    const phone = await addItem(request, s, `E2E-${tag}-P`, s.phoneType);
+    await api(request).put(`/disaster-responses/${s.dr}/cases/${box.id}/contents`, { itemIds: [phone.id], sealed: false });
+
+    const body = { itemIds: [phone.id], locationId: s.hq.id, staffId: s.person.id, groupCode: 'DisasterServicesTechnology', activityCode: 'Communications', requestId: crypto.randomUUID() };
+    const refused = await api(request, 'DrUser').post(`/disaster-responses/${s.dr}/issues`, body);
+    expect(refused.status()).toBe(409);
+    expect(await refused.text()).toContain('is in case');
+
+    await api(request).put(`/disaster-responses/${s.dr}/cases/${box.id}/contents`, { itemIds: [], sealed: false });
+    const site = (await (await api(request).get(`/disaster-responses/${s.dr}/locations`)).json()) as { id: number; code: string }[];
+    const other = site.find((l) => l.id !== s.hq.id && l.code !== 'LFC')!.id;
+    expect((await api(request).post(`${inventory}/${box.id}/move`, { locationId: other })).status()).toBe(200);
+
+    const cradle = types.find((t) => t.name === 'BAR')?.id ?? s.laptopType;
+    const vendors = (await (await api(request).get(`/disaster-responses/${s.dr}/vendors`)).json()) as { id: number; code: string }[];
+    const national = (await (await api(request).post(inventory, { itemNumber: `E2E-${tag}-N`, itemTypeId: cradle, locationId: s.hq.id, vendorId: vendors.find((v) => v.code === 'NHQ')!.id })).json()) as { id: number };
+    expect((await api(request, 'DrUser').post(`${inventory}/${national.id}/retire`, {})).status()).toBe(403);
+    expect((await api(request, 'DrUser').get(`${inventory}/${national.id}/history`)).status()).toBe(200);
+  });
+
   test('issue, replay, return and history work on SQL Server', async ({ request }) => {
     const s = await setup(request);
     const tag = `I${Date.now()}`;

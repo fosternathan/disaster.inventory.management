@@ -56,3 +56,7 @@ Under `api/disaster-responses/{drId}`: `GET issues?open=&itemId=&staffId=`, `GET
 - Returning to vendor and maintenance are not part of this screen. Note a fault in the return comments.
 
 Tests: `IssueControllerTests`, `IssueReturnPage.test.tsx`, `OfflineStatus.test.tsx`, `e2e/issue.spec.ts`. Scenarios 87 to 103.
+
+## Packed items
+
+An item in a case cannot be issued. Open the case from Inventory first, which takes it out. A whole case can still be issued, with everything in it.

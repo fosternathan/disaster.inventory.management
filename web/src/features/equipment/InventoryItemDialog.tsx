@@ -59,8 +59,17 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
   const set = <K extends keyof UpsertInventoryItem>(key: K, value: UpsertInventoryItem[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const type = types.data?.find((t) => t.id === form.itemTypeId);
+  // A case can be packed in a case, but not in itself or in one it already holds.
+  const insideThis = (all: { id: number; parentCaseId: number | null }[], id: number) => {
+    let at = all.find((i) => i.id === id);
+    for (let step = 0; at && step <= all.length; step++) {
+      if (at.id === itemId) return true;
+      at = all.find((i) => i.id === at!.parentCaseId);
+    }
+    return false;
+  };
   const cases = useMemo(
-    () => (inventory.data ?? []).filter((i) => i.isCase && i.status === 'InStock' && i.isActive && i.id !== itemId
+    () => (inventory.data ?? []).filter((i) => i.isCase && i.status === 'InStock' && i.isActive && !insideThis(inventory.data ?? [], i.id)
       && (!type || type.validCaseTypeIds.length === 0 || type.validCaseTypeIds.includes(i.itemTypeId) || i.itemTypeName === 'CASE-BOX')),
     [inventory.data, type, itemId],
   );
@@ -116,7 +125,7 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
                 <Field label="Manufacturer"><Input value={form.manufacturer ?? ''} onChange={(_, d) => set('manufacturer', d.value)} /></Field>
                 <Field label="Model"><Input value={form.modelNumber ?? ''} onChange={(_, d) => set('modelNumber', d.value)} /></Field>
               </div>
-              {type && !type.isCase && (
+              {type && (
                 <Field label="Packed in case" hint="Choose a case, or leave empty to keep the item loose.">
                   <Dropdown
                     value={cases.find((c) => c.id === form.parentCaseId)?.itemNumber ?? ''}

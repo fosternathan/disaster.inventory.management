@@ -248,6 +248,9 @@ export interface UpsertVendor {
 }
 
 export interface ItemType {
+  lengthInches?: number | null;
+  widthInches?: number | null;
+  heightInches?: number | null;
   id: number;
   name: string;
   description: string;
@@ -259,6 +262,7 @@ export interface ItemType {
   nameRequiredForIssue: boolean;
   isActive: boolean;
   validCaseTypeIds: number[];
+  capacity?: number | null;
 }
 
 /** One thing that happened to an item: a change, an issue or return, a shipment or a count. */
@@ -303,6 +307,8 @@ export interface InventoryItem {
   inWarehouse?: boolean;
   /** False when the signed-in user may not edit or retire this item (a DR user, for an item in a warehouse). Absent means yes. */
   canModify?: boolean;
+  canRetire?: boolean;
+  maintenanceNote?: string;
   /** What goes with this item, comma separated. */
   accessories?: string;
 }
@@ -461,6 +467,9 @@ export interface VendorReturnOptions { methods: { code: string; name: string }[]
 export interface CreateVendorReturn { vendorId: number; methodCode: string; lines: { itemId: number; trackingNumber?: string }[]; shipDate?: string; reason?: string }
 
 export interface CaseContent {
+  isCase?: boolean;
+  /** Whether it is small enough for the case it is offered to; null when a size is not recorded. */
+  sizeFits?: boolean | null;
   id: number;
   itemNumber: string;
   description: string;
@@ -468,9 +477,13 @@ export interface CaseContent {
   assetNumber: string;
   status: string;
   maintenanceNote: string;
+  typeName?: string;
+  loose?: boolean;
 }
 
 export interface CaseDetail {
+  parentCaseId?: number | null;
+  parentCaseNumber?: string | null;
   id: number;
   itemNumber: string;
   description: string;
@@ -480,6 +493,9 @@ export interface CaseDetail {
   locationName: string;
   atLogisticsCenter: boolean;
   isSealed: boolean;
+  isBox?: boolean;
+  capacity?: number | null;
+  spareCases?: number;
   drNumber: string;
   items: CaseContent[];
 }
@@ -489,4 +505,6 @@ export interface SetCaseContents {
   sealed: boolean;
   unfoundAreMissing?: boolean;
   maintenance?: Record<number, string>;
+  /** Opening: take the listed items out of the case. */
+  unpack?: boolean;
 }

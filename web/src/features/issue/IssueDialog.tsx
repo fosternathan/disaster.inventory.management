@@ -45,7 +45,9 @@ export function IssueDialog({ drId, data, onClose }: { drId: number; data: Issue
 
   const available = data.items.filter((i) => !data.waitingItems.has(i.id) && i.canModify !== false);
   const picked = ids.map((id) => available.find((i) => i.id === id)).filter((i): i is InventoryItem => !!i);
-  const withContents = [...picked, ...available.filter((i) => i.parentCaseId !== null && ids.includes(i.parentCaseId) && !ids.includes(i.id))];
+  // Everything inside a case, however deep.
+  const inside = (caseId: number): InventoryItem[] => available.filter((i) => i.parentCaseId === caseId).flatMap((i) => [i, ...inside(i.id)]);
+  const withContents = [...new Map([...picked, ...picked.flatMap((i) => inside(i.id))].map((i) => [i.id, i])).values()];
   const needsName = withContents.find((i) => data.types.find((t) => t.id === i.itemTypeId)?.nameRequiredForIssue);
   const chosenPerson = data.people.find((p) => p.id === staffId);
   const { activities, positions, activityRequired } = gapChoices(data.gap, group, activity, position);
@@ -152,12 +154,12 @@ export function IssueDialog({ drId, data, onClose }: { drId: number; data: Issue
               <div key={i.id} style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <span style={{ flex: 1 }}>
-                    <strong>{i.itemNumber}</strong> {i.description}{i.isCase ? ` (with ${withContents.filter((c) => c.parentCaseId === i.id).length} items)` : ''}
+                    <strong>{i.itemNumber}</strong> {i.description}{i.isCase ? ` (with ${inside(i.id).length} items)` : ''}
                   </span>
                   <Button appearance="subtle" icon={<DismissRegular />} aria-label={`Remove ${i.itemNumber}`} onClick={() => setIds((c) => c.filter((id) => id !== i.id))} />
                 </div>
                 {ticks(i, '')}
-                {withContents.filter((c) => c.parentCaseId === i.id).map((c) => <div key={c.id}>{ticks(c, c.itemNumber)}</div>)}
+                {inside(i.id).filter((c) => !ids.includes(c.id)).map((c) => <div key={c.id}>{ticks(c, c.itemNumber)}</div>)}
               </div>
             ))}
             {needsName && staffId === null && (

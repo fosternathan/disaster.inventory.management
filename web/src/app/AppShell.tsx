@@ -26,7 +26,7 @@ import {
 } from '@fluentui/react-components';
 import {
   HomeColor,
-  BoxMultipleRegular, BoxRegular,
+  BoxMultipleRegular,
   VehicleTruckFilled,
   ArrowSwapRegular,
   ArrowUndoRegular,
@@ -268,7 +268,6 @@ const NAV_ITEMS: { section: string; items: NavItem[] }[] = [
       { to: '/', label: 'Home', end: true, icon: <HomeColor /> },
       { to: '/inventory', label: 'Inventory', icon: <BoxMultipleRegular /> },
       { to: '/shipping-receiving', label: 'Shipping and Receiving', icon: <VehicleTruckFilled style={{ color: tokens.colorPaletteRedForeground1 }} /> },
-      { to: '/cases', label: 'Cases', icon: <BoxRegular /> },
       { to: '/issue-return', label: 'Issue and Return', icon: <ArrowSwapRegular /> },
       { to: '/vendor-returns', label: 'Vendor Returns', icon: <ArrowUndoRegular /> },
       { to: '/counts', label: 'Counts', icon: <NumberSymbolRegular /> },
@@ -311,7 +310,6 @@ const DR_USER_NAV: { section: string; items: NavItem[] }[] = [
       { to: '/', label: 'Home', end: true, icon: <HomeColor /> },
       { to: '/inventory', label: 'Inventory', icon: <BoxMultipleRegular /> },
       { to: '/shipping-receiving', label: 'Shipping and Receiving', icon: <VehicleTruckFilled style={{ color: tokens.colorPaletteRedForeground1 }} /> },
-      { to: '/cases', label: 'Cases', icon: <BoxRegular /> },
       { to: '/issue-return', label: 'Issue and Return', icon: <ArrowSwapRegular /> },
       { to: '/counts', label: 'Counts', icon: <NumberSymbolRegular /> },
       { to: '/locations', label: 'Locations', icon: <LocationRegular /> },

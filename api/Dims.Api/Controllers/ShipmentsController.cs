@@ -203,6 +203,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (await LackingAsync(drId, Dims.Domain.Enums.DrPermission.Shipping, ct) is { } lacking) return lacking;
         var shipment = await Loaded(drId).AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
         if (shipment is null) return NotFound();
+        // The day it left belongs to whoever sent it: a DR cannot rewrite when the center shipped to it.
+        if (!MaySend(shipment.FromLocation)) return CenterOnly();
         if (shipment.ShippedAtUtc is null) return Conflict("This shipment has not shipped yet.");
         if (ShipDateProblem(dto.ShipDate) is { } badDate) return BadRequest(badDate);
         if (shipment.ReceivedAtUtc is { } received && dto.ShipDate > DateOnly.FromDateTime(received))
@@ -237,6 +239,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         {
             if (c.CaseItem is not { Status: ItemStatus.InStock } || c.CaseItem.LocationId != shipment.FromLocationId)
                 return Conflict($"Case {c.CaseItem?.ItemNumber} is no longer in stock at {shipment.FromLocation?.Name}.");
+            if (c.CaseItem.ParentCaseId is not null) return Conflict($"Case {c.CaseItem.ItemNumber} has been packed inside another case. Take it out first.");
         }
 
         var caseIds = shipment.Cases.Select(c => c.CaseItemId).ToList();
@@ -256,13 +259,21 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
                 return Conflict($"What is in case {c.CaseItem!.ItemNumber} has changed. Check its contents again.");
         }
         var leftOut = (dto?.Cases ?? []).SelectMany(x => x.LeftOutIds ?? []).ToHashSet();
+        foreach (var c in shipment.Cases.Where(c => !children.Any(x => x.ParentCaseId == c.CaseItemId && !leftOut.Contains(x.Id))))
+            return BadRequest($"Case {c.CaseItem!.ItemNumber} is empty. Put at least one item in it before it ships.");
         foreach (var item in children.Where(x => leftOut.Contains(x.Id))) item.ParentCaseId = null;
+        var staying = children.Where(x => !leftOut.Contains(x.Id)).ToList();
+        // Cases inside a case travel as they are, with everything in them.
+        var inner = await CaseTree.InsideAsync(Db.InventoryItems.Where(i => i.Status == ItemStatus.InStock && i.IsActive), staying.Select(x => x.Id), ct);
+        var rootOf = staying.ToDictionary(x => x.Id, x => x.ParentCaseId!.Value);
+        var travelling = staying.Select(x => (Item: x, CaseId: x.ParentCaseId!.Value))
+            .Concat(inner.Select(d => (d.Item, CaseId: rootOf[d.RootId]))).ToList();
 
         if (shipment.FromLocation!.IsLogisticsCenter)
         {
-            var moving = shipment.Cases.Select(c => c.CaseItem!).Concat(children.Where(x => !leftOut.Contains(x.Id))).ToList();
+            var moving = shipment.Cases.Select(c => c.CaseItem!).Concat(travelling.Select(t => t.Item)).ToList();
             if (await NumberClashAsync(drId, moving, ct) is { } clash) return Conflict(clash);
-            await HandOverAsync(drId, moving, caseIds, ct);
+            await HandOverAsync(drId, moving, ct);
         }
 
         foreach (var c in shipment.Cases)
@@ -270,7 +281,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
             // The contents are whatever is in the case now, not what was there when it was drafted.
             Db.ShipmentCaseItems.RemoveRange(c.Items);
             c.Items.Clear();
-            foreach (var child in children.Where(x => x.ParentCaseId == c.CaseItemId)) c.Items.Add(new ShipmentCaseItem { ItemId = child.Id, Item = child });
+            foreach (var (child, _) in travelling.Where(t => t.CaseId == c.CaseItemId)) c.Items.Add(new ShipmentCaseItem { ItemId = child.Id, Item = child });
             c.IsShipped = true;
         }
         shipment.ShippedAtUtc = ShippedAt(dto?.ShipDate, DateTime.UtcNow);
@@ -381,6 +392,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var detail = Detail(shipment, drId);
         if (shipment.ShippedAtUtc is not null) return detail;
         var caseIds = shipment.Cases.Select(c => c.CaseItemId).ToList();
+        // Only what is directly in each case: that is what is confirmed when it ships.
         var holds = await Db.InventoryItems.AsNoTracking()
             .Where(i => i.ParentCaseId != null && caseIds.Contains(i.ParentCaseId.Value) && i.Status == ItemStatus.InStock && i.IsActive)
             .OrderBy(i => i.ItemNumber).ToListAsync(ct);
@@ -440,7 +452,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         {
             var item = items.FirstOrDefault(i => i.Id == c.CaseItemId);
             if (item is null) return BadRequest("Choose cases in this Disaster Response.");
-            if (item.ItemType?.IsCase != true || item.ParentCaseId is not null) return BadRequest($"{item.ItemNumber} is not a case.");
+            if (item.ItemType?.IsCase != true) return BadRequest($"{item.ItemNumber} is not a case.");
+            if (item.ParentCaseId is not null) return BadRequest($"{item.ItemNumber} is inside another case. Send that one, or take it out first.");
             if (item.Status != ItemStatus.InStock || !item.IsActive || item.LocationId != from.Id)
                 return BadRequest($"Case {item.ItemNumber} is not in stock at {from.Name}.");
             if (await Db.ShipmentCases.AnyAsync(x => x.CaseItemId == item.Id && !x.IsReceived, ct))
@@ -453,7 +466,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
                 TrackingNumber = Clean(c.TrackingNumber),
                 CarrierCode = Clean(c.CarrierCode),
             };
-            foreach (var child in await Db.InventoryItems.Where(i => i.ParentCaseId == item.Id && i.Status == ItemStatus.InStock && i.IsActive).ToListAsync(ct))
+            foreach (var (child, _) in await CaseTree.InsideAsync(Db.InventoryItems.Where(i => i.Status == ItemStatus.InStock && i.IsActive), [item.Id], ct))
                 shipmentCase.Items.Add(new ShipmentCaseItem { Item = child, ItemId = child.Id });
             shipment.Cases.Add(shipmentCase);
         }
@@ -480,10 +493,11 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
     /// Equipment leaving the center becomes the receiving DR's. Anything still recorded in a case but not travelling with it is
     /// unpacked, and a vendor that belongs to another DR is dropped. Issue history stays with the DR it happened on.
     /// </summary>
-    private async Task HandOverAsync(int drId, List<InventoryItem> moving, List<int> caseIds, CancellationToken ct)
+    private async Task HandOverAsync(int drId, List<InventoryItem> moving, CancellationToken ct)
     {
         var movingIds = moving.Select(i => i.Id).ToHashSet();
-        var packed = await Db.InventoryItems.Where(i => i.ParentCaseId != null && caseIds.Contains(i.ParentCaseId.Value)).ToListAsync(ct);
+        var ids = movingIds.ToList();
+        var packed = await Db.InventoryItems.Where(i => i.ParentCaseId != null && ids.Contains(i.ParentCaseId.Value)).ToListAsync(ct);
         foreach (var item in packed.Where(i => !movingIds.Contains(i.Id))) item.ParentCaseId = null;
         var foreignVendors = (await Db.Vendors.AsNoTracking().Where(v => v.DisasterResponseId != null && v.DisasterResponseId != drId)
             .Select(v => v.Id).ToListAsync(ct)).ToHashSet();
@@ -507,12 +521,12 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         {
             if (!types.TryGetValue(c.ItemTypeId, out var caseType)) return BadRequest($"Choose an active item type for {Clean(c.ItemNumber)}.");
             if (!caseType.IsCase) return BadRequest($"{Clean(c.ItemNumber)} must be a case type.");
+            if (c.Items is null || c.Items.Count == 0) return BadRequest($"List at least one item in case {Clean(c.ItemNumber)}.");
             var caseItem = NewExpected(drId, Clean(c.ItemNumber), c.ItemTypeId, caseType.Name, serial: null);
             var shipmentCase = new ShipmentCase { CaseItem = caseItem, TrackingNumber = Clean(c.TrackingNumber), CarrierCode = Clean(c.CarrierCode) };
             foreach (var i in c.Items ?? [])
             {
                 if (!types.TryGetValue(i.ItemTypeId, out var itemType)) return BadRequest($"Choose an active item type for {Clean(i.ItemNumber)}.");
-                if (itemType.IsCase) return BadRequest($"{Clean(i.ItemNumber)} cannot be a case inside a case.");
                 var child = NewExpected(drId, Clean(i.ItemNumber), i.ItemTypeId, itemType.Name, Clean(i.SerialNumber));
                 child.ParentCase = caseItem;
                 shipmentCase.Items.Add(new ShipmentCaseItem { Item = child });

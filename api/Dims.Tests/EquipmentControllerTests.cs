@@ -299,7 +299,12 @@ public class EquipmentControllerTests
         Assert.Equal(phoneCase.LocationId, ValueOf(packed).LocationId);
         Assert.Equal(400, StatusOf(wrongCase));
         Assert.Contains("does not fit", MessageOf(wrongCase));
-        Assert.Equal("A case cannot be packed inside another case.", MessageOf(caseInCase));
+        Assert.Equal(201, StatusOf(caseInCase));
+        // Not inside itself, directly or through a case it holds.
+        var inner = ValueOf(caseInCase);
+        var outer = ValueOf(await Inventory(db).GetById(tornado, phoneCase.Id, default));
+        var loop = await Inventory(db).Update(tornado, outer.Id, NewItem(outer.ItemNumber, outer.ItemTypeId, caseId: inner.Id), default);
+        Assert.Equal("A case cannot go inside itself.", MessageOf(loop));
     }
 
     [Fact]

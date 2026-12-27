@@ -47,6 +47,9 @@ public class ItemTypeConfiguration : IEntityTypeConfiguration<ItemType>
         b.Property(e => e.Name).HasMaxLength(100).IsRequired();
         b.Property(e => e.Description).HasMaxLength(200);
         b.Property(e => e.Prefix).HasMaxLength(20);
+        b.Property(e => e.LengthInches).HasPrecision(6, 2);
+        b.Property(e => e.WidthInches).HasPrecision(6, 2);
+        b.Property(e => e.HeightInches).HasPrecision(6, 2);
         b.HasIndex(e => e.Name).IsUnique();
         b.HasOne(e => e.ItemGroup).WithMany().HasForeignKey(e => e.ItemGroupId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(e => e.Container).WithMany().HasForeignKey(e => e.ContainerId).OnDelete(DeleteBehavior.Restrict);

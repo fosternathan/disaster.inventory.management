@@ -58,7 +58,6 @@ public class ItemHistoryTests
     }
 
     [Theory]
-    [InlineData(AppRole.DrUser)]
     [InlineData(AppRole.Viewer)]
     [InlineData(AppRole.FullAccess)]
     public async Task Scenario_111_history_is_refused_to_other_roles(AppRole role)

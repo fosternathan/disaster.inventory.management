@@ -45,7 +45,8 @@ function ExpectDialog({ drId, onClose, onCreated }: { drId: number; onClose: () 
     const [itemNumber, serialNumber] = l.split(',').map((x) => x.trim());
     return { itemNumber, itemTypeId: itemTypeId ?? 0, serialNumber: serialNumber || undefined };
   });
-  const typeOptions = (isCase: boolean) => types.filter((t) => t.isActive && t.isCase === isCase)
+  // What is in a case can be another case; its own contents are not listed here.
+  const typeOptions = (casesOnly: boolean) => types.filter((t) => t.isActive && (t.isCase || !casesOnly))
     .map((t) => <Option key={t.id} value={String(t.id)} text={t.name}>{t.name} – {t.description}</Option>);
 
   return (
@@ -81,7 +82,7 @@ function ExpectDialog({ drId, onClose, onCreated }: { drId: number; onClose: () 
             <Button appearance="secondary" onClick={onClose}>Cancel</Button>
             <Button
               appearance="primary"
-              disabled={!lfc || !toId || !caseNumber.trim() || !caseTypeId || (items.length > 0 && !itemTypeId) || create.isPending}
+              disabled={!lfc || !toId || !caseNumber.trim() || !caseTypeId || items.length === 0 || !itemTypeId || create.isPending}
               onClick={() => create.mutate(
                 {
                   fromLocationId: lfc!.id, toLocationId: toId!, shipDate: shipDate || undefined,
@@ -201,7 +202,7 @@ function ShipmentDialog({ drId, id, onClose }: { drId: number; id: number; onClo
           <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {!data && <Spinner label="Loading shipment..." />}
             {shipment && <div><ShipmentStatusPill status={shipment.status} /> {shipment.receivedCaseCount} of {shipment.caseCount} cases received</div>}
-            {shipment?.shippedAtUtc && <ShippedOn key={shipment.shippedAtUtc} drId={drId} id={id} shippedAtUtc={shipment.shippedAtUtc} canEdit={canEditEquipment} />}
+            {shipment?.shippedAtUtc && <ShippedOn key={shipment.shippedAtUtc} drId={drId} id={id} shippedAtUtc={shipment.shippedAtUtc} canEdit={mayPack} />}
             {draft && shipment?.canSend === false && (
               <MessageBar intent="info" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>
                 The Logistics Fulfillment Center is packing this shipment. You can receive it once it ships.

@@ -210,6 +210,8 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 195 | A report shows bars, narrows by date and downloads as a PDF | `ReportTests`, `reports.test.tsx`, `reports.spec.ts` |
 | 196 | An Admin renames the app, its menus and words, and sets its colour; others cannot | `CustomizationTests`, `customize.test.tsx`, `customize.spec.ts` |
 | 197 | A colour too light to read, or not a colour, is refused | `CustomizationTests` |
+| 198 | A count sheet prints what a location holds, with tick boxes and blank lines | `CountSheetTests`, `countSheet.test.tsx`, `equipment.spec.ts` |
+| 199 | No count sheet for a location of another DR | `CountSheetTests` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

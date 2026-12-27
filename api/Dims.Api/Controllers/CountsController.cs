@@ -1,5 +1,6 @@
 using Dims.Api.Auth;
 using Dims.Application.Abstractions;
+using Dims.Application.Documents;
 using Dims.Application.Dtos;
 using Dims.Application.Validation;
 using Dims.Domain.Entities;
@@ -41,6 +42,36 @@ public class CountsController(IApplicationDbContext db, IDrAccessScope scope, IC
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         return await Project(Db.CountSessions.AsNoTracking().Where(s => s.DisasterResponseId == drId).OrderByDescending(s => s.StartedAtUtc)).ToListAsync(ct);
+    }
+
+    /// <summary>A sheet to take to the shelf: what the system holds at the location, with a box to tick and room for what is not listed.</summary>
+    [HttpGet("sheet")]
+    public async Task<IActionResult> Sheet(int drId, [FromQuery] int locationId, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        var location = await Db.Locations.AsNoTracking().Where(l => l.Id == locationId && (l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))))
+            .Select(l => new { l.Code, l.Name }).FirstOrDefaultAsync(ct);
+        if (location is null) return NotFound();
+        var dr = await Db.DisasterResponses.AsNoTracking().Where(d => d.Id == drId).Select(d => new { d.DrNumber, d.Name }).FirstAsync(ct);
+        var items = await Db.InventoryItems.AsNoTracking()
+            .Where(i => i.DisasterResponseId == drId && i.LocationId == locationId && i.Status == ItemStatus.InStock && i.IsActive)
+            .Select(i => new { i.ItemNumber, Type = i.ItemType!.Name, i.Description, i.SerialNumber, Case = i.ParentCase != null ? i.ParentCase.ItemNumber : "" })
+            .ToListAsync(ct);
+
+        // Each case is followed by what is packed in it, the way it comes off the shelf.
+        var rows = items.OrderBy(i => i.Case.Length > 0 ? i.Case : i.ItemNumber, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Case.Length > 0)
+            .ThenBy(i => i.ItemNumber, StringComparer.OrdinalIgnoreCase)
+            .Select(i => new[] { "[  ]", i.ItemNumber, i.Type, i.Description, i.SerialNumber, i.Case, "" }).ToList();
+        string[] columns = ["Found", "Item", "Type", "Description", "Serial number", "In case", "Notes"];
+        var blank = Enumerable.Range(0, 10).Select(_ => new[] { "[  ]", "", "", "", "", "", "" }).ToList();
+        var pdf = ReportDocument.Create($"Count sheet: {location.Name}",
+            $"DR {dr.DrNumber} {dr.Name}. Location {location.Code}. Printed {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC by {currentUser.UserName}.",
+            "Counted by: ______________________________      Date: ____________________",
+            [
+                new ReportSection($"Expected here ({rows.Count}): tick each one found", columns, rows, true),
+                new ReportSection("Found here but not listed", columns, blank, true),
+            ]);
+        return File(pdf, "application/pdf", $"count-sheet-{dr.DrNumber}-{location.Code}.pdf");
     }
 
     [HttpGet("{id:int}")]

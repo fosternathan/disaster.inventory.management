@@ -11,3 +11,7 @@ The grid shows expected, found, not found and unexpected per count. Writers: Adm
 ## Updating the inventory from a count
 
 **Finish count** first shows what does not match: items that will be marked missing, items that were missing or on another shelf of the DR and will be put on this one, and anything left as it is (issued, in transit, sent outside, retired or unknown). **Update the inventory and finish** applies it.
+
+## Printing a count sheet
+
+**Print count sheet** asks for a location and downloads a PDF to take to the shelf: what the system holds there, each case followed by what is in it, a box to tick, a Notes column, lines for anything found that is not listed, and who counted and when. Anyone who can see Counts can print it, including Viewers. Ticks on paper are not read back: start a **New count** to enter them. `GET /api/disaster-responses/{drId}/counts/sheet?locationId=`.

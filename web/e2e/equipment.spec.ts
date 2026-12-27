@@ -133,3 +133,18 @@ test('an admin edits from the All DRs list and reads the item history', async ({
   await expect(page.getByRole('dialog').getByText(/→ E2E model/)).toBeVisible();
   await page.getByRole('dialog').screenshot({ path: 'test-results/history.png' });
 });
+
+// Scenarios 198 and 199 in docs/test-scenarios.md.
+test('a count sheet downloads for a location', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await actAs(page, 'Admin');
+  await page.goto('/counts');
+  await page.getByRole('combobox', { name: 'Disaster Response' }).click();
+  await page.getByRole('option', { name: /466-22/ }).click();
+  await page.getByRole('button', { name: 'Print count sheet' }).click();
+  await page.getByRole('combobox', { name: /Location to count/ }).click();
+  await page.getByRole('option', { name: /CLOSET/ }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  expect((await download).suggestedFilename()).toContain('count-sheet');
+});

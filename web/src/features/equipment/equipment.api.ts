@@ -268,3 +268,14 @@ export function useItemNoteChange(drId: number, id: number) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['inventory'] }),
   });
 }
+
+/** Saves the location's count sheet as a PDF. */
+export async function downloadCountSheet(drId: number, locationId: number) {
+  const response = await apiClient.get<Blob>(`/disaster-responses/${drId}/counts/sheet?locationId=${locationId}`, { responseType: 'blob' });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = /filename="?([^";]+)/.exec(String(response.headers['content-disposition'] ?? ''))?.[1] ?? 'count-sheet.pdf';
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

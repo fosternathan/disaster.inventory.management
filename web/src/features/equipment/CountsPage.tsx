@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner,
 } from '@fluentui/react-components';
-import { AddRegular, ClipboardTaskListLtrRegular, OpenRegular } from '@fluentui/react-icons';
+import { AddRegular, ClipboardTaskListLtrRegular, OpenRegular, PrintRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
 import { Dropdown } from '../../components/Dropdown';
@@ -13,7 +13,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { getErrorMessage } from '../../api/errors';
 import type { CountLine, CountSession } from '../../api/types';
 import type { CountMismatch } from './equipment.api';
-import { useCompleteCount, useCount, useCountReview, useCounts, useLocations, useScan, useStartCount } from './equipment.api';
+import { downloadCountSheet, useCompleteCount, useCount, useCountReview, useCounts, useLocations, useScan, useStartCount } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
 
 function Mismatches({ title, list, empty }: { title: string; list: CountMismatch[]; empty: string }) {
@@ -118,7 +118,14 @@ export function CountsPage() {
   const { data, isLoading, isError, dataUpdatedAt, isFetching } = useCounts(dr?.id);
   const locations = useLocations(dr?.id);
   const start = useStartCount(drId);
-  const [starting, setStarting] = useState(false);
+  // The same location choice serves both: starting a count, or printing the sheet to take to the shelf.
+  const [choosing, setChoosing] = useState<'count' | 'sheet' | null>(null);
+  const [sheet, setSheet] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const print = (location: number) => {
+    setSheet('busy');
+    downloadCountSheet(drId, location).then(() => { setSheet('idle'); setChoosing(null); }, () => setSheet('failed'));
+  };
+  const choose = (what: 'count' | 'sheet') => { start.reset(); setSheet('idle'); setLocationId(null); setChoosing(what); };
   const [locationId, setLocationId] = useState<number | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
 
@@ -142,19 +149,25 @@ export function CountsPage() {
       <PageHeader
         title="Counts"
         icon={<ClipboardTaskListLtrRegular />}
-        actions={canEditEquipment && dr && <Button appearance="primary" icon={<AddRegular />} onClick={() => { start.reset(); setLocationId(null); setStarting(true); }}>New count</Button>}
+        actions={dr && (
+          <>
+            <Button icon={<PrintRegular />} onClick={() => choose('sheet')}>Print count sheet</Button>
+            {canEditEquipment && <Button appearance="primary" icon={<AddRegular />} onClick={() => choose('count')}>New count</Button>}
+          </>
+        )}
       />
       {notice}
       {isLoading && <Spinner label="Loading counts..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load counts. Is the API running?</MessageBarBody></MessageBar>}
       {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={data} columns={columns} getRowId={(c) => String(c.id)} initialSorting={[{ id: 'started', desc: true }]} gridId="counts" fitToColumnSizes exportFileName="counts.csv" />}
 
-      <Dialog open={starting} onOpenChange={(_, d) => !d.open && setStarting(false)}>
+      <Dialog open={choosing !== null} onOpenChange={(_, d) => !d.open && setChoosing(null)}>
         <DialogSurface style={{ maxWidth: 'min(480px, 95vw)' }}>
           <DialogBody>
-            <ThemedDialogTitle>New count</ThemedDialogTitle>
+            <ThemedDialogTitle>{choosing === 'sheet' ? 'Print count sheet' : 'New count'}</ThemedDialogTitle>
             <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {start.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(start.error)}</MessageBarBody></MessageBar>}
+              {sheet === 'failed' && <MessageBar intent="error"><MessageBarBody>The count sheet could not be made.</MessageBarBody></MessageBar>}
               <Field label="Location to count" required>
                 <Dropdown
                   value={(locations.data ?? []).find((l) => l.id === locationId)?.name ?? ''}
@@ -166,8 +179,10 @@ export function CountsPage() {
               </Field>
             </DialogContent>
             <DialogActions>
-              <Button appearance="secondary" onClick={() => setStarting(false)}>Cancel</Button>
-              <Button appearance="primary" disabled={!locationId || start.isPending} onClick={() => locationId && start.mutate({ locationId }, { onSuccess: (d) => { setStarting(false); setOpenId(d.session.id); } })}>Start</Button>
+              <Button appearance="secondary" onClick={() => setChoosing(null)}>Cancel</Button>
+              {choosing === 'sheet'
+                ? <Button appearance="primary" disabled={!locationId || sheet === 'busy'} onClick={() => locationId && print(locationId)}>Download PDF</Button>
+                : <Button appearance="primary" disabled={!locationId || start.isPending} onClick={() => locationId && start.mutate({ locationId }, { onSuccess: (d) => { setChoosing(null); setOpenId(d.session.id); } })}>Start</Button>}
             </DialogActions>
           </DialogBody>
         </DialogSurface>

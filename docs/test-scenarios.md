@@ -218,6 +218,8 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 203 | A grid wider than the window can be scrolled sideways without first scrolling down the page | `equipment.spec.ts` |
 | 204 | Admin, Full Access and Logistics Fulfillment print a count sheet for any location, on any DR, a warehouse or an outside place | `CountSheetTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 205 | Nobody else can print for a location outside their DR | `CountSheetTests` |
+| 228 | An item scanned before the list of what can go in a case has loaded is checked once it has, not refused | `wizards.test.tsx` |
+| 229 | A click or the keyboard focus on a button in a grid's row survives the page redrawing | `DataTable.behaviour.test.tsx` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

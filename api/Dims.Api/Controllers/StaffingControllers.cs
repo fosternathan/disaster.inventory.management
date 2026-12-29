@@ -192,8 +192,12 @@ public class RosterController(IApplicationDbContext db, IDrAccessScope scope, IC
         var hotel = (await Db.Hotels.Where(h => h.DisasterResponseId == drId && h.LodgingHotelId == null).ToListAsync(ct)).FirstOrDefault(h => HotelsController.Same(h, source))
             ?? new Hotel
             {
-                DisasterResponseId = drId, Name = Cut(source.Name, 100), AddressLine1 = Cut(source.AddressLine1, 100), City = Cut(source.City, 100),
-                State = Cut(source.StateCode, 2).ToUpperInvariant(), Phone = Cut(source.Phone, 30),
+                DisasterResponseId = drId,
+                Name = Cut(source.Name, 100),
+                AddressLine1 = Cut(source.AddressLine1, 100),
+                City = Cut(source.City, 100),
+                State = Cut(source.StateCode, 2).ToUpperInvariant(),
+                Phone = Cut(source.Phone, 30),
             };
         hotel.LodgingHotelId = source.Id;
         return (hotel, null);

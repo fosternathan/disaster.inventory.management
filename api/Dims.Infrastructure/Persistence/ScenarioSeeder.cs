@@ -173,7 +173,7 @@ public static class ScenarioSeeder
         await CatalogSeeder.EnsureDefaultsAsync(db, ct);
         var types = await db.ItemTypes.ToDictionaryAsync(t => t.Name, ct);
         var (lfc, nhq, misc) = National(db);
-        // The dashboard watches two item types: laptops, with a restock level no DR meets, and printers, in their own colour.
+        // The dashboard watches two item types: laptops, with a restock level no DR meets, and printers, in their own color.
         var laptop = types["LT-E5480"];
         (laptop.DashboardColor, laptop.RestockBelow) = ("#0f6cbd", 100);
         types["PRN-OKI"].DashboardColor = "#c239b3";

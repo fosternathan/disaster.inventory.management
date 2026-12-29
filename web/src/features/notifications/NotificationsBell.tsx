@@ -8,7 +8,7 @@ import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
 
 interface Notice { id: number; drNumber: string; disasterResponseId: number; title: string; body: string; link: string; createdAtUtc: string; unread: boolean }
 
-// White on the header's brand fill, like the menu button beside it; a subtle button's own colour is nearly invisible there.
+// White on the header's brand fill, like the menu button beside it; a subtle button's own color is nearly invisible there.
 const useStyles = makeStyles({
   bell: {
     minWidth: 0,

@@ -16,7 +16,7 @@ If the chosen image fails to load, the header shows a neutral icon.
 
 ## Dashboard and SitRep tiles
 
-Which kinds of equipment have a tile, and their stock levels and colours, on their own page (`/settings/tiles`), opened from its line in the settings grid: see [Home](home.md#tiles).
+Which kinds of equipment have a tile, and their stock levels and colors, on their own page (`/settings/tiles`), opened from its line in the settings grid: see [Home](home.md#tiles).
 
 ## Other settings
 

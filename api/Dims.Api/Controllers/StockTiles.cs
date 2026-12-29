@@ -7,17 +7,17 @@ namespace Dims.Api.Controllers;
 
 /// <summary>
 /// One kind of equipment on one Disaster Response or in one warehouse. Below is the level its stock is under, or null when there is
-/// enough and the colour is green. Issued is null for a warehouse: issued equipment is with a person, not at a location.
+/// enough and the color is green. Issued is null for a warehouse: issued equipment is with a person, not at a location.
 /// </summary>
 public record StockTileDto(int ItemGroupId, string Name, int InStock, int? Issued, string Color, int? Below);
 
 /// <summary>
 /// The tiles on the Home dashboard and the SitReps screen, one for each item group an Admin has put there. Follows the cloud
-/// prototype's inventory tiles (usp_SelectInventoryCounts), except that the colour levels are set by an Admin.
+/// prototype's inventory tiles (usp_SelectInventoryCounts), except that the color levels are set by an Admin.
 /// </summary>
 public static class StockTiles
 {
-    /// <summary>The colour of a tile whose stock is under none of its levels.</summary>
+    /// <summary>The color of a tile whose stock is under none of its levels.</summary>
     public const string Ample = "#107c10";
 
     /// <summary>A kind with no levels is short only when a Disaster Response has none in stock.</summary>

@@ -18,13 +18,13 @@ const useStyles = makeStyles({
   small: { fontSize: tokens.fontSizeBase200, lineHeight: tokens.lineHeightBase200 },
 });
 
-/** A light tint of the level's colour under a strip of the colour itself. Mixed with the theme's background, so the text reads in light and dark mode. */
+/** A light tint of the level's color under a strip of the color itself. Mixed with the theme's background, so the text reads in light and dark mode. */
 const header = (color: string) => ({ backgroundColor: `color-mix(in srgb, ${color} 25%, ${tokens.colorNeutralBackground1})`, borderTop: `4px solid ${color}` });
 
-/** The colour is never the only sign: the tile says in words how its stock stands. */
+/** The color is never the only sign: the tile says in words how its stock stands. */
 const standing = (t: StockTile) => (t.below === null ? 'Ample' : t.below === 1 ? 'Out of stock' : `Below ${t.below}`);
 
-/** One tile for each kind of equipment, coloured by how much is in stock. */
+/** One tile for each kind of equipment, colored by how much is in stock. */
 export function StockTiles({ tiles, label }: { tiles: StockTile[]; label: string }) {
   const styles = useStyles();
   if (tiles.length === 0) return null;

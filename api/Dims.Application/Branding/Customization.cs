@@ -34,8 +34,8 @@ public record Customization(string AppName = "", string ShortName = "", string C
     {
         if (AppName.Length > 60) return "The name can be at most 60 characters.";
         if (ShortName.Length > 12) return "The short name can be at most 12 characters.";
-        if (Color.Length > 0 && !Regex.IsMatch(Color, "^#[0-9a-f]{6}$")) return "The colour is written like #0f766e.";
-        if (Color.Length > 0 && ContrastWithWhite(Color) < 3) return "That colour is too light for white text on it. Choose a darker one.";
+        if (Color.Length > 0 && !Regex.IsMatch(Color, "^#[0-9a-f]{6}$")) return "The color is written like #0f766e.";
+        if (Color.Length > 0 && ContrastWithWhite(Color) < 3) return "That color is too light for white text on it. Choose a darker one.";
         if (Menu!.Count > 40 || Menu.Any(m => !m.Key.StartsWith('/') || m.Key.Length > 40 || m.Value.Length > 40)) return "A menu name can be at most 40 characters.";
         if (Terms!.Count > 20) return "At most 20 words can be replaced.";
         if (Terms.Any(t => t.From.Length is < 2 or > 40 || t.To.Length is < 1 or > 40)) return "Each replaced word needs 2 to 40 characters and what to say instead.";

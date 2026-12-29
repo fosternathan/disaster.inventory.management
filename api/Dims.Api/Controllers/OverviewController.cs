@@ -43,7 +43,7 @@ public class OverviewController(IApplicationDbContext db, IDrAccessScope scope, 
         var coming = await db.Shipments.AsNoTracking().Where(s => ids.Contains(s.DisasterResponseId) && s.ShippedAtUtc != null && s.ReceivedAtUtc == null && s.ToLocation!.DisasterResponseId != null)
             .GroupBy(s => s.DisasterResponseId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
-        // Only the types someone has given a colour or a restock level, and only where the DR has that type at all.
+        // Only the types someone has given a color or a restock level, and only where the DR has that type at all.
         var watched = await db.ItemTypes.AsNoTracking().Where(t => t.DashboardColor != "" || t.RestockBelow != null).OrderBy(t => t.Name)
             .Select(t => new { t.Id, t.Name, t.DashboardColor, t.RestockBelow }).ToListAsync(ct);
         var watchedIds = watched.Select(t => t.Id).ToList();

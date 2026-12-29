@@ -58,7 +58,7 @@ export function Overview() {
   const open = (id: number) => { currentDr?.select(id); navigate('/inventory'); };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {isAdmin && <div><Button size="small" onClick={() => setChoosing(true)}>Item colours and restock levels</Button></div>}
+      {isAdmin && <div><Button size="small" onClick={() => setChoosing(true)}>Item colors and restock levels</Button></div>}
       {choosing && <DashboardTypesDialog onClose={() => setChoosing(false)} />}
       {disasterResponses.length > 0 ? <Subtitle1 as="h2">{isDrUser ? 'Disaster Response' : 'Disaster Responses'}</Subtitle1> : <Text>{isDrUser && currentDr?.current ? 'Your Disaster Response is closed.' : 'No Disaster Response is open.'}</Text>}
       <div style={{ display: 'flex', gap: 16, alignItems: 'end', flexWrap: 'wrap' }}>

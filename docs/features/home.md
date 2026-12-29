@@ -1,10 +1,10 @@
 # Home dashboard
 
-Home shows every Disaster Response you may see, or just the one picked under **Show** (remembered for you). It refreshes every 30 seconds.
+Home shows every open Disaster Response you may see, or just the one picked under **Show** (remembered for you). It refreshes every 30 seconds.
 
 ## Tiles
 
-Each Disaster Response has a tile for each kind of equipment (Cell Phones, Laptops, Printers...) that an Admin has put on the dashboard: how many are in stock and how many are issued. Missing items, items under national control and shipping cases are not counted. A tile is green when stock is ample and takes another colour when it is low, and says so in words too. A closed Disaster Response shows only the kinds it still has, without a colour, and is listed after the open ones.
+Each Disaster Response has a tile for each kind of equipment (Cell Phones, Laptops, Printers...) that an Admin has put on the dashboard: how many are in stock and how many are issued. Missing items, items under national control and shipping cases are not counted. A tile is green when stock is ample and takes another colour when it is low, and says so in words too. Closed Disaster Responses are not on the dashboard.
 
 An Admin sets the tiles under **Settings > Dashboard and SitRep tiles**: which kinds show on the dashboard, which on the SitRep, and up to five levels (below this many, this colour). The setting is the same for every Disaster Response, and each one's own stock is compared with it. The lowest level that applies wins. Without levels a tile has no colour. These follow the inventory tiles of the cloud prototype, whose colours could not be set.
 

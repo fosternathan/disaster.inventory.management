@@ -185,7 +185,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 170 | Only an Admin gives a staff person sign-in access | `DrStaffTests`, `staffing.test.tsx`, `disaster-responses.spec.ts` |
 | 171 | Group, Activity and Position cascade on the staff form; a mismatch is refused | `DrStaffTests`, `staffing.test.tsx`, `staffing.spec.ts` |
 | 172 | The long edit screens keep their buttons on screen | `home.spec.ts` |
-| 173 | Home: an Admin and the center see every DR and the warehouses | `OverviewTests`, `HomePage.test.tsx`, `home.spec.ts` |
+| 173 | Home: an Admin and the center see every open DR and the warehouses, and no closed one | `OverviewTests`, `HomePage.test.tsx`, `home.spec.ts` |
 | 174 | Home: a DR user sees only their own DR and no warehouse | `OverviewTests` |
 | 175 | An outside place keeps a contact name, phone and email | `OverviewTests`, `outside.test.tsx`, `outside.spec.ts` |
 | 176 | A shipment exports a shipper file that the import reads | `ShipperImportTests`, `import.spec.ts` |
@@ -221,8 +221,8 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 206 | Each kind of equipment has a dashboard tile on every DR, green when ample and in its level's colour when low (sample: laptops are low, printers ample, tablets have no levels) | `StockTileTests`, `StockTiles.test.tsx`, `Overview.test.tsx`, `home.spec.ts` |
 | 207 | The SitReps screen has its own choice of tiles, for that DR only (sample: radios only on the dashboard, GPS only on the SitRep) | `StockTileTests`, `staffing.test.tsx`, `home.spec.ts` |
 | 208 | An Admin sets which tiles show, their levels and colours, once for every DR; bad levels and other roles are refused | `StockTileTests`, `StockTiles.test.tsx`, `home.spec.ts` |
-| 209 | The dashboard shows every DR or just one, and refreshes by itself | `Overview.test.tsx`, `home.spec.ts` |
-| 210 | A DR user sees only their own DR's tiles and no SitRep tiles; a closed DR shows only what it still has | `StockTileTests` |
+| 209 | The dashboard shows every open DR or just one, and refreshes by itself | `Overview.test.tsx`, `home.spec.ts` |
+| 210 | A DR user sees only their own DR's tiles and no SitRep tiles; a closed DR is off the dashboard, and its SitRep tiles show only what it still has | `StockTileTests` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

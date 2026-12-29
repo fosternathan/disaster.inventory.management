@@ -34,7 +34,7 @@ public class StockTileTests
         var drs = await DashboardAsync(db);
 
         var expected = await db.ItemGroups.Where(g => g.ShowOnDashboard).OrderBy(g => g.Name).Select(g => g.Name).ToListAsync();
-        Assert.All(drs.Where(d => d.Status == DisasterResponseStatus.Open), d => Assert.Equal(expected, d.Tiles!.Select(t => t.Name)));
+        Assert.All(drs, d => Assert.Equal(expected, d.Tiles!.Select(t => t.Name)));
         var tornado = drs.Single(d => d.DrNumber == SeedScenarios.TornadoDr);
         var laptops = tornado.Tiles!.Single(t => t.Name == "Laptops");
         Assert.Equal(await db.InventoryItems.CountAsync(i => i.DisasterResponseId == tornado.Id && i.ItemType!.ItemGroup!.Name == "Laptops"
@@ -102,7 +102,7 @@ public class StockTileTests
     {
         var db = await SeededAsync();
         var user = new TestCurrentUser(AppRole.DrUser, "dr.user@example.org");
-        var mine = await db.DisasterResponseUsers.Where(u => u.UserEmail == "dr.user@example.org").Select(u => u.DisasterResponseId).ToListAsync();
+        var mine = await db.DisasterResponseUsers.Where(u => u.UserEmail == "dr.user@example.org" && u.DisasterResponse!.Status == DisasterResponseStatus.Open).Select(u => u.DisasterResponseId).ToListAsync();
 
         Assert.Equal(mine.Order(), (await DashboardAsync(db, user)).Select(d => d.Id).Order());
         Assert.Equal(403, ((ObjectResult)(await SitReps(db, user).Tiles(mine[0], default)).Result!).StatusCode);
@@ -111,13 +111,15 @@ public class StockTileTests
     }
 
     [Fact]
-    public async Task Scenario_210_a_closed_DR_shows_only_what_it_still_has()
+    public async Task Scenario_210_a_closed_DR_is_off_the_dashboard_and_its_SitRep_shows_only_what_it_still_has()
     {
         var db = await SeededAsync();
 
-        var closed = (await DashboardAsync(db)).Where(d => d.Status != DisasterResponseStatus.Open).ToList();
+        var closed = await db.DisasterResponses.Where(d => d.Status == DisasterResponseStatus.Closed).Select(d => d.Id).FirstAsync();
 
-        Assert.NotEmpty(closed);
-        Assert.All(closed.SelectMany(d => d.Tiles!), t => Assert.True(t.InStock + t.Issued > 0 && t.Color == string.Empty && t.Below is null));
+        Assert.DoesNotContain(await DashboardAsync(db), d => d.Id == closed);
+        var tiles = (await SitReps(db, new TestCurrentUser(AppRole.Admin)).Tiles(closed, default)).Value!;
+        Assert.NotEmpty(tiles);
+        Assert.All(tiles, t => Assert.True(t.InStock + t.Issued > 0 && t.Color == string.Empty && t.Below is null));
     }
 }

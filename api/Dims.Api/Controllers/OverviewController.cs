@@ -16,7 +16,7 @@ public record WarehouseSummaryDto(int Id, string Name, string City, string State
 public record OverviewDto(List<DrSummaryDto> DisasterResponses, List<WarehouseSummaryDto> Warehouses);
 
 /// <summary>
-/// The home dashboard: the Disaster Responses the caller may see, each with its figures, and for the center's staff
+/// The home dashboard: the open Disaster Responses the caller may see, each with its figures, and for the center's staff
 /// (Admin, Full Access and Logistics Fulfillment) the warehouses too.
 /// </summary>
 [ApiController]
@@ -28,7 +28,7 @@ public class OverviewController(IApplicationDbContext db, IDrAccessScope scope, 
     public async Task<ActionResult<OverviewDto>> Get(CancellationToken ct)
     {
         var assigned = await scope.AssignedDrIdsAsync(ct);
-        var drs = await db.DisasterResponses.AsNoTracking().Where(d => scope.SeesAll || assigned.Contains(d.Id)).OrderBy(d => d.DrNumber).ToListAsync(ct);
+        var drs = await db.DisasterResponses.AsNoTracking().Where(d => d.Status == DisasterResponseStatus.Open && (scope.SeesAll || assigned.Contains(d.Id))).OrderBy(d => d.DrNumber).ToListAsync(ct);
         var ids = drs.Select(d => d.Id).ToList();
 
         // The same items a DR's inventory holds: not missing, not under national control, not sent outside.
@@ -60,7 +60,7 @@ public class OverviewController(IApplicationDbContext db, IDrAccessScope scope, 
         {
             var held = items[d.Id].Where(g => !g.Key.NationalControl && g.Key.Status != ItemStatus.Missing
                 && !(g.Key.Status == ItemStatus.ReturnedToVendor && g.Key.Placed)).ToList();
-            var restocking = d.Status == DisasterResponseStatus.Open && !d.NoRestock
+            var restocking = !d.NoRestock
                 && (d.CloseDate is null || today < d.CloseDate.Value.AddDays(-d.RestockStopDays));
             var types = watched.Where(t => stock.Contains((d.Id, t.Id))).Select(t =>
             {

@@ -35,7 +35,7 @@ function Figures({ of }: { of: [string, number][] }) {
   );
 }
 
-/** The dashboard: every Disaster Response the user may see with its figures, and the warehouses for the center's staff. */
+/** The dashboard: every open Disaster Response the user may see with its figures, and the warehouses for the center's staff. */
 export function Overview() {
   const overview = useQuery({ queryKey: ['overview'], queryFn: async () => (await apiClient.get<OverviewData>('/overview')).data, refetchInterval: GRID_REFRESH_INTERVAL_MS });
   const currentDr = useCurrentDr();
@@ -46,9 +46,7 @@ export function Overview() {
   const [only, setOnly] = useRememberedFilter<number>('home', 'dr', 0, (v): v is number => typeof v === 'number');
   if (overview.isLoading) return <Spinner label="Loading the dashboard..." />;
   if (!overview.data) return <MessageBar intent="error"><MessageBarBody>Couldn't load the dashboard. Is the API running?</MessageBarBody></MessageBar>;
-  const { warehouses = [] } = overview.data;
-  // The open ones first; those are the ones being worked.
-  const disasterResponses = [...(overview.data.disasterResponses ?? [])].sort((a, b) => Number(b.status === 'Open') - Number(a.status === 'Open'));
+  const { disasterResponses = [], warehouses = [] } = overview.data;
   // A remembered Disaster Response the user no longer sees shows them all again.
   const chosen = disasterResponses.find((d) => d.id === only);
   const shown = chosen ? [chosen] : disasterResponses;
@@ -58,7 +56,7 @@ export function Overview() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {isAdmin && <div><Button size="small" onClick={() => setChoosing(true)}>Item colours and restock levels</Button></div>}
       {choosing && <DashboardTypesDialog onClose={() => setChoosing(false)} />}
-      {disasterResponses.length > 0 && <Subtitle1 as="h2">Disaster Responses</Subtitle1>}
+      {disasterResponses.length > 0 ? <Subtitle1 as="h2">Disaster Responses</Subtitle1> : <Text>No Disaster Response is open.</Text>}
       <div style={{ display: 'flex', gap: 16, alignItems: 'end', flexWrap: 'wrap' }}>
         {disasterResponses.length > 1 && (
           <Field label="Show" style={{ width: 'min(320px, 100%)' }}>

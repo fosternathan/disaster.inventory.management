@@ -95,7 +95,7 @@ public class ShipperImportController(IApplicationDbContext db, IDrAccessScope sc
     public async Task<IActionResult> SetMapping(int drId, ImportMappingDto dto, CancellationToken ct)
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
-        if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.Role))
+        if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole))
             return StatusCode(StatusCodes.Status403Forbidden, "Only Logistics Fulfillment staff, Full Access or an Admin can say what a description means.");
         var description = Clean(dto.Description);
         if (description.Length is 0 or > 200) return BadRequest("Enter a description of up to 200 characters.");

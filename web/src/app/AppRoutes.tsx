@@ -53,7 +53,7 @@ export function AppRoutes() {
   // A scoped user reaches the equipment screens only; every other route (and the administration data) is closed to them.
   if (isEquipmentOnlyRole(user.role)) {
     return (
-      <CurrentDrProvider canViewAll={user.role === 'Logistics'} onlyCurrent={user.role === 'DrUser' && canSwitchRole}>
+      <CurrentDrProvider canViewAll={user.role === 'Logistics'} onlyCurrent={user.drOnly && canSwitchRole}>
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<HomePage />} />
@@ -66,7 +66,7 @@ export function AppRoutes() {
     );
   }
   return (
-    <CurrentDrProvider canViewAll={user.role === 'Admin'}>
+    <CurrentDrProvider canViewAll={user.role === 'Admin'} onlyCurrent={user.drOnly && canSwitchRole}>
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />

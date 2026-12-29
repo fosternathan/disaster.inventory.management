@@ -19,6 +19,8 @@ export interface AppRoleDef {
   access: RoleAccess;
   /** Sees and manages warehouse details on a location. Switchable for the Logistics Fulfillment role only. */
   warehouseAccess: boolean;
+  /** Reaches only the DRs a person is on. Always on for the DR user; not for the Administrator or Logistics Fulfillment. */
+  drOnly?: boolean;
 }
 
 export interface ScreenDef {
@@ -31,6 +33,7 @@ export interface SaveRole {
   description?: string;
   access?: RoleAccess;
   warehouseAccess?: boolean;
+  drOnly?: boolean;
 }
 
 export const PERMISSIONS: Permission[] = ['View', 'Add', 'Edit', 'Delete'];

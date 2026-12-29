@@ -42,15 +42,15 @@ export function Overview() {
   const navigate = useNavigate();
   const auth = useAuth();
   const isAdmin = auth?.isAdmin;
-  const isDrUser = auth?.user?.role === 'DrUser';
+  const isDrOnly = !!auth?.user?.drOnly;
   const [choosing, setChoosing] = useState(false);
   // The Disaster Response to show; 0 is all of them.
   const [only, setOnly] = useRememberedFilter<number>('home', 'dr', 0, (v): v is number => typeof v === 'number');
   if (overview.isLoading) return <Spinner label="Loading the dashboard..." />;
   if (!overview.data) return <MessageBar intent="error"><MessageBarBody>Couldn't load the dashboard. Is the API running?</MessageBarBody></MessageBar>;
   const { warehouses = [] } = overview.data;
-  // A DR user's dashboard is the DR named in the header, with nothing to pick.
-  const disasterResponses = (overview.data.disasterResponses ?? []).filter((d) => !isDrUser || d.id === currentDr?.current?.id);
+  // The dashboard of a DR-only role is the DR named in the header, with nothing to pick.
+  const disasterResponses = (overview.data.disasterResponses ?? []).filter((d) => !isDrOnly || d.id === currentDr?.current?.id);
   // A remembered Disaster Response the user no longer sees shows them all again.
   const chosen = disasterResponses.find((d) => d.id === only);
   const shown = chosen ? [chosen] : disasterResponses;
@@ -60,7 +60,7 @@ export function Overview() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {isAdmin && <div><Button size="small" onClick={() => setChoosing(true)}>Item colours and restock levels</Button></div>}
       {choosing && <DashboardTypesDialog onClose={() => setChoosing(false)} />}
-      {disasterResponses.length > 0 ? <Subtitle1 as="h2">{isDrUser ? 'Disaster Response' : 'Disaster Responses'}</Subtitle1> : <Text>{isDrUser && currentDr?.current ? 'Your Disaster Response is closed.' : 'No Disaster Response is open.'}</Text>}
+      {disasterResponses.length > 0 ? <Subtitle1 as="h2">{isDrOnly ? 'Disaster Response' : 'Disaster Responses'}</Subtitle1> : <Text>{isDrOnly && currentDr?.current ? 'Your Disaster Response is closed.' : 'No Disaster Response is open.'}</Text>}
       <div style={{ display: 'flex', gap: 16, alignItems: 'end', flexWrap: 'wrap' }}>
         {disasterResponses.length > 1 && (
           <Field label="Show" style={{ width: 'min(320px, 100%)' }}>

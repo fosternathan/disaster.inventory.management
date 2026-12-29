@@ -80,6 +80,8 @@ public static class DatabaseSeeder
             LocationState = "TX",
         };
         tornado.Users.Add(new DisasterResponseUser { UserEmail = SampleUsers.Single(u => u.Role == AppRole.DrUser).Email, IsLead = true });
+        // Full Access reaches every DR, so this matters only while an Admin has made that role DR only.
+        tornado.Users.Add(new DisasterResponseUser { UserEmail = SampleUsers.Single(u => u.Role == AppRole.FullAccess).Email });
         db.DisasterResponses.AddRange(tornado, wildfire, flood);
         await db.SaveChangesAsync(ct);
 

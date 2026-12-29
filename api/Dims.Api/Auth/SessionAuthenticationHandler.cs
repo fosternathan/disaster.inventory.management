@@ -48,6 +48,7 @@ public sealed class SessionAuthenticationHandler(
             new Claim("preferred_username", user.Email),
             new Claim(EntraAuth.AppRoleClaim, user.Role.ToString()),
         ], SchemeName);
+        await EntraAuth.AddDrOnlyRolesAsync(identity, db, Context.RequestAborted);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 }

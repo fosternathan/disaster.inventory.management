@@ -1522,6 +1522,9 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("DrOnly")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsBuiltIn")
                         .HasColumnType("bit");
 

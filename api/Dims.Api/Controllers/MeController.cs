@@ -15,14 +15,15 @@ namespace Dims.Api.Controllers;
 public class MeController(ICurrentUserService currentUser, IDrAccessScope scope, IApplicationDbContext db) : ControllerBase
 {
     /// <summary>DisplayName is the name on the account (Entra or the Users page), falling back to the email.</summary>
-    public record MeDto(string UserName, string DisplayName, string Role, string ActualRole);
+    public record MeDto(string UserName, string DisplayName, string Role, string ActualRole, List<string> DrOnlyRoles);
 
     [HttpGet]
     public MeDto Get() => new(
         currentUser.UserName,
         User.FindFirst("name")?.Value ?? currentUser.UserName,
         currentUser.Role.ToString(),
-        User.FindFirst(EntraAuth.AppRoleClaim)?.Value ?? currentUser.Role.ToString());
+        User.FindFirst(EntraAuth.AppRoleClaim)?.Value ?? currentUser.Role.ToString(),
+        User.FindAll(EntraAuth.DrOnlyRoleClaim).Select(c => c.Value).ToList());
 
     public record MyScreensDto(List<string> Hidden);
 

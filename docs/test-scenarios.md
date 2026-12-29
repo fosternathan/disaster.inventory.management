@@ -10,7 +10,7 @@ A new feature adds its scenarios here **and** to the seed, in the same change, w
 
 | DR | Status | Purpose |
 |---|---|---|
-| `466-22` Tornado | Open | The full equipment lifecycle. The sample DR user (`dr.user@example.org`) is assigned only to this one. The sample Logistics Fulfillment user (`logistics@example.org`) sees every DR. |
+| `466-22` Tornado | Open | The full equipment lifecycle. The sample DR user (`dr.user@example.org`) is assigned only to this one, and so is the sample Full Access user (which matters only while that role is DR only). The sample Logistics Fulfillment user (`logistics@example.org`) sees every DR. |
 | `512-27` Wildfire | Open | Minimal equipment; proves the same item number can exist in two DRs, receives a transferred item, has hotel, vehicle and SitRep. Nobody is assigned. |
 | `301-26` Flood | Closed | Finished history: everything issued, returned and sent back to the vendor. |
 | `991-27`, `992-27`... | Open | Training DRs (see scenario 18). |
@@ -225,6 +225,8 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 210 | A DR user sees only their own DR's tiles and no SitRep tiles; a closed DR is off the dashboard, and its SitRep tiles show only what it still has | `StockTileTests` |
 | 211 | Each warehouse has the dashboard tiles too, for what is in stock there, seen only by Admin, Full Access and Logistics Fulfillment | `StockTileTests`, `Overview.test.tsx`, `home.spec.ts` |
 | 212 | A DR user sees only their DR, with its name in the header in place of the dropdown; one on several DRs keeps the dropdown; an Admin acting as a DR user is held to the last DR chosen | `CurrentDrContext.test.tsx`, `AppRoutes.test.tsx`, `Overview.test.tsx`, `home.spec.ts` |
+| 213 | Full Access or Viewer made DR only reaches only the DRs the person is on, from the next request, and none of the center's work | `DrOnlyRoleTests`, `home.spec.ts` |
+| 214 | An Admin switches DR only on a role, with a warning when people hold it; it is fixed on for DR User and refused for Admin and Logistics | `DrOnlyRoleTests`, `RolesManager.test.tsx`, `DisasterResponseUsersPanel.test.tsx`, `home.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

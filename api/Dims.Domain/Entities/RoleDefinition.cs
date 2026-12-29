@@ -22,6 +22,12 @@ public class RoleDefinition : AuditableEntity
     /// </summary>
     public bool WarehouseAccess { get; set; }
 
+    /// <summary>
+    /// Whether people in this role reach only the Disaster Responses they are on. Always so for the DR user, never for the Administrator or
+    /// Logistics Fulfillment, whose work is every Disaster Response; an administrator switches it for the others.
+    /// </summary>
+    public bool DrOnly { get; set; }
+
     public List<RoleScreenAccess> ScreenAccess { get; set; } = [];
 }
 

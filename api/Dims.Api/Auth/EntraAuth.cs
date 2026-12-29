@@ -16,6 +16,18 @@ public static class EntraAuth
     /// <summary>Claim added by <see cref="AppRoleClaimsTransformation"/> (or by a session) holding the resolved <see cref="AppRole"/>.</summary>
     public const string AppRoleClaim = "dims_role";
 
+    /// <summary>Claims holding the names of the roles an Admin has made DR only, one each, read from the database on every request.</summary>
+    public const string DrOnlyRoleClaim = "dims_dr_only_role";
+
+    /// <summary>
+    /// Adds <see cref="DrOnlyRoleClaim"/>s. All of them rather than only the person's own, because an Admin can act as another role.
+    /// </summary>
+    public static async Task AddDrOnlyRolesAsync(ClaimsIdentity identity, IApplicationDbContext db, CancellationToken ct = default)
+    {
+        foreach (var name in await db.RoleDefinitions.AsNoTracking().Where(r => r.DrOnly).Select(r => r.Name).ToListAsync(ct))
+            identity.AddClaim(new Claim(DrOnlyRoleClaim, name));
+    }
+
     /// <summary>The scheme name the Entra ID bearer tokens are read with (set up by Microsoft.Identity.Web).</summary>
     public const string EntraScheme = "Bearer";
 
@@ -84,7 +96,11 @@ public class AppRoleClaimsTransformation(IApplicationDbContext db) : IClaimsTran
             : await db.AppUsers.AsNoTracking().Where(u => emails.Contains(u.Email)).ToListAsync();
 
         var role = Resolve(principal, users);
-        if (role is not null) identity.AddClaim(new Claim(EntraAuth.AppRoleClaim, role.Value.ToString()));
+        if (role is not null)
+        {
+            identity.AddClaim(new Claim(EntraAuth.AppRoleClaim, role.Value.ToString()));
+            await EntraAuth.AddDrOnlyRolesAsync(identity, db);
+        }
         return principal;
     }
 
@@ -160,6 +176,15 @@ public class ClaimsCurrentUserService : ICurrentUserService
     }
 
     public bool ActualAdmin => ActualRole == AppRole.Admin;
+
+    public bool DrOnly
+    {
+        get
+        {
+            var role = Role;
+            return role == AppRole.DrUser || (role != AppRole.Admin && _accessor.HttpContext?.User?.HasClaim(EntraAuth.DrOnlyRoleClaim, role.ToString()) == true);
+        }
+    }
 
     public static string? EmailOf(ClaimsPrincipal p) =>
         p.FindFirstValue("preferred_username") ?? p.FindFirstValue(ClaimTypes.Email) ?? p.FindFirstValue("email") ?? p.FindFirstValue(ClaimTypes.Upn);

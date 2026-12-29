@@ -43,6 +43,9 @@ export function RoleDialog({ editing, screens, open, onOpenChange, isSubmitting,
   const [description, setDescription] = useState(editing?.description ?? '');
   const [access, setAccess] = useState<RoleAccess>(() => editing?.access ?? Object.fromEntries(screens.map((s) => [s.key, 'None'])));
   const [warehouseAccess, setWarehouseAccess] = useState(editing?.warehouseAccess ?? false);
+  const [drOnly, setDrOnly] = useState(editing?.drOnly ?? false);
+  // The DR user is DR only by definition, and Logistics Fulfillment works every DR.
+  const drOnlySwitchable = !protectedRole && editing?.name !== 'DrUser' && editing?.name !== 'Logistics';
   const warehouseSwitchable = editing?.name === 'Logistics';
   // A built-in role keeps its name.
   const nameLocked = !!editing?.isBuiltIn;
@@ -70,6 +73,16 @@ export function RoleDialog({ editing, screens, open, onOpenChange, isSubmitting,
             <Field label="Description">
               <Input value={description} disabled={protectedRole} maxLength={500} onChange={(_, d) => setDescription(d.value)} />
             </Field>
+            {editing?.name !== 'Logistics' && !protectedRole && (
+              <Field hint={editing?.name === 'DrUser' ? 'The DR User role is always limited to its own Disaster Responses.' : 'They see only the Disaster Responses they are on, and no warehouses or outside places. Put people on a DR from its Users tab; someone on none sees nothing.'}>
+                <Switch label="DR only" checked={drOnly} disabled={!drOnlySwitchable} onChange={(_, d) => setDrOnly(d.checked)} />
+              </Field>
+            )}
+            {editing && drOnlySwitchable && drOnly && !editing.drOnly && editing.peopleCount > 0 && (
+              <MessageBar intent="warning">
+                <MessageBarBody>{`${editing.peopleCount} ${editing.peopleCount === 1 ? 'person has' : 'people have'} this role now. When you save, they lose every Disaster Response they are not on.`}</MessageBarBody>
+              </MessageBar>
+            )}
             {(warehouseSwitchable || protectedRole) && (
               <div>
                 <Text weight="semibold">Features</Text>
@@ -112,7 +125,7 @@ export function RoleDialog({ editing, screens, open, onOpenChange, isSubmitting,
               <Button
                 appearance="primary"
                 disabled={!canSave}
-                onClick={() => onSave({ name: name.trim(), description: description.trim(), access, ...(warehouseSwitchable && { warehouseAccess }) })}
+                onClick={() => onSave({ name: name.trim(), description: description.trim(), access, ...(warehouseSwitchable && { warehouseAccess }), ...(drOnlySwitchable && { drOnly }) })}
               >
                 {editing ? 'Save' : 'Add Role'}
               </Button>
@@ -179,6 +192,7 @@ export function RolesManager() {
     { accessorKey: 'name', header: 'Role', size: 180 },
     { id: 'type', accessorFn: (r) => (r.isProtected ? 'Protected' : r.isBuiltIn ? 'Built-in' : 'Added'), header: 'Type', size: 110 },
     { accessorKey: 'peopleCount', header: 'People', size: 90 },
+    { id: 'reach', accessorFn: (r) => (r.drOnly ? 'Their DRs only' : 'Every DR'), header: 'Disaster Responses', size: 160 },
     { accessorKey: 'description', header: 'Description', size: 360 },
   ], [deleteRole]);
 
@@ -242,7 +256,7 @@ export function RolesManager() {
           initialSorting={[{ id: 'name', desc: false }]}
           gridId="roles"
           exportFileName="roles.csv"
-          columnOrder={['actions', 'name', 'type', 'peopleCount', 'description']}
+          columnOrder={['actions', 'name', 'type', 'peopleCount', 'reach', 'description']}
         />
       )}
 

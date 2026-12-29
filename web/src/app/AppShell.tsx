@@ -56,7 +56,7 @@ import {
   PersonAddRegular,
 } from '@fluentui/react-icons';
 import { useAuth, type Role } from '../auth/AuthContext';
-import { isEquipmentOnlyRole } from '../auth/roles';
+import { isCenterRole, isEquipmentOnlyRole } from '../auth/roles';
 import { useIsMobile } from './useIsMobile';
 import { getAppTheme, type ThemePreference } from './theme';
 import { avatarInitials } from './accountInitials';
@@ -546,7 +546,7 @@ export function AppShell() {
           )}
           {(isEquipmentOnlyRole(user.role) ? scopedNav(user.role) : navGroups).map((group) => {
             const items = group.items.filter(
-              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || user.role !== 'Viewer') && canSee(item.to),
+              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || isCenterRole(user)) && (item.to !== '/vendor-returns' || !user.drOnly) && canSee(item.to),
             );
             if (items.length === 0) return null;
             return (

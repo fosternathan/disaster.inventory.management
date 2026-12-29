@@ -54,7 +54,7 @@ public static class RoleSeeder
         var added = 0;
         foreach (var (name, description, access) in BuiltInDefinitions().Where(d => !existing.Contains(d.Name)))
         {
-            var role = new RoleDefinition { Name = name, Description = description, IsBuiltIn = true, WarehouseAccess = name is BuiltInRoles.Admin or BuiltInRoles.Logistics };
+            var role = new RoleDefinition { Name = name, Description = description, IsBuiltIn = true, WarehouseAccess = name is BuiltInRoles.Admin or BuiltInRoles.Logistics, DrOnly = name == BuiltInRoles.DrUser };
             foreach (var screen in Screens.All)
                 role.ScreenAccess.Add(new RoleScreenAccess
                 {

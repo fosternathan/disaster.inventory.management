@@ -176,3 +176,40 @@ test('unticking a permission refuses it for that role only', async ({ request })
   }
   expect((await api(request, 'FullAccess').get(path)).status()).toBe(200);
 });
+
+// Scenarios 213 and 214: Full Access made DR only is held to its DR, at the API and on the screens.
+test('a role made DR only reaches only its own DR', async ({ page, request }) => {
+  const roles = (await (await api(request).get('/roles')).json()) as { id: number; name: string }[];
+  const full = roles.find((r) => r.name === 'FullAccess')!;
+  const set = async (drOnly: boolean) => expect((await api(request).put(`/roles/${full.id}`, { drOnly })).status()).toBe(200);
+  const reach = async () => ((await (await api(request, 'FullAccess').get('/disaster-responses')).json()) as { drNumber: string }[]).map((d) => d.drNumber);
+  const all = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+  const other = all.find((d) => d.drNumber === '512-27')!.id;
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await actAs(page, 'Admin');
+  await page.goto('/users');
+  await page.getByRole('tab', { name: 'Roles' }).click();
+  await page.getByRole('button', { name: 'Edit FullAccess' }).click();
+  await page.getByRole('switch', { name: 'DR only' }).click();
+  await page.screenshot({ path: 'test-results/dr-only-role.png' });
+  try {
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('FullAccess was saved.')).toBeVisible();
+    expect(await reach()).toEqual(['466-22']);
+    expect((await api(request, 'FullAccess').get(`/disaster-responses/${other}/inventory`)).status()).toBe(404);
+    expect((await api(request, 'FullAccess').get('/missing-stock')).status()).toBe(403);
+
+    const theirs = await page.context().browser()!.newPage();
+    await actAs(theirs, 'FullAccess');
+    await theirs.goto('/');
+    await expect(theirs.getByRole('group', { name: 'Disaster Response', exact: true })).toContainText('466-22');
+    await expect(theirs.getByRole('combobox')).toHaveCount(0);
+    await expect(theirs.getByRole('link', { name: 'Staff' })).toBeVisible(); // still Full Access otherwise
+    await expect(theirs.getByRole('link', { name: 'Outside Places' })).toHaveCount(0);
+    await theirs.close();
+  } finally {
+    await set(false);
+  }
+  expect((await reach()).length).toBeGreaterThan(1);
+});

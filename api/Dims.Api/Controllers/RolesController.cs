@@ -20,12 +20,12 @@ namespace Dims.Api.Controllers;
 public class RolesController(IApplicationDbContext db, ICurrentUserService currentUser, SecurityEventLog securityLog) : ControllerBase
 {
     public record RoleDto(int Id, string Name, string Description, bool IsBuiltIn, bool IsProtected, int PeopleCount,
-        IReadOnlyDictionary<string, string> Access, bool WarehouseAccess = false);
+        IReadOnlyDictionary<string, string> Access, bool WarehouseAccess = false, bool DrOnly = false);
 
     public record ScreenDto(string Key, string Name);
 
     /// <summary>Name, description and access. A null field is left as it is; a null access map leaves every screen as it is.</summary>
-    public record SaveRoleDto(string? Name, string? Description, Dictionary<string, string>? Access, bool? WarehouseAccess = null);
+    public record SaveRoleDto(string? Name, string? Description, Dictionary<string, string>? Access, bool? WarehouseAccess = null, bool? DrOnly = null);
 
     private const int MaxNameLength = 50;
     private const int MaxDescriptionLength = 500;
@@ -56,7 +56,7 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
         if (dto.WarehouseAccess == true) return BadRequest(WarehouseOnlyLogisticsMessage);
         if (await db.RoleDefinitions.AnyAsync(r => r.Name.ToLower() == name.ToLower(), ct)) return Conflict($"A role named {name} already exists.");
 
-        var role = new RoleDefinition { Name = name, Description = (dto.Description ?? string.Empty).Trim(), IsBuiltIn = false };
+        var role = new RoleDefinition { Name = name, Description = (dto.Description ?? string.Empty).Trim(), IsBuiltIn = false, DrOnly = dto.DrOnly ?? false };
         foreach (var screen in Screens.All)
             role.ScreenAccess.Add(new RoleScreenAccess
             {
@@ -93,10 +93,14 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
 
         if (dto.WarehouseAccess == true && role.Name != BuiltInRoles.Logistics) return BadRequest(WarehouseOnlyLogisticsMessage);
 
+        if (dto.DrOnly == true && role.Name == BuiltInRoles.Logistics) return BadRequest("Logistics Fulfillment works every Disaster Response, so it cannot be DR only.");
+        if (dto.DrOnly == false && role.Name == BuiltInRoles.DrUser) return BadRequest("The DR User role is always DR only.");
+
         var before = Describe(role);
         if (!role.IsBuiltIn && name is not null) role.Name = name;
         if (dto.Description is not null) role.Description = dto.Description.Trim();
         if (dto.WarehouseAccess is { } warehouse) role.WarehouseAccess = warehouse;
+        if (dto.DrOnly is { } drOnly) role.DrOnly = drOnly;
         if (dto.Access is not null)
         {
             // Change the existing rows rather than replacing them, so the unique (role, screen) index is never briefly duplicated.
@@ -166,7 +170,7 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
     }
 
     private static string Describe(RoleDefinition role) =>
-        $"{role.Name} [" + string.Join(", ", Screens.All.Select(s => $"{s.Key}={role.ScreenAccess.FirstOrDefault(a => a.ScreenKey == s.Key)?.Access ?? AccessLevels.None}")) + $", warehouse={role.WarehouseAccess}]";
+        $"{role.Name} [" + string.Join(", ", Screens.All.Select(s => $"{s.Key}={role.ScreenAccess.FirstOrDefault(a => a.ScreenKey == s.Key)?.Access ?? AccessLevels.None}")) + $", warehouse={role.WarehouseAccess}, drOnly={role.DrOnly}]";
 
     private RoleDto ToDto(RoleDefinition role)
     {
@@ -174,7 +178,7 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
         var people = holders is null ? 0 : db.AppUsers.Count(u => u.Role == holders.Value);
         var access = Screens.All.ToDictionary(s => s.Key,
             s => role.ScreenAccess.FirstOrDefault(a => a.ScreenKey == s.Key)?.Access ?? AccessLevels.None);
-        return new RoleDto(role.Id, role.Name, role.Description, role.IsBuiltIn, IsAdministrator(role), people, access, IsAdministrator(role) || role.WarehouseAccess);
+        return new RoleDto(role.Id, role.Name, role.Description, role.IsBuiltIn, IsAdministrator(role), people, access, IsAdministrator(role) || role.WarehouseAccess, role.DrOnly || role.Name == BuiltInRoles.DrUser);
     }
 
     private string? ClientIp() => HttpContext?.Connection.RemoteIpAddress?.ToString();

@@ -227,6 +227,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 212 | A DR user sees only their DR, with its name in the header in place of the dropdown; one on several DRs keeps the dropdown; an Admin acting as a DR user is held to the last DR chosen | `CurrentDrContext.test.tsx`, `AppRoutes.test.tsx`, `Overview.test.tsx`, `home.spec.ts` |
 | 213 | Full Access or Viewer made DR only reaches only the DRs the person is on, from the next request, and none of the center's work | `DrOnlyRoleTests`, `home.spec.ts` |
 | 214 | An Admin switches DR only on a role, with a warning when people hold it; it is fixed on for DR User and refused for Admin and Logistics | `DrOnlyRoleTests`, `RolesManager.test.tsx`, `DisasterResponseUsersPanel.test.tsx`, `home.spec.ts` |
+| 215 | The tile settings and the logo each have their own page, opened from a line in the settings grid that says what is set; Admin only | `AppSettingsCard.test.tsx`, `home.spec.ts`, `branding.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

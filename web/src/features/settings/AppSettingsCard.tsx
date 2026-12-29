@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Body1Strong,
   Button,
@@ -19,24 +20,34 @@ import {
   tokens,
   Tooltip,
 } from '@fluentui/react-components';
-import { EditRegular, SearchRegular } from '@fluentui/react-icons';
+import { ChevronRightRegular, EditRegular, SearchRegular } from '@fluentui/react-icons';
 import { useAppSettings, useUpdateAppSetting } from './settings.api';
 import { getErrorMessage } from '../../api/errors';
 import type { AppSetting } from '../../api/types';
+import { useItemGroupTiles } from '../stock-tiles/stockTiles.api';
+import { useBranding } from './branding.api';
 
 /**
  * Admin key/value application settings: search the grid, click a row's edit icon, and the
  * setting opens in an editor below the grid where it can be saved or cancelled.
  * Add new settings server-side in AppSettingKeys — they show up here automatically.
+ * Settings with a page of their own (SettingPages) have a line here that opens it.
  */
 /** The name column wraps long names onto extra lines instead of running into the value column. */
-const NAME_CELL_STYLE = { width: 240, minWidth: 0, overflow: 'hidden', whiteSpace: 'normal', overflowWrap: 'anywhere' } as const;
+const NAME_WIDTH = 'min(240px, 38vw)';
+const NAME_CELL_STYLE = { width: NAME_WIDTH, minWidth: 0, overflow: 'hidden', whiteSpace: 'normal', overflowWrap: 'anywhere' } as const;
+
+/** A line of the grid: a value edited below it, or a setting that opens its own page. */
+type Row = { label: string; value: string; setting: AppSetting } | { label: string; value: string; to: string };
 
 const settingLabel = (s: AppSetting) => s.displayName?.trim() || s.key;
 
 export function AppSettingsCard() {
   const { data, isLoading, isError } = useAppSettings();
   const update = useUpdateAppSetting();
+  const navigate = useNavigate();
+  const groups = useItemGroupTiles().data;
+  const branding = useBranding().data;
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
@@ -45,9 +56,13 @@ export function AppSettingsCard() {
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!data) return [];
-    const all = [...data].sort((a, b) => settingLabel(a).localeCompare(settingLabel(b), undefined, { sensitivity: 'base' }));
-    return term ? all.filter((s) => `${s.key} ${settingLabel(s)} ${s.value}`.toLowerCase().includes(term)) : all;
-  }, [data, search]);
+    const all: Row[] = [
+      ...data.map((setting) => ({ label: settingLabel(setting), value: setting.value, setting })),
+      { label: 'Dashboard and SitRep tiles', to: '/settings/tiles', value: groups ? `${groups.filter((g) => g.showOnDashboard).length} on the dashboard, ${groups.filter((g) => g.showOnSitrep).length} on the SitRep` : '' },
+      { label: 'Header logo', to: '/settings/logo', value: branding ? (branding.logoDataUrl ? 'Your own logo' : 'The default logo') : '' },
+    ].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+    return term ? all.filter((r) => `${'setting' in r ? r.setting.key : ''} ${r.label} ${r.value}`.toLowerCase().includes(term)) : all;
+  }, [data, search, groups, branding]);
 
   const editing = data?.find((s) => s.id === editingId) ?? null;
 
@@ -62,7 +77,7 @@ export function AppSettingsCard() {
   };
 
   return (
-    <Card>
+    <Card style={{ marginBottom: tokens.spacingVerticalL }}>
       <CardHeader header={<Body1Strong>Application Settings</Body1Strong>} />
       <div style={{ padding: '0 16px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Input
@@ -85,27 +100,33 @@ export function AppSettingsCard() {
             <TableHeader>
               <TableRow>
                 <TableHeaderCell style={{ width: 40, minWidth: 40, maxWidth: 40 }} aria-label="Actions" />
-                <TableHeaderCell style={{ width: 240 }}>Setting</TableHeaderCell>
+                <TableHeaderCell style={{ width: NAME_WIDTH }}>Setting</TableHeaderCell>
                 <TableHeaderCell>Value</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((setting) => (
+              {rows.map((row) => (
                 <TableRow
-                  key={setting.id}
-                  style={setting.id === editingId ? { backgroundColor: tokens.colorNeutralBackground1Selected } : undefined}
+                  key={'to' in row ? row.to : row.setting.id}
+                  style={'setting' in row && row.setting.id === editingId ? { backgroundColor: tokens.colorNeutralBackground1Selected } : undefined}
                 >
                   <TableCell style={{ width: 40, minWidth: 40, maxWidth: 40 }}>
-                    <Tooltip content={`Edit ${setting.key}`} relationship="label">
-                      <Button appearance="subtle" size="small" icon={<EditRegular />} onClick={() => startEditing(setting)} />
-                    </Tooltip>
+                    {'to' in row ? (
+                      <Tooltip content={`Open ${row.label}`} relationship="label">
+                        <Button appearance="subtle" size="small" icon={<ChevronRightRegular />} onClick={() => navigate(row.to, { state: { fromLabel: 'Settings' } })} />
+                      </Tooltip>
+                    ) : (
+                      <Tooltip content={`Edit ${row.setting.key}`} relationship="label">
+                        <Button appearance="subtle" size="small" icon={<EditRegular />} onClick={() => startEditing(row.setting)} />
+                      </Tooltip>
+                    )}
                   </TableCell>
-                  <TableCell style={NAME_CELL_STYLE} title={setting.description ?? undefined}>
-                    {settingLabel(setting)}
+                  <TableCell style={NAME_CELL_STYLE} title={'setting' in row ? row.setting.description ?? undefined : undefined}>
+                    {row.label}
                   </TableCell>
                   <TableCell style={{ minWidth: 0, overflow: 'hidden' }}>
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={setting.value}>
-                      {setting.value || <Caption1>(not set)</Caption1>}
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'to' in row ? 'normal' : 'nowrap' }} title={row.value}>
+                      {row.value || <Caption1>(not set)</Caption1>}
                     </span>
                   </TableCell>
                 </TableRow>

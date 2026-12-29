@@ -442,7 +442,8 @@ export function AppShell() {
                 if (d.optionValue === 'all') currentDr.selectAll();
                 else if (d.optionValue) currentDr.select(Number(d.optionValue));
               }}
-              style={{ minWidth: isMobile ? 140 : 240 }}
+              style={isMobile ? { minWidth: 0, width: 118 } : { minWidth: 240 }}
+              input={isMobile ? { style: { width: '100%', minWidth: 0, textOverflow: 'ellipsis' } } : undefined}
             >
               {currentDr.canViewAll && <Option value="all" text={say('All DRs')}>{say('All DRs')}</Option>}
               {currentDr.options.map((o) => (

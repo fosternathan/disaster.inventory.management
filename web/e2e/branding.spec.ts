@@ -14,3 +14,18 @@ test('the header shows the inventory logo and the app icons load', async ({ page
     expect(response.headers()['content-type'], path).toContain(type);
   }
 });
+
+// Scenario 215
+test('the logo has its own page, opened from the settings grid', async ({ page }) => {
+  await actAs(page, 'Admin');
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Open Header logo' }).click();
+  await expect(page).toHaveURL(/settings\/logo$/);
+  await expect(page.getByRole('button', { name: 'Upload logo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click(); // the way back
+  await expect(page.getByRole('table', { name: 'Application settings' })).toBeVisible();
+
+  await actAs(page, 'FullAccess');
+  await page.goto('/settings/logo');
+  await expect(page.getByRole('button', { name: 'Upload logo' })).toHaveCount(0);
+});

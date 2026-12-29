@@ -3,9 +3,8 @@ import { SettingsColor } from '@fluentui/react-icons';
 import { PageHeader } from '../../components/PageHeader';
 import { useAuth } from '../../auth/AuthContext';
 import { AppSettingsCard } from './AppSettingsCard';
-import { HeaderLogoCard } from './HeaderLogoCard';
 import { CustomizeCard } from './CustomizeCard';
-import { StockTilesCard } from '../stock-tiles/StockTilesCard';
+
 export function SettingsPage() {
   const { isAdmin } = useAuth();
 
@@ -27,10 +26,8 @@ export function SettingsPage() {
     <div>
       <PageHeader title="Settings" icon={<SettingsColor />} />
       <div style={{ width: '100%' }}>
-        <HeaderLogoCard />
-        <StockTilesCard />
-        <CustomizeCard />
         <AppSettingsCard />
+        <CustomizeCard />
       </div>
     </div>
   );

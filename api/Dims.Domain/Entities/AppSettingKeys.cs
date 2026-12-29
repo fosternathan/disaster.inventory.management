@@ -17,6 +17,9 @@ public static class AppSettingKeys
     public const string HeaderLogo = "HeaderLogo";
     /// <summary>This installation's own names and color, as JSON (managed on the Settings page).</summary>
     public const string Customization = "Customization";
+    /// <summary>"true" when hotels are also read from Disaster Lodging Management, and the address of its API. Both have their own card on the Settings page.</summary>
+    public const string LodgingHotelsEnabled = "LodgingHotelsEnabled";
+    public const string LodgingApiUrl = "LodgingApiUrl";
 
     public static readonly IReadOnlyList<(string Key, string DisplayName, string Description)> Known =
     [

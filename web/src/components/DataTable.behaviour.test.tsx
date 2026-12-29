@@ -88,6 +88,69 @@ describe('DataTable behaviour', () => {
     expect(onRowReorder).not.toHaveBeenCalled()
   })
 
+  describe('when the page redraws, with its columns built again', () => {
+    const onOpen = vi.fn()
+    function Page({ data = ITEMS, note = 'first' }: { data?: Item[]; note?: string }) {
+      return <Table data={data} columns={[...COLUMNS, { id: 'actions', header: '', cell: ({ row }) => <button aria-label={`Open ${row.original.name}`} onClick={() => onOpen(note)}>{note}</button> }]} />
+    }
+
+    it('keeps the buttons in its rows, so the focus and a click under way are not lost', () => {
+      onOpen.mockClear()
+      const { rerender } = render(<Page />)
+      const button = screen.getByRole('button', { name: 'Open Beth' })
+      button.focus()
+      fireEvent.mouseDown(button)
+
+      rerender(<Page />)
+
+      expect(button).toBeInTheDocument()
+      expect(button).toHaveFocus()
+      fireEvent.mouseUp(button)
+      fireEvent.click(button)
+      expect(onOpen).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows what the page and the data now say, and acts on it', async () => {
+      const user = userEvent.setup()
+      onOpen.mockClear()
+      const { rerender } = render(<Page />)
+
+      rerender(<Page note="second" data={[{ ...ITEMS[0], name: 'Bethany' }, ITEMS[1]]} />)
+
+      expect(screen.queryByRole('button', { name: 'Open Cara' })).toBeNull()
+      const button = screen.getByRole('button', { name: 'Open Bethany' })
+      expect(button).toHaveTextContent('second')
+      await user.click(button)
+      expect(onOpen).toHaveBeenCalledWith('second')
+    })
+  })
+
+  it('keeps each button with its own row when the rows are sorted, and updates one that shows what is open', async () => {
+    const user = userEvent.setup()
+    const opened = vi.fn()
+    type Node = Item & { inside?: Node[] }
+    const nodes: Node[] = [{ ...ITEMS[0], inside: [{ id: 9, name: 'Inner', city: 'Tampa' }] }, ITEMS[1]]
+    const columns: ColumnDef<Node>[] = [
+      { id: 'name', accessorKey: 'name', header: 'Name' },
+      {
+        id: 'actions', header: '',
+        cell: ({ row }) => <><button onClick={() => opened(row.original.id)}>{`Open ${row.original.name}`}</button>{row.getCanExpand() && <button aria-expanded={row.getIsExpanded()} onClick={row.getToggleExpandedHandler()}>Inside</button>}</>,
+      },
+    ]
+    render(<FluentProvider theme={webLightTheme}><DataTable columns={columns} data={nodes} getRowId={(i) => String(i.id)} getSubRows={(n) => n.inside} initialSorting={[]} exportFileName="n.csv" /></FluentProvider>)
+    expect(screen.getByRole('button', { name: 'Inside' })).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Inside' }))
+    expect(screen.getByRole('button', { name: 'Inside' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: 'Open Inner' })).toBeNull()
+
+    await user.click(screen.getByRole('columnheader', { name: /Name/ }))
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(within(rows[0]).getByRole('button', { name: 'Open Alex' })).toBeInTheDocument()
+    await user.click(within(rows[0]).getByRole('button', { name: 'Open Alex' }))
+    expect(opened).toHaveBeenCalledWith(2)
+  })
+
   it('does not make rows draggable without a reorder handler', () => {
     render(<Table />)
 

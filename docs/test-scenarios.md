@@ -228,6 +228,17 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 215 | The tile settings, the logo, and the names and color each have their own page, opened from a line in the settings grid that says what is set; Admin only | `AppSettingsCard.test.tsx`, `home.spec.ts`, `branding.spec.ts` |
 | 217 | A DR's dashboard and SitRep numbers leave out equipment on its way or received back at the warehouse, and a kind the DR has never had gets no dashboard tile; one that ran out keeps it (sample: radio `RAD-0001` went back, satellites were never there) | `StockTileTests`, `SqlServerTests`, `home.spec.ts` |
 | 218 | Equipment the warehouse has received back is not in its old DR's inventory or reports; Admin and Logistics find it under All DRs as "Warehouse", and the center can still issue it (sample: radio `RAD-0001`) | `AllDrsTests`, `ReportTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 220 | An Admin turns on hotels from Lodging Management with an https address; others cannot see or change it | `LodgingHotelsTests`, `LodgingCard.test.tsx`, `lodging.spec.ts` |
+| 221 | Test connection says whether Lodging accepted this app's key, or why not, and never shows the key | `LodgingHotelsTests`, `LodgingCard.test.tsx`, `lodging.spec.ts` |
+| 222 | The Hotel list offers the DR's hotels from Lodging, without the ones already here. Sample data: Holiday Inn Express on `466-22` came from Lodging | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |
+| 223 | Picking one copies it onto the DR once; a typed-in hotel with the same name and city is used as it is | `LodgingHotelsTests`, `SqlServerTests`, `staffing.test.tsx`, `lodging.spec.ts` |
+| 224 | A hotel that is not on this DR in Lodging, or cannot be read, is refused and nothing is saved | `LodgingHotelsTests` |
+| 225 | When Lodging is down, slow or does not know the DR, its own hotels are still offered with a message | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |
+| 226 | Switched off, Lodging is never called; nobody reads hotels for a DR they may not use | `LodgingHotelsTests` |
+| 227 | While Lodging is on, only an Admin adds or changes a hotel; others still pick one for a person | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |
+| 228 | An item scanned before the list of what can go in a case has loaded is checked once it has, not refused | `wizards.test.tsx` |
+| 229 | A click or the keyboard focus on a button in a grid's row survives the page redrawing | `DataTable.behaviour.test.tsx` |
+| 230 | Equipment looked for in Return equipment before what is out has loaded is checked once it has, not reported as not out | `IssueReturnPage.test.tsx` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

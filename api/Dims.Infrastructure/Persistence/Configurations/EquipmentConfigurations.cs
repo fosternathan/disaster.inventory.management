@@ -263,6 +263,9 @@ public class HotelConfiguration : IEntityTypeConfiguration<Hotel>
     public void Configure(EntityTypeBuilder<Hotel> b)
     {
         b.ToTable("Hotels"); b.Audited();
+        // One copy of a Lodging hotel on each DR, even when two people pick it at once.
+        b.HasIndex(e => new { e.DisasterResponseId, e.LodgingHotelId }).IsUnique().HasFilter("[LodgingHotelId] IS NOT NULL");
+        b.HasIndex(e => e.DisasterResponseId);
         b.Property(e => e.Name).HasMaxLength(200).IsRequired();
         b.Property(e => e.AddressLine1).HasMaxLength(255);
         b.Property(e => e.City).HasMaxLength(100);

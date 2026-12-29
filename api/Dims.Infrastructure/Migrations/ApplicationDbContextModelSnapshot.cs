@@ -641,6 +641,9 @@ namespace Dims.Infrastructure.Migrations
                     b.Property<int>("DisasterResponseId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("LodgingHotelId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("ModifiedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -667,6 +670,10 @@ namespace Dims.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DisasterResponseId");
+
+                    b.HasIndex("DisasterResponseId", "LodgingHotelId")
+                        .IsUnique()
+                        .HasFilter("[LodgingHotelId] IS NOT NULL");
 
                     b.ToTable("Hotels", (string)null);
                 });

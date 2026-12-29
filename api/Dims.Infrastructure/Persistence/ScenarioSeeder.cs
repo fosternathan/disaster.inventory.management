@@ -418,7 +418,7 @@ public static class ScenarioSeeder
         // Hotels, vehicles and SitReps
         c.Db.Hotels.AddRange(
             new Hotel { DisasterResponse = c.Dr, Name = "Comfort Inn Suites", AddressLine1 = "123 Main Street", City = "Mayfield", State = "KY", Phone = "555-0111" },
-            new Hotel { DisasterResponse = c.Dr, Name = "Holiday Inn Express", AddressLine1 = "456 Broadway", City = "Paducah", State = "KY", Phone = "555-0112" });
+            new Hotel { DisasterResponse = c.Dr, Name = "Holiday Inn Express", AddressLine1 = "456 Broadway", City = "Paducah", State = "KY", Phone = "555-0112", LodgingHotelId = 9001 });
         c.Db.Vehicles.AddRange(
             new Vehicle { DisasterResponse = c.Dr, Make = "Ford", Model = "Transit", ColorCode = "White", PlateNumber = "ORG-1234", PlateState = "KY", KeyNumber = "12", HasGasCard = true, IsRedCross = true },
             new Vehicle { DisasterResponse = c.Dr, Make = "Toyota", Model = "Camry", ColorCode = "Silver", PlateNumber = "RNT-5678", PlateState = "TN", KeyNumber = "7", RentalLocation = "Paducah airport" });

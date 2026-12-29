@@ -221,5 +221,18 @@ public class SqlServerTests(SqlServerFixture sql)
     }
 
     private static int CatalogCount() => Dims.Domain.Entities.CatalogDefaults.ItemTypes.Count;
-}
 
+    // Scenario 223 in docs/test-scenarios.md.
+    [Fact]
+    public async Task A_Lodging_hotel_is_on_a_DR_once_while_typed_in_ones_are_not_limited()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        var dr = Seed.DisasterResponse(db).Id;
+        Dims.Domain.Entities.Hotel Hotel(int? lodging) => new() { DisasterResponseId = dr, Name = "Lakeside Lodge", LodgingHotelId = lodging };
+        db.Hotels.AddRange(Hotel(null), Hotel(null), Hotel(51));
+        await db.SaveChangesAsync();
+
+        db.Hotels.Add(Hotel(51));
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+}

@@ -34,3 +34,10 @@ public record UpsertReportDto(string DisplayName, string EmbedUrl, string? Icon,
 
 /// <summary>Report ids in their new display order.</summary>
 public record ReorderReportsDto(List<int> Ids);
+
+/// <summary>Reading hotels from Disaster Lodging Management. <paramref name="KeySet"/> says only that this server has a key, never what it is.</summary>
+public record LodgingSettingsDto(bool Enabled, string ApiUrl, bool KeySet);
+
+public record UpdateLodgingSettingsDto(bool Enabled, string? ApiUrl);
+
+public record LodgingTestDto(bool Ok, string Message);

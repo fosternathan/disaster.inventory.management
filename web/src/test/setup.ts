@@ -8,6 +8,16 @@ afterEach(() => sessionStorage.clear())
 // findBy*/waitFor default to 1s, which Fluent dialogs and dropdowns exceed when every test file runs in parallel.
 configure({ asyncUtilTimeout: 10000 })
 
+// A quarter of a second after a dialog opens, Fluent's focus manager (tabster) marks everything but the active dialog aria-hidden. In jsdom
+// it can miss that the new dialog is the active one and hide that too, for good, so a test on a slow machine no longer finds the dialog by
+// role, however long it waits. A browser never hides the open dialog, so here the top one is never hidden; one under another still is.
+const DIALOGS = '[role="dialog"], [role="alertdialog"]'
+const setAttribute = Element.prototype.setAttribute
+Element.prototype.setAttribute = function (name: string, value: string) {
+  if (name === 'aria-hidden' && value === 'true' && this.matches(DIALOGS) && [...document.querySelectorAll(DIALOGS)].at(-1) === this) return
+  setAttribute.call(this, name, value)
+}
+
 // jsdom has no ResizeObserver; Fluent UI components (e.g. MessageBar) construct one on mount.
 if (!('ResizeObserver' in globalThis)) {
   globalThis.ResizeObserver = class {

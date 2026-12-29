@@ -6,8 +6,8 @@ Ideas already noted are in the [backlog](docs/backlog.md).
 
 ## How changes get in
 
-Every contribution comes through a pull request to `main`. Contributors do not push to or merge into `main`; the maintainer reviews
-and merges.
+Every contribution comes through a pull request to `main`. Only the maintainer can push to or merge into `main`, and a GitHub rule
+enforces this. The maintainer reviews each pull request and merges it.
 
 1. Fork the repository and clone your fork.
 2. Create a branch from the latest `main`, for example `feature/count-sheet` or `docs/contributor-guide`.

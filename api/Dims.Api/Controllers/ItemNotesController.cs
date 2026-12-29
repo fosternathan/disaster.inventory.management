@@ -36,6 +36,7 @@ public class ItemNotesController(IApplicationDbContext db, IDrAccessScope scope,
         var text = Clean(dto.Text);
         if (text.Length == 0) return BadRequest("Write the note.");
         if (text.Length > 1000) return BadRequest("A note can be at most 1000 characters.");
+        if (dto.IsMaintenance && text.Length > 500) return BadRequest("A maintenance issue can be at most 500 characters.");
         var item = await Db.InventoryItems.FirstAsync(i => i.Id == id, ct);
         Db.ItemNotes.Add(new ItemNote { ItemId = id, DisasterResponseId = drId, Text = text, IsMaintenance = dto.IsMaintenance });
         if (dto.IsMaintenance)
@@ -69,6 +70,25 @@ public class ItemNotesController(IApplicationDbContext db, IDrAccessScope scope,
         var item = await Db.InventoryItems.FirstAsync(i => i.Id == id, ct);
         item.MaintenanceNote = await Db.ItemNotes.Where(n => n.ItemId == id && n.IsMaintenance && n.ResolvedAtUtc == null && n.Id != noteId)
             .OrderByDescending(n => n.Id).Select(n => n.Text).FirstOrDefaultAsync(ct) ?? string.Empty;
+        await Db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Marks the item's current issue fixed when it was typed while packing or opening a case, so it has no note of its own. The item
+    /// then shows its newest open note, or none.
+    /// </summary>
+    [HttpPost("fixed")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<IActionResult> CurrentFixed(int drId, int id, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, id, ct) is { } refused) return refused;
+        if (await LackingAsync(drId, DrPermission.Inventory, ct) is { } lacking) return lacking;
+        var item = await Db.InventoryItems.FirstAsync(i => i.Id == id, ct);
+        var open = await Db.ItemNotes.Where(n => n.ItemId == id && n.IsMaintenance && n.ResolvedAtUtc == null)
+            .OrderByDescending(n => n.Id).Select(n => n.Text).ToListAsync(ct);
+        if (open.Contains(item.MaintenanceNote)) return Conflict("That issue has a note. Mark the note fixed.");
+        item.MaintenanceNote = open.FirstOrDefault() ?? string.Empty;
         await Db.SaveChangesAsync(ct);
         return NoContent();
     }

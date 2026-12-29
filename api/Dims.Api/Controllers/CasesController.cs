@@ -194,7 +194,14 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
             item.LocationId = null;
         }
         foreach (var item in current.Concat(incoming).Where(i => wanted.Contains(i.Id)))
-            if (dto.Maintenance?.TryGetValue(item.Id, out var note) == true) item.MaintenanceNote = Clean(note);
+        {
+            if (dto.Maintenance?.TryGetValue(item.Id, out var note) != true || Clean(note) == item.MaintenanceNote) continue;
+            item.MaintenanceNote = Clean(note);
+            // Nothing is wrong with it any more, so none of its maintenance notes is still open.
+            if (item.MaintenanceNote.Length == 0)
+                foreach (var open in await Db.ItemNotes.Where(n => n.ItemId == item.Id && n.IsMaintenance && n.ResolvedAtUtc == null).ToListAsync(ct))
+                    (open.ResolvedAtUtc, open.ResolvedBy) = (DateTime.UtcNow, currentUser.UserName);
+        }
         caseItem.IsSealed = dto.Sealed;
         // Opening a case empties it: what was found is now loose on the shelf, and a case among it keeps its own contents.
         if (dto.Unpack)

@@ -6,12 +6,14 @@ import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import type { InventoryItem } from '../../api/types';
 import { getErrorMessage } from '../../api/errors';
 import { useAuth } from '../../auth/AuthContext';
-import { useItemHistory, useItemIssues, useItemNoteChange, useItemNotes, useItemPlaces } from './equipment.api';
+import { useItemDrs, useItemHistory, useItemIssues, useItemMaintenance, useItemNoteChange, useItemNotes, useItemPlaces } from './equipment.api';
 
-type Part = 'history' | 'places' | 'issues' | 'notes';
+type Part = 'history' | 'places' | 'drs' | 'maintenance' | 'issues' | 'notes';
 
 const muted = { color: 'var(--colorNeutralForeground3)' } as const;
-const when = (utc: string) => new Date(utc).toLocaleString();
+// The API sends UTC times without a zone, which the browser would otherwise take for local time.
+const when = (utc: string) => new Date(/(Z|[+-]\d\d:\d\d)$/.test(utc) ? utc : `${utc}Z`).toLocaleString();
+const by = (who: string) => (who ? ` by ${who}` : '');
 
 function Entries({ rows, empty, loading, failed }: { rows: React.ReactNode[] | undefined; empty: string; loading: boolean; failed: boolean }) {
   if (loading) return <Spinner label="Loading..." />;
@@ -31,12 +33,18 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
   const [part, setPart] = useState<Part>('history');
   const history = useItemHistory(drId, item.id);
   const places = useItemPlaces(drId, item.id, part === 'places');
+  const drs = useItemDrs(drId, item.id, part === 'drs');
+  const maintained = useItemMaintenance(drId, item.id, part === 'maintenance');
   const issues = useItemIssues(drId, item.id, part === 'issues');
   const notes = useItemNotes(drId, item.id, part === 'notes');
   const change = useItemNoteChange(drId, item.id);
   const [text, setText] = useState('');
   const [maintenance, setMaintenance] = useState(false);
-  const openIssue = notes.data ? notes.data.find((n) => n.isMaintenance && !n.resolvedAtUtc)?.text : item.maintenanceNote;
+  const [problem, setProblem] = useState('');
+  // The newest problem still open is the one the item shows.
+  const current = maintained.data?.find((m) => !m.ended);
+  const known = maintained.data ? current?.problem : item.maintenanceNote;
+  const failure = change.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(change.error)}</MessageBarBody></MessageBar>;
 
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && onClose()}>
@@ -48,11 +56,13 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
               <strong>{item.description}</strong>
               <div style={muted}>{[item.serialNumber && `Serial ${item.serialNumber}`, item.assetNumber && `Asset ${item.assetNumber}`].filter(Boolean).join(' · ')}</div>
             </div>
-            {openIssue && <div><strong>Current maintenance issue:</strong> {openIssue}</div>}
+            {known && <div><strong>Current maintenance issue:</strong> {known}</div>}
             <TabList selectedValue={part} onTabSelect={(_, d) => setPart(d.value as Part)} style={{ flexWrap: 'wrap', flexShrink: 0 }}>
               <Tab value="history">Timeline</Tab>
-              <Tab value="places">Where it has been</Tab>
-              <Tab value="issues">Issued to</Tab>
+              <Tab value="places">Locations</Tab>
+              <Tab value="drs">Disaster Responses</Tab>
+              <Tab value="maintenance">Maintenance</Tab>
+              <Tab value="issues">Issues and returns</Tab>
               <Tab value="notes">Notes</Tab>
             </TabList>
             {part === 'history' && (
@@ -71,9 +81,43 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
                 rows={places.data?.map((p, i) => (
                   <div key={i}>
                     <strong>{p.code} – {p.name}</strong>{p.drNumber && ` (DR ${p.drNumber})`}
-                    <div style={muted}>From {when(p.atUtc)}</div>
+                    <div style={muted}>From {when(p.atUtc)}{by(p.by)}</div>
+                    <div style={muted}>{p.untilUtc ? `Until ${when(p.untilUtc)}${p.then && `, then ${p.then.toLowerCase()}`}` : 'Here now'}</div>
                   </div>
                 ))} />
+            )}
+            {part === 'drs' && (
+              <Entries loading={drs.isLoading} failed={drs.isError} empty="It has not been on a Disaster Response."
+                rows={drs.data?.map((d, i) => (
+                  <div key={i}>
+                    <strong>DR {d.drNumber}</strong>
+                    <div style={muted}>From {when(d.atUtc)}{by(d.by)}</div>
+                    <div style={muted}>{d.untilUtc ? `Until ${when(d.untilUtc)}${by(d.untilBy)}. ${d.ended}` : 'On it now'}</div>
+                  </div>
+                ))} />
+            )}
+            {part === 'maintenance' && (
+              <>
+                {failure}
+                {canEditEquipment && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
+                    <Field label="New problem" style={{ width: '100%' }}><Textarea value={problem} maxLength={500} onChange={(_, d) => setProblem(d.value)} /></Field>
+                    <Button appearance="primary" disabled={!problem.trim() || change.isPending}
+                      onClick={() => change.mutate({ text: problem.trim(), isMaintenance: true }, { onSuccess: () => setProblem('') })}>Add problem</Button>
+                  </div>
+                )}
+                <Entries loading={maintained.isLoading} failed={maintained.isError} empty="No problems have been recorded."
+                  rows={maintained.data?.map((m, i) => (
+                    <div key={i}>
+                      <strong>{m.problem}</strong>
+                      <div style={muted}>Reported {when(m.atUtc)}{by(m.by)}{m.drNumber && ` on DR ${m.drNumber}`}</div>
+                      <div style={muted}>{m.endedAtUtc ? `${m.ended} ${when(m.endedAtUtc)}${by(m.endedBy)}` : 'Not fixed yet'}</div>
+                      {/* One without a note can be closed only while it is the item's current issue. */}
+                      {canEditEquipment && !m.ended && (m.noteId !== null || m === current)
+                        && <Button size="small" disabled={change.isPending} onClick={() => change.mutate({ fixed: m.noteId })}>Mark fixed</Button>}
+                    </div>
+                  ))} />
+              </>
             )}
             {part === 'issues' && (
               <Entries loading={issues.isLoading} failed={issues.isError} empty="It has never been issued."
@@ -82,6 +126,8 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
                     <strong>{r.person || 'A function (no named person)'}</strong>
                     {r.memberNumber && ` · member ${r.memberNumber}`}{r.function && ` · ${r.function}`}
                     <div>At {r.issuedAt} on DR {r.drNumber}</div>
+                    {r.accessories && <div>With: {r.accessories}</div>}
+                    {r.comments && <div>{r.comments}</div>}
                     <div style={muted}>Issued {when(r.issuedAtUtc)} by {r.issuedBy}</div>
                     <div style={muted}>{r.returnedAtUtc ? `Returned ${when(r.returnedAtUtc)} by ${r.returnedBy}` : 'Not returned yet'}</div>
                   </div>
@@ -89,13 +135,13 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
             )}
             {part === 'notes' && (
               <>
-                {change.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(change.error)}</MessageBarBody></MessageBar>}
+                {failure}
                 {canEditEquipment && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <Field label="New note"><Textarea value={text} maxLength={1000} onChange={(_, d) => setText(d.value)} /></Field>
+                    <Field label="New note"><Textarea value={text} maxLength={maintenance ? 500 : 1000} onChange={(_, d) => setText(d.value)} /></Field>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                       <Checkbox label="It needs maintenance" checked={maintenance} onChange={(_, d) => setMaintenance(!!d.checked)} />
-                      <Button appearance="primary" disabled={!text.trim() || change.isPending}
+                      <Button appearance="primary" disabled={!text.trim() || (maintenance && text.trim().length > 500) || change.isPending}
                         onClick={() => change.mutate({ text: text.trim(), isMaintenance: maintenance }, { onSuccess: () => { setText(''); setMaintenance(false); } })}>Add note</Button>
                     </div>
                   </div>

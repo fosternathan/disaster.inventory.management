@@ -30,6 +30,10 @@ The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Del
 
 Loading the sample data resets the tile settings: laptops have two levels (200 and 100, so always low), printers one (below 1, so ample) and cell phones one (below 10, so yellow on the tornado DR), the rest none. Radios are on the dashboard only, GPS on the SitRep only.
 
+## An item with a past
+
+`E547-0004`, a laptop on the tornado DR, was on the flood DR first (a loose hinge was typed while packing, then cleared), went back to the Logistics Fulfillment Center, and came to the tornado DR, where it was issued, returned and had its battery problem fixed. `SeedPastAsync` writes that past into the audit log, which its histories are read from.
+
 ## Ready to return
 
 The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `RTV-C01` has not been opened since it arrived, and `RTV-0001` has a cracked screen noted, for the packing list. `BOX-0001` at the tornado HQ is a cardboard box holding a barcode scanner, a webcam and a phone case (`VZN-C90`) with a phone in it. A few item types have made-up sizes in inches. `VZH5-C01` shows a case that cannot go back.

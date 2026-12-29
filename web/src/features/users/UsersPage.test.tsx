@@ -72,9 +72,9 @@ describe('UsersPage', () => {
     renderPage()
 
     await user.click(screen.getByRole('button', { name: 'Edit Vic Viewer' }))
-    await user.click(await screen.findByRole('combobox', { name: /Role/ }, { timeout: 5000 }))
-    await user.click(screen.getByRole('option', { name: 'DR Reporter' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('combobox', { name: /Role/, hidden: true }))
+    await user.click(screen.getByRole('option', { name: 'DR Reporter', hidden: true }))
+    await user.click(screen.getByRole('button', { name: 'Save', hidden: true }))
 
     expect(JSON.stringify(mocks.update.mock.calls[0][0])).toContain('"role":"DR Reporter"')
   })

@@ -15,6 +15,8 @@ public static class AppSecrets
     public const string EmailSmtpPort = "Email:SmtpPort";
     public const string EmailSmtpUsername = "Email:SmtpUsername";
     public const string EmailSmtpPassword = "Email:SmtpPassword";
+    /// <summary>The key this server sends to Disaster Lodging Management to read hotels. Lodging holds the same value under the same name.</summary>
+    public const string LodgingApiKey = "LodgingApi:Key";
 
     /// <summary>
     /// Key Vault secret name for each configuration key the API loads. Key Vault names allow only letters, digits and hyphens,
@@ -26,6 +28,7 @@ public static class AppSecrets
         ("Email--SmtpPort", EmailSmtpPort),
         ("Email--SmtpUsername", EmailSmtpUsername),
         ("Email--SmtpPassword", EmailSmtpPassword),
+        ("LodgingApi--Key", LodgingApiKey),
     ];
 
     /// <summary>The value if it is a real one; empty for a missing, blank or still-placeholder value.</summary>

@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { AppSettingsCard } from './AppSettingsCard';
 import { HeaderLogoCard } from './HeaderLogoCard';
 import { CustomizeCard } from './CustomizeCard';
+import { LodgingCard } from './LodgingCard';
 export function SettingsPage() {
   const { isAdmin } = useAuth();
 
@@ -28,6 +29,7 @@ export function SettingsPage() {
       <div style={{ width: '100%' }}>
         <HeaderLogoCard />
         <CustomizeCard />
+        <LodgingCard />
         <AppSettingsCard />
       </div>
     </div>

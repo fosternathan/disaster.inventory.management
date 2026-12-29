@@ -40,7 +40,9 @@ public record PersonDto(
     string? StaffingCategoryCode = null, DateOnly? ArrivedOn = null, DateOnly? DepartedOn = null, int? HotelId = null, int? VehicleId = null,
     int ItemsOut = 0,
     // Whether they can sign in to this DR as a DR user. Left out means unchanged; only an Admin can change it.
-    bool? CanSignIn = null);
+    bool? CanSignIn = null,
+    // A hotel picked from Disaster Lodging Management, by its id there. It is copied onto this DR when the person is saved.
+    int? LodgingHotelId = null);
 
 public record NamedDto(string Code, string Name);
 
@@ -49,7 +51,7 @@ public record RosterOptionsDto(List<NamedDto> Groups, List<NamedDto> Activities,
 /// <summary>The full staff record, including who has left. Legacy: `Personnel`.</summary>
 [ApiController]
 [Route("api/disaster-responses/{drId:int}/roster")]
-public class RosterController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser, SecurityEventLog? securityLog = null)
+public class RosterController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser, SecurityEventLog? securityLog = null, ILodgingHotels? lodging = null)
     : StaffingController(db, scope, currentUser)
 {
     [HttpGet]
@@ -105,6 +107,13 @@ public class RosterController(IApplicationDbContext db, IDrAccessScope scope, IC
         if (dto.HotelId is { } hotel && !await Db.Hotels.AnyAsync(h => h.Id == hotel && h.DisasterResponseId == drId, ct)) return BadRequest("Choose a hotel on this Disaster Response.");
         if (dto.VehicleId is { } vehicle && !await Db.Vehicles.AnyAsync(v => v.Id == vehicle && v.DisasterResponseId == drId, ct)) return BadRequest("Choose a vehicle on this Disaster Response.");
 
+        Hotel? picked = null;
+        if (dto.LodgingHotelId is { } lodgingId)
+        {
+            (picked, var problem) = await PickedHotelAsync(drId, lodgingId, ct);
+            if (picked is null) return Conflict(problem);
+        }
+
         Staff? person;
         if (id is null) Db.Staff.Add(person = new Staff { DisasterResponseId = drId });
         else if ((person = await Db.Staff.FirstOrDefaultAsync(s => s.Id == id && s.DisasterResponseId == drId, ct)) is null) return NotFound();
@@ -151,6 +160,14 @@ public class RosterController(IApplicationDbContext db, IDrAccessScope scope, IC
                 Db.AppUsers.Add(account = new AppUser { Email = login, DisplayName = name.Length > 200 ? name[..200] : name, Role = AppRole.DrUser, IsActive = true, SignInMethod = SignInMethod.Email });
             }
         }
+        if (active && picked is not null)
+        {
+            // A new copy needs its id before the person can point to it. If someone else copied it a moment ago, nothing is saved.
+            if (picked.Id == 0) Db.Hotels.Add(picked);
+            try { await Db.SaveChangesAsync(ct); }
+            catch (DbUpdateException) { return Conflict("That hotel was just added by someone else. Save again."); }
+            person.HotelId = picked.Id;
+        }
         await Db.SaveChangesAsync(ct);
         if (account is not null && securityLog is not null)
             await securityLog.RecordAsync(SecurityEvents.UserAdded, SecurityEvents.OutcomeSuccess, account.Email, CurrentUser.UserName,
@@ -158,24 +175,97 @@ public class RosterController(IApplicationDbContext db, IDrAccessScope scope, IC
         return Ok(ToDto(person, 0, canSignIn));
     }
 
+    /// <summary>
+    /// The hotel on this DR for one picked from Lodging: the copy already here, the same hotel typed in by hand, or a new copy (not
+    /// yet saved). What it says comes from Lodging, not from the browser. Null, with the reason, when it cannot be had.
+    /// </summary>
+    private async Task<(Hotel? Hotel, string? Problem)> PickedHotelAsync(int drId, int lodgingId, CancellationToken ct)
+    {
+        if (await Db.Hotels.FirstOrDefaultAsync(h => h.DisasterResponseId == drId && h.LodgingHotelId == lodgingId, ct) is { } copy) return (copy, null);
+        if (lodging is null) return (null, "Hotels from Disaster Lodging Management are turned off.");
+        var number = await Db.DisasterResponses.Where(d => d.Id == drId).Select(d => d.DrNumber).FirstAsync(ct);
+        var found = await lodging.ForDrAsync(number, ct);
+        if (!found.Enabled) return (null, "Hotels from Disaster Lodging Management are turned off.");
+        if (found.Problem is not null) return (null, $"The hotel could not be read. {found.Problem}");
+        if (found.Hotels.FirstOrDefault(h => h.Id == lodgingId) is not { } source) return (null, "That hotel is no longer on this Disaster Response in Disaster Lodging Management.");
+
+        var hotel = (await Db.Hotels.Where(h => h.DisasterResponseId == drId && h.LodgingHotelId == null).ToListAsync(ct)).FirstOrDefault(h => HotelsController.Same(h, source))
+            ?? new Hotel
+            {
+                DisasterResponseId = drId,
+                Name = Cut(source.Name, 100),
+                AddressLine1 = Cut(source.AddressLine1, 100),
+                City = Cut(source.City, 100),
+                State = Cut(source.StateCode, 2).ToUpperInvariant(),
+                Phone = Cut(source.Phone, 30),
+            };
+        hotel.LodgingHotelId = source.Id;
+        return (hotel, null);
+    }
+
+    private static string Cut(string? text, int max) => Clean(text) is var t && t.Length > max ? t[..max] : t;
+
     private static PersonDto ToDto(Staff p, int itemsOut, bool canSignIn) => new(p.Id, p.FirstName, p.LastName, p.MemberNumber, p.Email, p.Phone,
         p.FunctionalGroupCode, p.ActivityCode, p.PositionCode, p.PersonnelClassCode, p.StaffingCategoryCode, p.ArrivedOn, p.DepartedOn,
         p.HotelId, p.VehicleId, itemsOut, canSignIn);
 }
 
-public record HotelDto(int Id = 0, string? Name = null, string? AddressLine1 = null, string? City = null, string? State = null, string? Phone = null, int Guests = 0);
+public record HotelDto(int Id = 0, string? Name = null, string? AddressLine1 = null, string? City = null, string? State = null, string? Phone = null, int Guests = 0, bool FromLodging = false);
+
+/// <summary>Whether the caller may add and change hotels here, and if not, why.</summary>
+public record HotelRulesDto(bool CanAddAndChange, string? Reason);
+
+/// <summary>A hotel that can be picked from Disaster Lodging Management.</summary>
+public record LodgingChoiceDto(int LodgingHotelId, string Name, string City);
+
+/// <summary>The hotels Lodging has for the DR that are not on it here yet, or why they cannot be shown.</summary>
+public record LodgingChoicesDto(bool Enabled, List<LodgingChoiceDto> Hotels, string? Problem);
 
 [ApiController]
 [Route("api/disaster-responses/{drId:int}/hotels")]
-public class HotelsController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser) : StaffingController(db, scope, currentUser)
+public class HotelsController(IApplicationDbContext db, IDrAccessScope scope, ICurrentUserService currentUser, ILodgingHotels? lodging = null) : StaffingController(db, scope, currentUser)
 {
     [HttpGet]
     public async Task<ActionResult<List<HotelDto>>> GetAll(int drId, CancellationToken ct)
     {
         if (await RefusedAsync(drId, ct) is { } refused) return refused;
         return await Db.Hotels.AsNoTracking().Where(h => h.DisasterResponseId == drId).OrderBy(h => h.Name)
-            .Select(h => new HotelDto(h.Id, h.Name, h.AddressLine1, h.City, h.State, h.Phone, Db.Staff.Count(s => s.HotelId == h.Id))).ToListAsync(ct);
+            .Select(h => new HotelDto(h.Id, h.Name, h.AddressLine1, h.City, h.State, h.Phone, Db.Staff.Count(s => s.HotelId == h.Id), h.LodgingHotelId != null)).ToListAsync(ct);
     }
+
+    /// <summary>What the Hotels screen offers the caller. It asks only this app, never Lodging.</summary>
+    [HttpGet("rules")]
+    public async Task<ActionResult<HotelRulesDto>> Rules(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var locked = await LockedAsync(ct);
+        return new HotelRulesDto(!locked, locked ? LockedMessage : null);
+    }
+
+    private const string LockedMessage = "Hotels come from Disaster Lodging Management, so only an Admin can add or change one here.";
+
+    /// <summary>While hotels come from Lodging, only an Admin types one in or changes one. Picking a Lodging hotel for a person is still open.</summary>
+    private async Task<bool> LockedAsync(CancellationToken ct) =>
+        !CurrentUser.IsAdmin && (await LodgingHotelsClient.ReadAsync(Db, ct)).Enabled;
+
+    /// <summary>Hotels to pick from Disaster Lodging Management for this DR, without the ones already here. A failed call is a message, not an error.</summary>
+    [HttpGet("lodging")]
+    public async Task<ActionResult<LodgingChoicesDto>> Lodging(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        if (lodging is null) return new LodgingChoicesDto(false, [], null);
+        var number = await Db.DisasterResponses.Where(d => d.Id == drId).Select(d => d.DrNumber).FirstAsync(ct);
+        var found = await lodging.ForDrAsync(number, ct);
+        var here = await Db.Hotels.AsNoTracking().Where(h => h.DisasterResponseId == drId).ToListAsync(ct);
+        return new LodgingChoicesDto(found.Enabled,
+            found.Hotels.Where(l => !here.Any(h => h.LodgingHotelId == l.Id || Same(h, l))).Select(l => new LodgingChoiceDto(l.Id, l.Name, l.City ?? string.Empty)).ToList(),
+            found.Problem);
+    }
+
+    /// <summary>A hotel typed in here that is plainly the one from Lodging: the same name in the same city.</summary>
+    internal static bool Same(Hotel here, LodgingHotel theirs) =>
+        here.LodgingHotelId is null && string.Equals(here.Name, Clean(theirs.Name), StringComparison.OrdinalIgnoreCase)
+        && string.Equals(here.City, Clean(theirs.City), StringComparison.OrdinalIgnoreCase);
 
     [HttpPost]
     [Authorize(Policy = Policies.CanEditEquipment)]
@@ -188,6 +278,7 @@ public class HotelsController(IApplicationDbContext db, IDrAccessScope scope, IC
     private async Task<IActionResult> SaveAsync(int drId, int? id, HotelDto dto, CancellationToken ct)
     {
         if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        if (await LockedAsync(ct)) return StatusCode(StatusCodes.Status403Forbidden, LockedMessage);
         var (name, street, city, state, phone) = (Clean(dto.Name), Clean(dto.AddressLine1), Clean(dto.City), Clean(dto.State).ToUpperInvariant(), Clean(dto.Phone));
         if (name.Length == 0) return BadRequest("Enter the hotel's name.");
         if (TooLong((name, 100, "Name"), (street, 100, "Street"), (city, 100, "City"), (state, 2, "State"), (phone, 30, "Phone")) is { } tooLong) return BadRequest(tooLong);
@@ -196,7 +287,7 @@ public class HotelsController(IApplicationDbContext db, IDrAccessScope scope, IC
         else if ((hotel = await Db.Hotels.FirstOrDefaultAsync(h => h.Id == id && h.DisasterResponseId == drId, ct)) is null) return NotFound();
         (hotel.Name, hotel.AddressLine1, hotel.City, hotel.State, hotel.Phone) = (name, street, city, state, phone);
         await Db.SaveChangesAsync(ct);
-        return Ok(new HotelDto(hotel.Id, name, street, city, state, phone));
+        return Ok(new HotelDto(hotel.Id, name, street, city, state, phone, FromLodging: hotel.LodgingHotelId is not null));
     }
 
     [HttpDelete("{id:int}")]

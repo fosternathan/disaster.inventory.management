@@ -14,6 +14,25 @@ The **Header logo** card at the top of Settings sets the logo shown at the left 
 
 If the chosen image fails to load, the header shows a neutral icon.
 
+## Hotels from Disaster Lodging Management
+
+The card has a switch, the **API address** of Disaster Lodging Management, and **Test connection**, which calls the saved address and says whether Lodging accepted this app. See [Staffing](staffing.md#hotels-from-disaster-lodging-management) for what it adds.
+
+- The address must be `https://` (plain `http://` only for `localhost`). `/api` is added if it is left off.
+- This app's **server** makes the call, so no CORS origin is needed in Lodging and nothing reaches Lodging from the browser.
+- What lets it in is a shared key, sent in the `X-Api-Key` header. It is the `LodgingApi--Key` secret in **each** app's Key Vault, with the same value of 32 or more characters; `scripts/Set-AppSecrets.ps1` prompts for it. Restart both apps after setting it. The card says only whether this app has a key.
+- Redirects are not followed and a call is given up after 8 seconds, so the key goes only to the address an Admin saved.
+- Lodging must include its `api/integrations` endpoints.
+- API: `GET` and `PUT /api/settings/lodging`, `POST /api/settings/lodging/test` (all Admin). The switch and address are the settings `LodgingHotelsEnabled` and `LodgingApiUrl`; changes are in the audit log.
+
+Locally, both apps read one secrets store (see [Running](../running.md)), so set the key once and restart both APIs. Lodging's local address is `https://localhost:7133/api`:
+
+```powershell
+dotnet user-secrets set "LodgingApi:Key" "<32 or more characters>" --project api/Dims.Api
+```
+
+Tests: `LodgingHotelsTests`, `LodgingCard.test.tsx`, `staffing.test.tsx`, `e2e/lodging.spec.ts` (its stand-in for Lodging needs `E2E_LODGING_KEY`, the key the API was started with). Scenarios 220 to 227.
+
 ## Other settings
 
 The grid below the card lists the key/value settings (Email From). Add a setting in `AppSettingKeys` and it appears there. Mail credentials are not here: see [Running](../running.md#email-sign-in-codes).

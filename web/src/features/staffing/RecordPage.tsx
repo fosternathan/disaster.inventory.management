@@ -27,6 +27,11 @@ export interface FieldSpec {
   needs?: string;
   /** A choice saved as a number (a hotel or vehicle id). */
   numeric?: boolean;
+  /** For a choice kept in more than one form key: which choice is picked, and what picking one sets. */
+  picked?: (form: Record<string, unknown>) => string;
+  pick?: (value: string) => Record<string, unknown>;
+  /** Shown under the field. */
+  hint?: string;
 }
 export type Row = Record<string, unknown> & { id: number };
 
@@ -42,6 +47,8 @@ export interface RecordPageProps {
   name: (row: Row) => string;
   blank: () => Record<string, unknown>;
   canDelete?: boolean;
+  /** Why this user cannot add or change rows here, when they otherwise could. Shown in place of the buttons. */
+  locked?: string;
   /** Something that can be done with a saved row, offered in the grid and in its dialog. Answers what to tell the user. */
   rowAction?: { label: string; icon: ReactElement; run: (drId: number, row: Row) => Promise<string> };
 }
@@ -78,15 +85,15 @@ function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | 
             {act.isSuccess && <MessageBar intent="success" layout="multiline" className="full"><MessageBarBody>{act.data}</MessageBarBody></MessageBar>}
             {save.isError && <MessageBar intent="error" layout="multiline" className="full"><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
             {props.fields.map((f) => {
-              const text = String(form[f.key] ?? '');
+              const text = f.picked ? f.picked(form) : String(form[f.key] ?? '');
               const choices = typeof f.choices === 'function' ? f.choices(form) : f.choices ?? [];
               if (f.type === 'check') return <Checkbox key={f.key} className="full" label={f.label} checked={Boolean(form[f.key])} onChange={(_, d) => set(f.key, Boolean(d.checked))} />;
               return (
-                <Field key={f.key} label={f.label} required={f.required} className={f.type === 'long' ? 'full' : undefined}>
+                <Field key={f.key} label={f.label} required={f.required} hint={f.hint} className={f.type === 'long' ? 'full' : undefined}>
                   {f.type === 'choice' ? (
                     <Dropdown value={choices.find((c) => c.value === text)?.label ?? ''} selectedOptions={[text]}
                       disabled={f.needs !== undefined && !form[f.needs]}
-                      onOptionSelect={(_, d) => set(f.key, !d.optionValue ? (f.numeric ? null : '') : f.numeric ? Number(d.optionValue) : d.optionValue)}>
+                      onOptionSelect={(_, d) => f.pick ? setForm((now) => ({ ...now, ...f.pick!(d.optionValue ?? '') })) : set(f.key, !d.optionValue ? (f.numeric ? null : '') : f.numeric ? Number(d.optionValue) : d.optionValue)}>
                       <Option key="none" value="" text="None">None</Option>
                       {choices.map((c) => <Option key={c.value} value={c.value} text={c.label}>{c.label}</Option>)}
                     </Dropdown>
@@ -130,7 +137,7 @@ function Records({ drId, props }: { drId: number; props: RecordPageProps }) {
       cell: ({ row }) => (
         <span style={{ display: 'inline-flex' }}>
           {props.rowAction && <Button appearance="subtle" aria-label={`${props.rowAction.label} ${props.name(row.original)}`} icon={props.rowAction.icon} disabled={act.isPending} onClick={() => act.mutate(row.original)} />}
-          <Button appearance="subtle" aria-label={`Edit ${props.name(row.original)}`} icon={<EditRegular />} onClick={() => setEditing({ row: row.original })} />
+          {!props.locked && <Button appearance="subtle" aria-label={`Edit ${props.name(row.original)}`} icon={<EditRegular />} onClick={() => setEditing({ row: row.original })} />}
           {props.canDelete && <Button appearance="subtle" aria-label={`Delete ${props.name(row.original)}`} icon={<DeleteRegular />}
             onClick={() => { if (window.confirm(`Delete ${props.name(row.original)}?`)) remove.mutate(row.original.id); }} />}
         </span>
@@ -140,7 +147,8 @@ function Records({ drId, props }: { drId: number; props: RecordPageProps }) {
   ];
   return (
     <>
-      {canEditEquipment && <div style={{ marginBottom: 8 }}><Button appearance="primary" icon={<AddRegular />} onClick={() => setEditing({ row: null })}>{`New ${props.noun}`}</Button></div>}
+      {canEditEquipment && props.locked && <MessageBar intent="info" layout="multiline"><MessageBarBody>{props.locked}</MessageBarBody></MessageBar>}
+      {canEditEquipment && !props.locked && <div style={{ marginBottom: 8 }}><Button appearance="primary" icon={<AddRegular />} onClick={() => setEditing({ row: null })}>{`New ${props.noun}`}</Button></div>}
       {act.isError && <MessageBar intent="error" layout="multiline"><MessageBarBody>{getErrorMessage(act.error)}</MessageBarBody></MessageBar>}
       {act.isSuccess && <MessageBar intent="success" layout="multiline"><MessageBarBody>{act.data}</MessageBarBody></MessageBar>}
       {remove.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(remove.error)}</MessageBarBody></MessageBar>}

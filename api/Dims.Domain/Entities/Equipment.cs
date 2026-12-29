@@ -336,6 +336,8 @@ public class Hotel : AuditableEntity
     public string City { get; set; } = string.Empty;
     public string State { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
+    /// <summary>The hotel's id in Disaster Lodging Management when it was picked from there; null when it was typed in here.</summary>
+    public int? LodgingHotelId { get; set; }
 }
 
 public class Vehicle : AuditableEntity

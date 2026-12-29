@@ -46,6 +46,10 @@ Open <http://localhost:5273>.
 
 To run your own copy in Azure, follow the [step-by-step deployment instructions](docs/deployment.md#deploy-it-step-by-step).
 
+## Contributing
+
+Changes are welcome through pull requests. Start with the [contributor guide](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE)

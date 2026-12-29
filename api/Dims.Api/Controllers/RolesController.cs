@@ -20,12 +20,12 @@ namespace Dims.Api.Controllers;
 public class RolesController(IApplicationDbContext db, ICurrentUserService currentUser, SecurityEventLog securityLog) : ControllerBase
 {
     public record RoleDto(int Id, string Name, string Description, bool IsBuiltIn, bool IsProtected, int PeopleCount,
-        IReadOnlyDictionary<string, string> Access, bool WarehouseAccess = false);
+        IReadOnlyDictionary<string, string> Access, bool WarehouseAccess = false, bool DrOnly = false, string WorksLike = "");
 
     public record ScreenDto(string Key, string Name);
 
-    /// <summary>Name, description and access. A null field is left as it is; a null access map leaves every screen as it is.</summary>
-    public record SaveRoleDto(string? Name, string? Description, Dictionary<string, string>? Access, bool? WarehouseAccess = null);
+    /// <summary>Name, description, access and, for an added role, the built-in role it works like. A null field is left as it is; a null access map leaves every screen as it is.</summary>
+    public record SaveRoleDto(string? Name, string? Description, Dictionary<string, string>? Access, bool? WarehouseAccess = null, bool? DrOnly = null, string? WorksLike = null);
 
     private const int MaxNameLength = 50;
     private const int MaxDescriptionLength = 500;
@@ -50,13 +50,16 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
     public async Task<ActionResult<RoleDto>> Create(SaveRoleDto dto, CancellationToken ct)
     {
         var name = (dto.Name ?? string.Empty).Trim();
-        if (NameProblem(name, creating: true) is { } nameProblem) return BadRequest(nameProblem);
+        if (NameProblem(name) is { } nameProblem) return BadRequest(nameProblem);
         if (DescriptionProblem(dto.Description) is { } descriptionProblem) return BadRequest(descriptionProblem);
         if (AccessProblem(dto.Access) is { } accessProblem) return BadRequest(accessProblem);
         if (dto.WarehouseAccess == true) return BadRequest(WarehouseOnlyLogisticsMessage);
+        if (WorksLikeProblem(dto.WorksLike) is { } worksLikeProblem) return BadRequest(worksLikeProblem);
+        var worksLike = dto.WorksLike is null ? AppRole.Viewer : Enum.Parse<AppRole>(dto.WorksLike);
+        if (DrOnlyProblem(worksLike, dto.DrOnly) is { } drOnlyProblem) return BadRequest(drOnlyProblem);
         if (await db.RoleDefinitions.AnyAsync(r => r.Name.ToLower() == name.ToLower(), ct)) return Conflict($"A role named {name} already exists.");
 
-        var role = new RoleDefinition { Name = name, Description = (dto.Description ?? string.Empty).Trim(), IsBuiltIn = false };
+        var role = new RoleDefinition { Name = name, Description = (dto.Description ?? string.Empty).Trim(), IsBuiltIn = false, WorksLike = worksLike, DrOnly = worksLike == AppRole.DrUser || dto.DrOnly == true };
         foreach (var screen in Screens.All)
             role.ScreenAccess.Add(new RoleScreenAccess
             {
@@ -67,7 +70,7 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
         await db.SaveChangesAsync(ct);
 
         await securityLog.RecordAsync(SecurityEvents.RoleCreated, SecurityEvents.OutcomeSuccess, null, currentUser.UserName,
-            $"Created role {name}", ClientIp(), ct);
+            $"Created role {Describe(role)}", ClientIp(), ct);
         return StatusCode(StatusCodes.Status201Created, ToDto(role));
     }
 
@@ -84,7 +87,7 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
             return BadRequest("The built-in roles keep their names. Change the description and access instead.");
         if (!role.IsBuiltIn && name is not null)
         {
-            if (NameProblem(name, creating: false) is { } nameProblem) return BadRequest(nameProblem);
+            if (NameProblem(name) is { } nameProblem) return BadRequest(nameProblem);
             if (await db.RoleDefinitions.AnyAsync(r => r.Id != id && r.Name.ToLower() == name.ToLower(), ct))
                 return Conflict($"A role named {name} already exists.");
         }
@@ -93,10 +96,22 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
 
         if (dto.WarehouseAccess == true && role.Name != BuiltInRoles.Logistics) return BadRequest(WarehouseOnlyLogisticsMessage);
 
+        if (role.IsBuiltIn && dto.WorksLike is not null && dto.WorksLike != role.Name) return BadRequest("A built-in role works like itself.");
+        if (!role.IsBuiltIn && WorksLikeProblem(dto.WorksLike) is { } worksLikeProblem) return BadRequest(worksLikeProblem);
+        var worksLike = role.IsBuiltIn || dto.WorksLike is null ? role.WorksLike : Enum.Parse<AppRole>(dto.WorksLike);
+        if (DrOnlyProblem(worksLike, dto.DrOnly) is { } drOnlyProblem) return BadRequest(drOnlyProblem);
+
         var before = Describe(role);
         if (!role.IsBuiltIn && name is not null) role.Name = name;
         if (dto.Description is not null) role.Description = dto.Description.Trim();
         if (dto.WarehouseAccess is { } warehouse) role.WarehouseAccess = warehouse;
+        role.DrOnly = worksLike == AppRole.DrUser || (worksLike != AppRole.Logistics && (dto.DrOnly ?? role.DrOnly));
+        if (worksLike != role.WorksLike)
+        {
+            role.WorksLike = worksLike;
+            // The people in it carry the built-in role that every check reads.
+            foreach (var person in await db.AppUsers.Where(u => u.AddedRoleId == id).ToListAsync(ct)) person.Role = worksLike;
+        }
         if (dto.Access is not null)
         {
             // Change the existing rows rather than replacing them, so the unique (role, screen) index is never briefly duplicated.
@@ -123,8 +138,7 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
         if (role is null) return NotFound();
         if (IsAdministrator(role)) return Conflict(AdministratorProtectedMessage);
 
-        var holders = PeopleHolding(role.Name);
-        var people = holders is null ? 0 : await db.AppUsers.CountAsync(u => u.Role == holders.Value, ct);
+        var people = await Holding(role).CountAsync(ct);
         if (people > 0) return Conflict($"{people} {(people == 1 ? "person has" : "people have")} the {role.Name} role. Give them another role before deleting it.");
 
         db.RoleDefinitions.Remove(role);
@@ -140,14 +154,26 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
 
     private static bool IsAdministrator(RoleDefinition role) => role.Name == BuiltInRoles.Admin;
 
-    /// <summary>The built-in enum value a role name stands for, or null for an added role (nobody holds those yet).</summary>
-    private static AppRole? PeopleHolding(string name) =>
-        Enum.TryParse<AppRole>(name, ignoreCase: false, out var role) ? role : null;
+    /// <summary>The people in a role. Someone in an added role is not in the built-in role it works like.</summary>
+    private IQueryable<AppUser> Holding(RoleDefinition role) => role.IsBuiltIn
+        ? db.AppUsers.Where(u => u.AddedRoleId == null && u.Role == role.WorksLike)
+        : db.AppUsers.Where(u => u.AddedRoleId == role.Id);
 
-    private static string? NameProblem(string name, bool creating)
+    /// <summary>An added role works like any built-in role but Administrator.</summary>
+    private static string? WorksLikeProblem(string? worksLike) =>
+        worksLike is null || (worksLike != BuiltInRoles.Admin && BuiltInRoles.All.Contains(worksLike)) ? null : "Choose the role it works like: FullAccess, Viewer, DrUser or Logistics.";
+
+    private static string? DrOnlyProblem(AppRole worksLike, bool? drOnly) => (worksLike, drOnly) switch
+    {
+        (AppRole.Logistics, true) => "Logistics Fulfillment works every Disaster Response, so it cannot be DR only.",
+        (AppRole.DrUser, false) => "The DR User role is always DR only.",
+        _ => null,
+    };
+
+    private static string? NameProblem(string name)
     {
         if (name.Length < 2 || name.Length > MaxNameLength) return $"Enter a role name of 2 to {MaxNameLength} characters.";
-        if (creating && BuiltInRoles.IsBuiltIn(name)) return $"{name} is the name of a built-in role. Choose another name.";
+        if (BuiltInRoles.IsBuiltIn(name)) return $"{name} is the name of a built-in role. Choose another name.";
         return null;
     }
 
@@ -166,15 +192,14 @@ public class RolesController(IApplicationDbContext db, ICurrentUserService curre
     }
 
     private static string Describe(RoleDefinition role) =>
-        $"{role.Name} [" + string.Join(", ", Screens.All.Select(s => $"{s.Key}={role.ScreenAccess.FirstOrDefault(a => a.ScreenKey == s.Key)?.Access ?? AccessLevels.None}")) + $", warehouse={role.WarehouseAccess}]";
+        $"{role.Name} [" + string.Join(", ", Screens.All.Select(s => $"{s.Key}={role.ScreenAccess.FirstOrDefault(a => a.ScreenKey == s.Key)?.Access ?? AccessLevels.None}")) + $", warehouse={role.WarehouseAccess}, drOnly={role.DrOnly}, worksLike={role.WorksLike}]";
 
     private RoleDto ToDto(RoleDefinition role)
     {
-        var holders = PeopleHolding(role.Name);
-        var people = holders is null ? 0 : db.AppUsers.Count(u => u.Role == holders.Value);
+        var people = Holding(role).Count();
         var access = Screens.All.ToDictionary(s => s.Key,
             s => role.ScreenAccess.FirstOrDefault(a => a.ScreenKey == s.Key)?.Access ?? AccessLevels.None);
-        return new RoleDto(role.Id, role.Name, role.Description, role.IsBuiltIn, IsAdministrator(role), people, access, IsAdministrator(role) || role.WarehouseAccess);
+        return new RoleDto(role.Id, role.Name, role.Description, role.IsBuiltIn, IsAdministrator(role), people, access, IsAdministrator(role) || role.WarehouseAccess, role.DrOnly || role.WorksLike == AppRole.DrUser, role.WorksLike.ToString());
     }
 
     private string? ClientIp() => HttpContext?.Connection.RemoteIpAddress?.ToString();

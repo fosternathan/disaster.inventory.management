@@ -189,3 +189,95 @@ test('unticking a permission refuses it for that role only', async ({ request })
   }
   expect((await api(request, 'FullAccess').get(path)).status()).toBe(200);
 });
+
+// Scenarios 213 and 214: Full Access made DR only is held to its DR, at the API and on the screens.
+// Scenario 216
+test('an added role is made, given to a person, and holds them to it', async ({ page, request }) => {
+  const name = `Site Lead ${Date.now()}`;
+  const email = `lead-${Date.now()}@example.org`;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await actAs(page, 'Admin');
+  await page.goto('/users');
+  await page.getByRole('tab', { name: 'Roles' }).click();
+  await page.getByRole('button', { name: 'Add Role' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: /^Name/ }).fill(name);
+  await dialog.getByRole('combobox', { name: 'Works like' }).click();
+  await page.getByRole('option', { name: 'Full Access' }).click();
+  await dialog.getByRole('switch', { name: 'DR only' }).click();
+  await expect(dialog.getByRole('switch', { name: 'DR only' })).toBeChecked();
+  await page.screenshot({ path: 'test-results/added-role.png' });
+  for (const width of [375, 768]) {
+    await page.setViewportSize({ width, height: 812 });
+    const last = (await dialog.getByRole('checkbox', { name: 'Delete on Inventory', exact: true }).boundingBox())!;
+    expect(last.x + last.width).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: `test-results/added-role-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await dialog.getByRole('button', { name: 'Add Role' }).click();
+  await expect(page.getByText(`${name} was added.`)).toBeVisible();
+  const saved = ((await (await api(request).get('/roles')).json()) as { name: string; drOnly: boolean; worksLike: string }[]).find((r) => r.name === name)!;
+  expect([saved.drOnly, saved.worksLike]).toEqual([true, 'FullAccess']);
+
+  await page.getByRole('tab', { name: 'Users' }).click();
+  await page.getByRole('button', { name: 'Add User' }).click();
+  await dialog.getByRole('textbox', { name: 'Email' }).fill(email);
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Lee Lead');
+  await dialog.getByRole('combobox', { name: 'Role' }).click();
+  await page.getByRole('option', { name }).click();
+  await page.screenshot({ path: 'test-results/added-role-user.png' });
+  await dialog.getByRole('checkbox', { name: 'Send an invitation email' }).uncheck();
+  await dialog.getByRole('button', { name: 'Add User' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(email) })).toContainText(name);
+
+  // The sample person in an added role: one DR, only the screens ticked for it, and reading only.
+  const drs = (await (await api(request, 'DR Reporter').get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+  expect(drs.map((d) => d.drNumber)).toEqual(['466-22']);
+  expect((await api(request, 'DR Reporter').get(`/disaster-responses/${drs[0].id}/shipments`)).status()).toBe(403);
+  expect((await api(request, 'DR Reporter').get('/users')).status()).toBe(403);
+  const theirs = await page.context().browser()!.newPage();
+  await actAs(theirs, 'DR Reporter');
+  await theirs.goto('/');
+  await expect(theirs.getByRole('group', { name: 'Disaster Response', exact: true })).toContainText('466-22');
+  await expect(theirs.getByRole('link', { name: 'Inventory' })).toBeVisible();
+  await expect(theirs.getByRole('link', { name: 'Staff' })).toHaveCount(0);
+  await theirs.getByRole('button', { name: /^Account menu/ }).click();
+  await expect(theirs.getByText(/^DR Reporter ·/)).toBeVisible();
+  await theirs.close();
+});
+
+test('a role made DR only reaches only its own DR', async ({ page, request }) => {
+  const roles = (await (await api(request).get('/roles')).json()) as { id: number; name: string }[];
+  const full = roles.find((r) => r.name === 'FullAccess')!;
+  const set = async (drOnly: boolean) => expect((await api(request).put(`/roles/${full.id}`, { drOnly })).status()).toBe(200);
+  const reach = async () => ((await (await api(request, 'FullAccess').get('/disaster-responses')).json()) as { drNumber: string }[]).map((d) => d.drNumber);
+  const all = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+  const other = all.find((d) => d.drNumber === '512-27')!.id;
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await actAs(page, 'Admin');
+  await page.goto('/users');
+  await page.getByRole('tab', { name: 'Roles' }).click();
+  await page.getByRole('button', { name: 'Edit FullAccess' }).click();
+  await page.getByRole('switch', { name: 'DR only' }).click();
+  await page.screenshot({ path: 'test-results/dr-only-role.png' });
+  try {
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('FullAccess was saved.')).toBeVisible();
+    expect(await reach()).toEqual(['466-22']);
+    expect((await api(request, 'FullAccess').get(`/disaster-responses/${other}/inventory`)).status()).toBe(404);
+    expect((await api(request, 'FullAccess').get('/missing-stock')).status()).toBe(403);
+
+    const theirs = await page.context().browser()!.newPage();
+    await actAs(theirs, 'FullAccess');
+    await theirs.goto('/');
+    await expect(theirs.getByRole('group', { name: 'Disaster Response', exact: true })).toContainText('466-22');
+    await expect(theirs.getByRole('combobox')).toHaveCount(0);
+    await expect(theirs.getByRole('link', { name: 'Staff' })).toBeVisible(); // still Full Access otherwise
+    await expect(theirs.getByRole('link', { name: 'Outside Places' })).toHaveCount(0);
+    await theirs.close();
+  } finally {
+    await set(false);
+  }
+  expect((await reach()).length).toBeGreaterThan(1);
+});

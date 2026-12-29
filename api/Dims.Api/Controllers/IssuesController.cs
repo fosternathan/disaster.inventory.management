@@ -61,7 +61,7 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
             GapDefaults.Combinations.Select(c => new GapCombinationDto(c.Group, c.Activity, c.Position)).ToList());
     }
 
-    private bool IsCenterStaff => ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
+    private bool IsCenterStaff => ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole);
 
     /// <summary>A location of this DR, or for the center's staff the warehouse, which is on no DR.</summary>
     private Task<Location?> IssuePlaceAsync(int drId, int locationId, CancellationToken ct)
@@ -156,7 +156,7 @@ public class IssuesController(IApplicationDbContext db, IDrAccessScope scope, IC
             .Where(i => i.Status == ItemStatus.InStock && i.IsActive), caseIds, ct)).Select(d => d.Item).Where(i => !ids.Contains(i.Id)).ToList();
         var all = chosen.Concat(contents).OrderBy(i => i.ItemNumber).ToList();
 
-        if (currentUser.Role == AppRole.DrUser && all.FirstOrDefault(i => i.Location is { IsLogisticsCenter: true }) is { } warehoused)
+        if (currentUser.EquipmentRole == AppRole.DrUser && all.FirstOrDefault(i => i.Location is { IsLogisticsCenter: true }) is { } warehoused)
             return StatusCode(StatusCodes.Status403Forbidden, $"{warehoused.ItemNumber} is in a warehouse. Only Logistics Fulfillment staff, Full Access or an Admin can issue it.");
         if (person is null && all.FirstOrDefault(i => i.ItemType!.NameRequiredForIssue) is { } named)
             return BadRequest($"{named.ItemNumber} is a {named.ItemType!.Description}, which must be issued to a named person.");

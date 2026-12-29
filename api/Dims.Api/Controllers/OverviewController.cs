@@ -68,7 +68,7 @@ public class OverviewController(IApplicationDbContext db, IDrAccessScope scope, 
                 coming.GetValueOrDefault(d.Id), missing.GetValueOrDefault(d.Id), staff.GetValueOrDefault(d.Id), types, tiles[d.Id]);
         }).ToList();
 
-        if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)) return new OverviewDto(rows, []);
+        if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole)) return new OverviewDto(rows, []);
         var warehouses = await db.Locations.AsNoTracking().Where(l => l.IsLogisticsCenter && l.DisasterResponseId == null).OrderBy(l => l.Name)
             .Select(l => new WarehouseSummaryDto(l.Id, l.Name, l.City, l.State,
                 db.InventoryItems.Count(i => i.LocationId == l.Id && i.IsActive && i.Status == ItemStatus.InStock),

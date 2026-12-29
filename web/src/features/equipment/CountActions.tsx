@@ -4,6 +4,7 @@ import { AddRegular, PrintRegular } from '@fluentui/react-icons';
 import { Dropdown } from '../../components/Dropdown';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { useAuth } from '../../auth/AuthContext';
+import { isCenterRole } from '../../auth/roles';
 import { getErrorMessage } from '../../api/errors';
 import { useCanSeeScreen } from '../../app/useMyScreens';
 import { downloadAnyCountSheet, downloadCountSheet, useCountSheetPlaces, useLocations, useStartCount } from './equipment.api';
@@ -17,7 +18,7 @@ import { CountWorkspace } from './CountWorkspace';
  */
 export function CountActions({ drId, primary = false, canStart = true }: { drId: number; primary?: boolean; canStart?: boolean }) {
   const { canEditEquipment, user } = useAuth();
-  const national = user?.role === 'Admin' || user?.role === 'FullAccess' || user?.role === 'Logistics';
+  const national = isCenterRole(user);
   const canSee = useCanSeeScreen();
   // The same location choice serves both: starting a count, or printing the sheet to take to the shelf.
   const [choosing, setChoosing] = useState<'count' | 'sheet' | null>(null);

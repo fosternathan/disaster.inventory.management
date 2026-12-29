@@ -19,7 +19,7 @@ namespace Dims.Api.Controllers;
 [Authorize(Policy = Policies.CanEditEquipment)]
 public class MissingStockController(IApplicationDbContext db, ICurrentUserService currentUser, ILogger<MissingStockController> logger) : ControllerBase
 {
-    private bool IsCenterStaff => ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
+    private bool IsCenterStaff => ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole);
 
     [HttpGet]
     public async Task<ActionResult<List<MissingItemDto>>> GetAll(CancellationToken ct)

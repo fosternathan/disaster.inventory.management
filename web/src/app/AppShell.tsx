@@ -56,7 +56,7 @@ import {
   PersonAddRegular,
 } from '@fluentui/react-icons';
 import { useAuth, type Role } from '../auth/AuthContext';
-import { isEquipmentOnlyRole } from '../auth/roles';
+import { isCenterRole, isEquipmentOnlyRole } from '../auth/roles';
 import { useIsMobile } from './useIsMobile';
 import { getAppTheme, type ThemePreference } from './theme';
 import { avatarInitials } from './accountInitials';
@@ -65,7 +65,7 @@ import { usePreferences } from './PreferencesContext';
 import { BrandMark } from './BrandMark';
 import { GridRefreshIndicator } from './GridRefreshIndicator';
 import { useTestDataActions } from '../features/settings/testData.api';
-import { ROLE_LABELS } from '../features/users/users.api';
+import { roleLabel, ROLE_LABELS } from '../features/users/users.api';
 import { useCurrentDr } from '../features/disaster-responses/CurrentDrContext';
 import { Dropdown } from '../components/Dropdown';
 
@@ -488,7 +488,7 @@ export function AppShell() {
                   <Body1Strong>{user.displayName}</Body1Strong>
                   {user.email && <Caption1>{user.email}</Caption1>}
                   <Caption1>
-                    {ROLE_LABELS[user.role]} · {isEntra ? 'Microsoft account' : 'Email sign-in'}
+                    {roleLabel(user.roleName ?? user.role)} · {isEntra ? 'Microsoft account' : 'Email sign-in'}
                   </Caption1>
                 </div>
                 <MenuDivider />
@@ -552,7 +552,7 @@ export function AppShell() {
           )}
           {(isEquipmentOnlyRole(user.role) ? scopedNav(user.role) : navGroups).map((group) => {
             const items = group.items.filter(
-              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || user.role !== 'Viewer') && canSee(item.to),
+              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || isCenterRole(user)) && (item.to !== '/vendor-returns' || !user.drOnly) && canSee(item.to),
             );
             if (items.length === 0) return null;
             return (

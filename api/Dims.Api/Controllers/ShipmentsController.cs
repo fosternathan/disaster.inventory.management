@@ -41,15 +41,15 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         s.ToLocation?.DisasterResponseId == drId && s.FromLocation?.DisasterResponseId != drId,
         s.ShippedAtUtc, s.ReceivedAtUtc, s.ImportFileName, s.Cases.Count, s.Cases.Count(c => c.IsReceived), s.Cases.Sum(c => c.Items.Count),
         string.Join(", ", s.Cases.Select(c => c.TrackingNumber).Where(t => t.Length > 0).Distinct()), s.CreatedAtUtc, s.CreatedBy,
-        ReceivingRules.CanReceive(currentUser.Role, s.ToLocation?.IsLogisticsCenter ?? false) && s.DisasterResponseId == drId, s.DisasterResponseId,
+        ReceivingRules.CanReceive(currentUser.EquipmentRole, s.ToLocation?.IsLogisticsCenter ?? false) && s.DisasterResponseId == drId, s.DisasterResponseId,
         MaySend(s.FromLocation, s.ToLocation));
 
-    private bool MaySend(Location? from) => from is not { IsLogisticsCenter: true } || ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
+    private bool MaySend(Location? from) => from is not { IsLogisticsCenter: true } || ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole);
 
     private static bool IsOutside(Location? place) => place is { DisasterResponseId: null, IsLogisticsCenter: false };
 
     /// <summary>Sending from the center, or away to an outside place, is for the center's staff.</summary>
-    private bool MaySend(Location? from, Location? to) => MaySend(from) && (!IsOutside(to) || ShippingRules.CanSendFromLogisticsCenter(currentUser.Role));
+    private bool MaySend(Location? from, Location? to) => MaySend(from) && (!IsOutside(to) || ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole));
 
     /// <summary>Nobody at an outside place receives in the app: what is sent there arrives at once and leaves the DR's inventory.</summary>
     private static void Depart(Shipment shipment)
@@ -150,7 +150,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
     public async Task<ActionResult<List<DrDestinationDto>>> OtherDrDestinations(int drId, CancellationToken ct)
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
-        if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)) return CenterOnly();
+        if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole)) return CenterOnly();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         return await OtherDrLocations(drId).Where(l => l.DateClosed == null || l.DateClosed >= today)
             .OrderBy(l => l.DisasterResponse!.DrNumber).ThenBy(l => l.Name)
@@ -166,7 +166,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
     public async Task<ActionResult<List<WarehouseCaseDto>>> WarehouseCases(int drId, CancellationToken ct)
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
-        if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)) return CenterOnly();
+        if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole)) return CenterOnly();
         return await Db.InventoryItems.AsNoTracking()
             .Where(i => i.Location!.IsLogisticsCenter && i.ItemType!.IsCase && i.ParentCaseId == null && i.IsActive && i.Status == ItemStatus.InStock
                 && !Db.ShipmentCases.Any(x => x.CaseItemId == i.Id && !x.IsReceived))
@@ -188,7 +188,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var to = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.ToLocationId && (l.DisasterResponseId == drId || l.IsLogisticsCenter
             || Db.DrOutsidePlaces.Any(p => p.LocationId == l.Id && p.DisasterResponseId == drId)), ct);
         // Straight to another open DR: for the center's staff only, and only from this DR's own shelves.
-        if (to is null && ShippingRules.CanSendFromLogisticsCenter(currentUser.Role) && from is { IsLogisticsCenter: false } && (dto.ExpectedCases?.Count ?? 0) == 0)
+        if (to is null && ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole) && from is { IsLogisticsCenter: false } && (dto.ExpectedCases?.Count ?? 0) == 0)
             to = await OtherDrLocations(drId).FirstOrDefaultAsync(l => l.Id == dto.ToLocationId, ct);
         if (from is null || to is null) return BadRequest("Choose locations in this Disaster Response, or the Logistics Fulfillment Center.");
         if (ShipDateProblem(dto.ShipDate) is { } badDate) return BadRequest(badDate);
@@ -287,7 +287,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (shipment.ShippedAtUtc is not null) return Detail(shipment, drId); // already shipped: replaying the request changes nothing
         if (!MaySend(shipment.FromLocation, shipment.ToLocation)) return CenterOnly();
         var destination = OtherDrOf(shipment.ToLocation!, drId);
-        if (destination is not null && !ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)) return CenterOnly();
+        if (destination is not null && !ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole)) return CenterOnly();
         if (shipment.Cases.Count == 0) return BadRequest("Add at least one case.");
 
         if (ShipDateProblem(dto?.ShipDate) is { } badDate) return BadRequest(badDate);
@@ -371,8 +371,8 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var shipmentCase = shipment?.Cases.FirstOrDefault(c => c.Id == caseId);
         if (shipment is null || shipmentCase is null) return NotFound();
         // Receiving depends on the role and on where the shipment is going, so a DR user cannot receive at the Logistics Fulfillment Center.
-        if (!ReceivingRules.CanReceive(currentUser.Role, shipment.ToLocation?.IsLogisticsCenter ?? false))
-            return StatusCode(StatusCodes.Status403Forbidden, ReceivingRules.RefusalFor(currentUser.Role, shipment.ToLocation?.IsLogisticsCenter ?? false));
+        if (!ReceivingRules.CanReceive(currentUser.EquipmentRole, shipment.ToLocation?.IsLogisticsCenter ?? false))
+            return StatusCode(StatusCodes.Status403Forbidden, ReceivingRules.RefusalFor(currentUser.EquipmentRole, shipment.ToLocation?.IsLogisticsCenter ?? false));
         if (shipmentCase.IsReceived) return Detail(shipment, drId); // already received: replaying the request changes nothing
         if (!shipmentCase.IsShipped) return Conflict("This case has not been shipped yet.");
         if (shipment.ToLocation?.DateClosed is { } closed && closed < DateOnly.FromDateTime(DateTime.UtcNow)) return BadRequest($"{shipment.ToLocation.Name} is closed.");

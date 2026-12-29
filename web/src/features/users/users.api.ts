@@ -20,7 +20,8 @@ export interface AppUser {
   id: number;
   email: string;
   displayName: string;
-  role: Role;
+  /** A built-in role, or the name of an added one. */
+  role: string;
   isActive: boolean;
   /** When this person last signed in (null if never). */
   lastSignInUtc: string | null;
@@ -31,7 +32,8 @@ export interface AppUser {
 export interface CreateAppUser {
   email: string;
   displayName: string;
-  role: Role;
+  /** A built-in role, or the name of an added one. */
+  role: string;
   isActive: boolean;
   /** Email the person an invitation once they are added. */
   sendInvitation: boolean;
@@ -40,7 +42,8 @@ export interface CreateAppUser {
 
 export interface UpdateAppUser {
   displayName: string;
-  role: Role;
+  /** A built-in role, or the name of an added one. */
+  role: string;
   isActive: boolean;
   signInMethod: SignInMethod;
 }
@@ -58,6 +61,9 @@ export const ROLE_LABELS: Record<Role, string> = {
   DrUser: 'DR User',
   Logistics: 'Logistics Fulfillment',
 };
+
+/** What a role is called on screen. An added role goes by its own name. */
+export const roleLabel = (role: string) => ROLE_LABELS[role as Role] ?? role;
 
 /** Admin only: the API answers 403 for everyone else, so only enable this for admins. */
 export function useUsers(enabled = true) {

@@ -126,7 +126,7 @@ public sealed class EmailSignInService(
                  "A six-digit code will be emailed to you to complete sign-in.",
         };
         var body = $"Hello {user.DisplayName},{Environment.NewLine}{Environment.NewLine}" +
-                   $"You have been given access to the Disaster Inventory Management System with the {user.Role} role.{Environment.NewLine}{Environment.NewLine}" +
+                   $"You have been given access to the Disaster Inventory Management System with the {user.RoleName} role.{Environment.NewLine}{Environment.NewLine}" +
                    $"{how}{SignInLink(requestOrigin)}{Environment.NewLine}{Environment.NewLine}" +
                    $"Regards,{Environment.NewLine}DIMS Team";
         try
@@ -198,7 +198,7 @@ public sealed class EmailSignInService(
         }
 
         pending.ConsumedAtUtc = now;
-        var user = await db.AppUsers.FirstOrDefaultAsync(u => u.Email == normalized && u.IsActive, ct);
+        var user = await db.AppUsers.Include(u => u.AddedRole).FirstOrDefaultAsync(u => u.Email == normalized && u.IsActive, ct);
         if (user is null || !user.AllowsEmailSignIn)
         {
             await db.SaveChangesAsync(ct);
@@ -209,7 +209,7 @@ public sealed class EmailSignInService(
 
         var result = await StartSessionAsync(user, ct);
         await securityLog.RecordAsync(SecurityEvents.SignInSucceeded, SecurityEvents.OutcomeSuccess, normalized, normalized,
-            $"Session started as {user.Role}", ipAddress, ct);
+            $"Session started as {user.RoleName}", ipAddress, ct);
         return result;
     }
 

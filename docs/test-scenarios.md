@@ -218,6 +218,14 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 203 | A grid wider than the window can be scrolled sideways without first scrolling down the page | `equipment.spec.ts` |
 | 204 | Admin, Full Access and Logistics Fulfillment print a count sheet for any location, on any DR, a warehouse or an outside place | `CountSheetTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 205 | Nobody else can print for a location outside their DR | `CountSheetTests` |
+| 220 | An Admin turns on hotels from Lodging Management with an https address; others cannot see or change it | `LodgingHotelsTests`, `LodgingCard.test.tsx`, `lodging.spec.ts` |
+| 221 | Test connection says whether Lodging accepted this app's key, or why not, and never shows the key | `LodgingHotelsTests`, `LodgingCard.test.tsx`, `lodging.spec.ts` |
+| 222 | The Hotel list offers the DR's hotels from Lodging, without the ones already here. Sample data: Holiday Inn Express on `466-22` came from Lodging | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |
+| 223 | Picking one copies it onto the DR once; a typed-in hotel with the same name and city is used as it is | `LodgingHotelsTests`, `SqlServerTests`, `staffing.test.tsx`, `lodging.spec.ts` |
+| 224 | A hotel that is not on this DR in Lodging, or cannot be read, is refused and nothing is saved | `LodgingHotelsTests` |
+| 225 | When Lodging is down, slow or does not know the DR, its own hotels are still offered with a message | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |
+| 226 | Switched off, Lodging is never called; nobody reads hotels for a DR they may not use | `LodgingHotelsTests` |
+| 227 | While Lodging is on, only an Admin adds or changes a hotel; others still pick one for a person | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

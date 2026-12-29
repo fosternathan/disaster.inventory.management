@@ -266,6 +266,8 @@ jobs:
           # The e2e run is one anonymous "user" (one address) making many calls; don't let the per-user rate limits throttle it.
           # CI-only key for the Test sign-in helper; a deployed Test environment sets none, which disables the helper.
           TestSignIn__Key: ci-only-test-signin-key-0000
+          # The key the API sends to the stand-in for Lodging Management that e2e/lodging.spec.ts starts.
+          LodgingApi__Key: ci-only-lodging-api-key-0123456789abcdef
           RateLimiting__RequestsPerMinute: "100000"
           RateLimiting__HeavyRequestsPerMinute: "100000"
           ConnectionStrings__DimsDb: Server=localhost,1433;Database=DimsDb;User Id=sa;Password=DimsCi!2026;TrustServerCertificate=True;Encrypt=False
@@ -295,6 +297,7 @@ jobs:
           E2E_BASE_URL: ${{ env.WEB_URL }}
           E2E_API_URL: ${{ env.API_URL }}/api
           E2E_TEST_SIGNIN_KEY: ci-only-test-signin-key-0000
+          E2E_LODGING_KEY: ci-only-lodging-api-key-0123456789abcdef
 
       - name: Post test results to summary
         if: always()

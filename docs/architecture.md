@@ -23,7 +23,7 @@ All entities are audited (created/modified by and when; field-level audit log) a
 - **Places and parties**: `Location` (belongs to a DR, or national when `DisasterResponseId` is null, as the Logistics Fulfillment Center; parent location; open/closed dates), `Vendor`, `Staff`.
 - **Equipment**: `InventoryItem` belongs to one DR, has a unique `ItemNumber` per DR, an optional `ParentCaseId`, a maintenance note, a sealed flag (cases), a `Status` (InStock, Issued, InTransit, ReturnedToVendor, Missing) and a `LocationId` that is set only while in stock.
 - **Movement**: `Shipment` (from/to location) has `ShipmentCase` rows (**each with its own tracking number and carrier**) which have `ShipmentCaseItem` rows (received or not). `IssueRecord`, `VendorReturn`, `CountSession` and `CountLine` record the rest.
-- **Operations**: `Hotel`, `Vehicle`, `SitRep`.
+- **Operations**: `Hotel` (with `LodgingHotelId` when it was picked from Disaster Lodging Management, unique per DR), `Vehicle`, `SitRep`.
 
 Foreign keys are Restrict except Shipment to cases to case items, count session to lines and item type to valid cases, so a DR with records cannot be deleted.
 
@@ -59,6 +59,7 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 | `api/notifications` | In-app notices and marking them read |
 | `.../reports/summary`, `.../reports/{key}/pdf` | The DR report with notes; any report as a PDF |
 | `api/roles`, `api/me/screens` | View, Add, Edit and Delete by screen; screens off the user's menu |
+| `api/settings/lodging`, `.../test`, `.../hotels/lodging` | Reading hotels by DR from Disaster Lodging Management (server to server, shared key) |
 | `api/branding`, `api/branding/customization` | Logo, names, words and colour |
 | `.../roster`, `.../hotels`, `.../vehicles`, `.../sitreps`, `.../reports` | Staffing screens and reports (not DR users or Logistics) |
 | `.../shipments` | List, get, `by-tracking`, create (send cases or expected cases), `warehouse-cases` (center staff), `ship-date`, `cases/{id}/tracking`, `ship`, `cases/{id}/receive`, `packing-list`, cancel; `.../cases`: list, get, new box, `lookup`, `candidates`, `contents`; `item-types/{id}/cases` and `/size` (Admin); `accessories` |

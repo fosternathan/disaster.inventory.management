@@ -24,7 +24,7 @@ Deliberately **not** imported: staff, DST staff, vehicles, hotels, inventory ite
 
 ## Warehouse stock
 
-The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Dell E5480 laptops) and `LFC-C02` (5 Verizon hot spots). They last belonged to the closed flood DR and are still sealed. Training data has none.
+The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Dell E5480 laptops) and `LFC-C02` (5 Verizon hot spots). They last belonged to the closed flood DR and are still sealed. One radio, `RAD-0001`, came back from the tornado DR and is on the shelf too, so that DR has run out of radios. Training data has none.
 
 ## Tiles
 

@@ -17,7 +17,7 @@ Staff qualifications are not built.
 
 ## Equipment tiles
 
-Above the reports are tiles of what the DR has now, for the kinds of equipment an Admin has put on the SitRep. They work like the [dashboard's](home.md#tiles) and refresh every 30 seconds. A closed DR shows only the kinds it still has. The tiles are not part of the emailed report.
+Above the reports are tiles of what the DR has now, for the kinds of equipment an Admin has put on the SitRep. They work like the [dashboard's](home.md#tiles) and refresh every 30 seconds, but a kind the DR has never had is shown too, as out of stock. A closed DR shows only the kinds it still has. The tiles are not part of the emailed report.
 
 ## Sending a SitRep
 

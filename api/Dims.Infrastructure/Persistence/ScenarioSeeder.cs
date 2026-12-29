@@ -326,6 +326,10 @@ public static class ScenarioSeeder
         var returned = c.Item("LT-E5470", SeedScenarios.LaptopIssuedAndReturned, "Laptop: Dell E5470", hq, serial: "SN-E547-0004", vendor: nhq, price: 1250m, manufacturer: "Dell", model: "E5470");
         c.Issue(returned, drew, hq, daysAgo: 9, returnedDaysAgo: 4);
 
+        // Issued, then taken back by the warehouse: no longer on the DR, though it is still recorded there until it ships again
+        var radio = c.Item("RAD-UHH", SeedScenarios.ReturnedToWarehouseRadio, "Radio: UHF Handheld", c.Lfc, serial: "SN-RAD-0001", vendor: nhq);
+        c.Issue(radio, drew, hq, daysAgo: 9, returnedDaysAgo: 3);
+
         // 4. Shipment received complete, each case with its own tracking number
         var laptopCase = c.Item("CASE-LE547", SeedScenarios.ReceivedCaseLaptops, "Dell E5470 Laptop - 6PK", hq, vendor: nhq, manufacturer: "Pelican", model: "1620");
         for (var i = 1; i <= 3; i++) c.Item("LT-E5470", $"E547-{100 + i:0000}", "Laptop: Dell E5470", hq, parent: laptopCase, serial: $"SN-E547-{100 + i:0000}", vendor: nhq);

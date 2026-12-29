@@ -218,7 +218,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 203 | A grid wider than the window can be scrolled sideways without first scrolling down the page | `equipment.spec.ts` |
 | 204 | Admin, Full Access and Logistics Fulfillment print a count sheet for any location, on any DR, a warehouse or an outside place | `CountSheetTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 205 | Nobody else can print for a location outside their DR | `CountSheetTests` |
-| 206 | Each kind of equipment has a dashboard tile on every DR, green when ample and in its level's color when low; with no levels it is red only when none are in stock (sample: laptops are low, printers ample, tablets have no levels, radios are out) | `StockTileTests`, `StockTiles.test.tsx`, `Overview.test.tsx`, `home.spec.ts` |
+| 206 | Each kind of equipment a DR has or once had has a dashboard tile, green when ample and in its level's color when low; with no levels it is red only when none are in stock (sample: laptops are low, printers ample, tablets have no levels, radios are out) | `StockTileTests`, `StockTiles.test.tsx`, `Overview.test.tsx`, `home.spec.ts` |
 | 207 | The SitReps screen has its own choice of tiles, for that DR only (sample: radios only on the dashboard, GPS only on the SitRep) | `StockTileTests`, `staffing.test.tsx`, `home.spec.ts` |
 | 208 | An Admin sets which tiles show, their levels and colors, once for every DR; bad levels and other roles are refused | `StockTileTests`, `StockTiles.test.tsx`, `home.spec.ts` |
 | 209 | The dashboard shows every open DR or just one, and refreshes by itself | `Overview.test.tsx`, `home.spec.ts` |
@@ -226,6 +226,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 211 | Each warehouse has the dashboard tiles too, for what is in stock there, seen only by Admin, Full Access and Logistics Fulfillment | `StockTileTests`, `Overview.test.tsx`, `home.spec.ts` |
 | 212 | A DR user sees only their DR, with its name in the header in place of the dropdown; one on several DRs keeps the dropdown; an Admin acting as a DR user is held to the last DR chosen | `CurrentDrContext.test.tsx`, `AppRoutes.test.tsx`, `Overview.test.tsx`, `home.spec.ts` |
 | 215 | The tile settings, the logo, and the names and color each have their own page, opened from a line in the settings grid that says what is set; Admin only | `AppSettingsCard.test.tsx`, `home.spec.ts`, `branding.spec.ts` |
+| 217 | A DR's dashboard and SitRep numbers leave out equipment on its way or received back at the warehouse, and a kind the DR has never had gets no dashboard tile; one that ran out keeps it (sample: radio `RAD-0001` went back, satellites were never there) | `StockTileTests`, `SqlServerTests`, `home.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

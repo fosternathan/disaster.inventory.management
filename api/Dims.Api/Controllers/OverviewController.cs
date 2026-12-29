@@ -31,45 +31,41 @@ public class OverviewController(IApplicationDbContext db, IDrAccessScope scope, 
         var drs = await db.DisasterResponses.AsNoTracking().Where(d => d.Status == DisasterResponseStatus.Open && (scope.SeesAll || assigned.Contains(d.Id))).OrderBy(d => d.DrNumber).ToListAsync(ct);
         var ids = drs.Select(d => d.Id).ToList();
 
-        // The same items a DR's inventory holds: not missing, not under national control, not sent outside.
-        var items = (await db.InventoryItems.AsNoTracking()
-                .Where(i => ids.Contains(i.DisasterResponseId) && i.IsActive)
-                .GroupBy(i => new { i.DisasterResponseId, i.Status, i.NationalControl, Placed = i.LocationId != null })
-                .Select(g => new { g.Key, Count = g.Count() })
-                .ToListAsync(ct))
-            .ToLookup(g => g.Key.DisasterResponseId);
+        // Only what is on the DR: not on its way, not back at the warehouse, not under national control, not sent outside.
+        var items = await db.InventoryItems.AsNoTracking().Where(StockTiles.OnDr).Where(i => ids.Contains(i.DisasterResponseId))
+            .GroupBy(i => new { i.DisasterResponseId, i.Status }).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => (g.Key.DisasterResponseId, g.Key.Status), g => g.Count, ct);
+        var missing = await db.InventoryItems.AsNoTracking().Where(i => ids.Contains(i.DisasterResponseId) && i.IsActive && i.Status == ItemStatus.Missing)
+            .GroupBy(i => i.DisasterResponseId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
         var staff = await db.Staff.AsNoTracking().Where(s => ids.Contains(s.DisasterResponseId) && s.IsActive)
             .GroupBy(s => s.DisasterResponseId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
         var coming = await db.Shipments.AsNoTracking().Where(s => ids.Contains(s.DisasterResponseId) && s.ShippedAtUtc != null && s.ReceivedAtUtc == null && s.ToLocation!.DisasterResponseId != null)
             .GroupBy(s => s.DisasterResponseId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
-        // Only the types someone has given a color or a restock level, and only where the DR has that type at all.
+        // Only the types someone has given a color or a restock level, and only where the DR has, or once had, that type.
         var watched = await db.ItemTypes.AsNoTracking().Where(t => t.DashboardColor != "" || t.RestockBelow != null).OrderBy(t => t.Name)
             .Select(t => new { t.Id, t.Name, t.DashboardColor, t.RestockBelow }).ToListAsync(ct);
         var watchedIds = watched.Select(t => t.Id).ToList();
-        var stock = (await db.InventoryItems.AsNoTracking()
-                .Where(i => ids.Contains(i.DisasterResponseId) && i.IsActive && watchedIds.Contains(i.ItemTypeId))
-                .GroupBy(i => new { i.DisasterResponseId, i.ItemTypeId, InStock = i.Status == ItemStatus.InStock && !i.NationalControl })
-                .Select(g => new { g.Key, Count = g.Count() })
-                .ToListAsync(ct))
-            .ToLookup(g => (g.Key.DisasterResponseId, g.Key.ItemTypeId));
-        var tiles = await StockTiles.ForAsync(db, drs, onSitrep: false, ct);
+        var stock = await db.InventoryItems.AsNoTracking().Where(StockTiles.OnDr)
+            .Where(i => ids.Contains(i.DisasterResponseId) && watchedIds.Contains(i.ItemTypeId) && i.Status == ItemStatus.InStock)
+            .GroupBy(i => new { i.DisasterResponseId, i.ItemTypeId }).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => (g.Key.DisasterResponseId, g.Key.ItemTypeId), g => g.Count, ct);
+        var everHeld = await StockTiles.EverHeldAsync(db, ids, ct);
+        var tiles = await StockTiles.ForDashboardAsync(db, drs, everHeld, ct);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         var rows = drs.Select(d =>
         {
-            var held = items[d.Id].Where(g => !g.Key.NationalControl && g.Key.Status != ItemStatus.Missing
-                && !(g.Key.Status == ItemStatus.ReturnedToVendor && g.Key.Placed)).ToList();
+            var (inStockHere, issued) = (items.GetValueOrDefault((d.Id, ItemStatus.InStock)), items.GetValueOrDefault((d.Id, ItemStatus.Issued)));
             var restocking = !d.NoRestock
                 && (d.CloseDate is null || today < d.CloseDate.Value.AddDays(-d.RestockStopDays));
-            var types = watched.Where(t => stock.Contains((d.Id, t.Id))).Select(t =>
+            var types = watched.Where(t => everHeld.Contains((d.Id, t.Id))).Select(t =>
             {
-                var inStock = stock[(d.Id, t.Id)].Where(g => g.Key.InStock).Sum(g => g.Count);
+                var inStock = stock.GetValueOrDefault((d.Id, t.Id));
                 return new TypeStockDto(t.Id, t.Name, t.DashboardColor, inStock, t.RestockBelow, restocking && inStock < t.RestockBelow);
             }).ToList();
-            return new DrSummaryDto(d.Id, d.DrNumber, d.Name, d.Status, held.Sum(g => g.Count),
-                held.Where(g => g.Key.Status == ItemStatus.InStock).Sum(g => g.Count), held.Where(g => g.Key.Status == ItemStatus.Issued).Sum(g => g.Count),
-                coming.GetValueOrDefault(d.Id), items[d.Id].Where(g => g.Key.Status == ItemStatus.Missing).Sum(g => g.Count), staff.GetValueOrDefault(d.Id), types, tiles[d.Id]);
+            return new DrSummaryDto(d.Id, d.DrNumber, d.Name, d.Status, inStockHere + issued, inStockHere, issued,
+                coming.GetValueOrDefault(d.Id), missing.GetValueOrDefault(d.Id), staff.GetValueOrDefault(d.Id), types, tiles[d.Id]);
         }).ToList();
 
         if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)) return new OverviewDto(rows, []);

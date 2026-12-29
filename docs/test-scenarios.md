@@ -212,6 +212,11 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 197 | A colour too light to read, or not a colour, is refused | `CustomizationTests` |
 | 198 | A count sheet prints what a location holds, with tick boxes and blank lines | `CountSheetTests`, `countSheet.test.tsx`, `equipment.spec.ts` |
 | 199 | No count sheet for a location of another DR | `CountSheetTests` |
+| 200 | The count sheet says whether each case is still sealed; a box says nothing | `CountSheetTests`, `equipment.spec.ts` |
+| 201 | Each item on the count sheet has a barcode that reads back as its item number | `CountSheetTests` |
+| 202 | Print a count sheet or start a count from the Inventory and Locations screens, as far as the role allows | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 204 | Admin, Full Access and Logistics Fulfillment print a count sheet for any location, on any DR, a warehouse or an outside place | `CountSheetTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 205 | Nobody else can print for a location outside their DR | `CountSheetTests` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

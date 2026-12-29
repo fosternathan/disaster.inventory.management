@@ -134,7 +134,7 @@ test('an admin edits from the All DRs list and reads the item history', async ({
   await page.getByRole('dialog').screenshot({ path: 'test-results/history.png' });
 });
 
-// Scenarios 198 and 199 in docs/test-scenarios.md.
+// Scenarios 198 to 200 in docs/test-scenarios.md.
 test('a count sheet downloads for a location', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await actAs(page, 'Admin');
@@ -146,5 +146,42 @@ test('a count sheet downloads for a location', async ({ page }) => {
   await page.getByRole('option', { name: /CLOSET/ }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PDF' }).click();
-  expect((await download).suggestedFilename()).toContain('count-sheet');
+  const file = await download;
+  expect(file.suggestedFilename()).toContain('count-sheet');
+  // The sheet has a Sealed column.
+  const chunks: Buffer[] = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+  expect(Buffer.concat(chunks).toString('latin1')).toContain('(Sealed) Tj');
+});
+
+// Scenario 202 in docs/test-scenarios.md.
+for (const [screen, width] of [['inventory', 375], ['locations', 768], ['inventory', 1280]] as const) {
+  test(`a count sheet prints from the ${screen} screen at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await actAs(page, 'Admin');
+    await page.goto(`/${screen}`);
+    await page.getByRole('combobox', { name: 'Disaster Response' }).click();
+    await page.getByRole('option', { name: /466-22/ }).click();
+    await expect(page.getByRole('button', { name: 'New count' })).toBeInViewport();
+    await page.getByRole('button', { name: 'Print count sheet' }).click();
+    await page.getByRole('combobox', { name: /Location to count/ }).click();
+    await page.getByRole('option', { name: /CLOSET/ }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download PDF' }).click();
+    expect((await download).suggestedFilename()).toContain('count-sheet');
+  });
+}
+
+// Scenario 204 in docs/test-scenarios.md.
+test('an admin prints a warehouse count sheet from the All DRs view', async ({ page }) => {
+  await actAs(page, 'Admin');
+  await page.goto('/inventory');
+  await page.getByRole('combobox', { name: 'Disaster Response' }).click();
+  await page.getByRole('option', { name: 'All DRs' }).click();
+  await page.getByRole('button', { name: 'Print count sheet' }).click();
+  await page.getByRole('combobox', { name: /Location to count/ }).click();
+  await page.getByRole('option', { name: /^LFC .*Not on a DR/ }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  expect((await download).suggestedFilename()).toContain('no-dr-LFC');
 });

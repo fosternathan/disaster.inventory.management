@@ -270,8 +270,27 @@ export function useItemNoteChange(drId: number, id: number) {
 }
 
 /** Saves the location's count sheet as a PDF. */
-export async function downloadCountSheet(drId: number, locationId: number) {
-  const response = await apiClient.get<Blob>(`/disaster-responses/${drId}/counts/sheet?locationId=${locationId}`, { responseType: 'blob' });
+export function downloadCountSheet(drId: number, locationId: number) {
+  return saveSheet(`/disaster-responses/${drId}/counts/sheet?locationId=${locationId}`);
+}
+
+/** The same sheet for any place, on a DR or not: for Admin, Full Access and Logistics Fulfillment. */
+export function downloadAnyCountSheet(locationId: number) {
+  return saveSheet(`/count-sheets?locationId=${locationId}`);
+}
+
+export interface CountSheetPlace { id: number; code: string; name: string; drNumber: string | null; itemCount: number }
+
+export function useCountSheetPlaces(enabled: boolean) {
+  return useQuery({
+    queryKey: ['count-sheet-places'],
+    queryFn: async () => (await apiClient.get<CountSheetPlace[]>('/count-sheets/places')).data,
+    enabled,
+  });
+}
+
+async function saveSheet(path: string) {
+  const response = await apiClient.get<Blob>(path, { responseType: 'blob' });
   const url = URL.createObjectURL(response.data);
   const link = document.createElement('a');
   link.href = url;

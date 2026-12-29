@@ -32,6 +32,10 @@ public sealed class PdfDocument
     public void Line(double x1, double y, double x2) =>
         _pages[^1].Append(CultureInfo.InvariantCulture, $"0.5 w {x1:0.##} {PageHeight - y:0.##} m {x2:0.##} {PageHeight - y:0.##} l S\n");
 
+    /// <summary>An empty square to tick by hand, its top left at x, y.</summary>
+    public void Box(double x, double y, double size) =>
+        _pages[^1].Append(CultureInfo.InvariantCulture, $"0.8 w {x:0.##} {PageHeight - y - size:0.##} {size:0.##} {size:0.##} re S\n");
+
     /// <summary>A filled rectangle whose top left is at x, y; the colour is red, green and blue from 0 to 1.</summary>
     public void Fill(double x, double y, double width, double height, double red, double green, double blue) =>
         _pages[^1].Append(CultureInfo.InvariantCulture,

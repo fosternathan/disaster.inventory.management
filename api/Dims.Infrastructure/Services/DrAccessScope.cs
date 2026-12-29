@@ -8,10 +8,10 @@ public sealed class DrAccessScope(IApplicationDbContext db, ICurrentUserService 
 {
     private IReadOnlyList<int>? _assigned;
 
-    // Only the DR-only role is limited to assigned DRs; Admin, FullAccess, Viewer and Logistics Fulfillment work across every DR.
+    // Only DR-only roles are limited to assigned DRs: the DR user, and Full Access or Viewer when an Admin has made them so.
     // An Admin acting as a DR user (the role switcher) can still reach every DR without being assigned to it, so they can see what a
     // DR user sees in any DR. Everything else about the role (what they may edit or receive) is the DR user's.
-    public bool SeesAll => currentUser.ActualAdmin || currentUser.Role != Dims.Domain.Enums.AppRole.DrUser;
+    public bool SeesAll => currentUser.ActualAdmin || !currentUser.DrOnly;
 
     public async Task<IReadOnlyList<int>> AssignedDrIdsAsync(CancellationToken ct)
     {

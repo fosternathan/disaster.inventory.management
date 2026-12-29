@@ -12,7 +12,7 @@ Per Disaster Response, for Admin, Full Access and Viewer. The dashboard counts i
 | Shipments and relocations | Relocated Report, Case Delivery |
 | Equipment and staff by site | the counts in the SitRep reports |
 
-Missing stock, items under national control and equipment sent outside are not counted. The layouts have not been compared side by side with the Access output.
+Missing stock, items under national control, equipment the warehouse has received back and equipment sent outside are not counted. Issue and return history and Shipments and relocations still show what happened to them on the DR. The layouts have not been compared side by side with the Access output.
 
 ## API
 

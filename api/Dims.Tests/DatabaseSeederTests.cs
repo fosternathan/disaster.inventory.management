@@ -41,7 +41,7 @@ public class DatabaseSeederTests
         await DatabaseSeeder.SeedAsync(db);
         await DatabaseSeeder.SeedAsync(db);
 
-        Assert.Equal(DatabaseSeeder.SampleUsers.Count, db.AppUsers.Count());
+        Assert.Equal(DatabaseSeeder.SampleUsers.Count + 1, db.AppUsers.Count());
         Assert.Contains(db.AppUsers, u => u.Role == AppRole.DrUser);
     }
 

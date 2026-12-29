@@ -21,7 +21,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
 {
     private IQueryable<InventoryItem> Cases(int drId)
     {
-        var center = ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
+        var center = ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole);
         return Db.InventoryItems.Where(i => i.ItemType!.IsCase && i.IsActive
             && (i.DisasterResponseId == drId || (center && i.Location!.IsLogisticsCenter)));
     }
@@ -61,7 +61,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         if (await LackingAsync(drId, DrPermission.Shipping, ct) is { } lacking) return lacking;
-        var center = ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
+        var center = ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole);
         var location = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.LocationId && ((l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))) || (center && l.IsLogisticsCenter)), ct);
         if (location is null || location.DateClosed is not null) return BadRequest("Choose an open location in this Disaster Response.");
         var type = await Db.ItemTypes.FirstOrDefaultAsync(t => t.Name == CaseFit.BoxTypeName && t.IsActive, ct);

@@ -23,6 +23,7 @@ const data: Record<string, unknown> = {
   },
   hotels: [{ id: 4, name: 'Comfort Inn', city: 'Mayfield', guests: 1 }],
   vehicles: [{ id: 6, make: 'Ford', model: 'Transit', plateNumber: 'ORG-1', hasGasCard: true, isRedCross: false, drivers: '' }],
+  'sitreps/tiles': [{ itemGroupId: 1, name: 'Laptops', inStock: 4, issued: 2, color: '#d13438', below: 5 }],
   sitreps: [{ id: 8, reportDate: '2026-12-01', summary: 'Opened.', createdBy: 'x' }],
 }
 const wrap = (page: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FluentProvider theme={webLightTheme}><MemoryRouter>{page}</MemoryRouter></FluentProvider></QueryClientProvider>)
@@ -124,6 +125,12 @@ describe('Staffing screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send', hidden: true }))
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
     expect(api.post).toHaveBeenLastCalledWith('/disaster-responses/7/sitreps/8/email')
+  })
+
+  // Scenario 207 in docs/test-scenarios.md.
+  it('shows the equipment tiles above the situation reports', async () => {
+    wrap(<SitRepsPage />)
+    expect(await screen.findByRole('list', { name: 'Equipment now' })).toHaveTextContent('4in stockLaptops2 issuedBelow 5')
   })
 
   it('edits and deletes a hotel', async () => {

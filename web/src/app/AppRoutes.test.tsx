@@ -3,7 +3,7 @@ import { FluentProvider, webLightTheme } from '@fluentui/react-components'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ role: 'DrUser' as string }))
+const mocks = vi.hoisted(() => ({ role: 'DrUser' as string, currentDr: null as unknown }))
 
 vi.mock('./useMyScreens', () => ({ useCanSeeScreen: () => () => true }))
 vi.mock('../features/notifications/NotificationsBell', () => ({ NotificationsBell: () => null }))
@@ -30,7 +30,7 @@ vi.mock('../features/home/HomePage', () => ({ HomePage: () => <div>Home screen</
 vi.mock('../features/settings/testData.api', () => ({ useTestDataActions: () => ({ data: undefined }) }))
 vi.mock('../features/disaster-responses/CurrentDrContext', () => ({
   CurrentDrProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useCurrentDr: () => null,
+  useCurrentDr: () => mocks.currentDr,
 }))
 vi.mock('./GridRefreshIndicator', () => ({ GridRefreshIndicator: () => null }))
 vi.mock('./useIsMobile', () => ({ useIsMobile: () => false }))
@@ -47,6 +47,22 @@ function renderAt(path: string) {
 
 describe('AppRoutes for a scoped user', () => {
   afterEach(() => cleanup())
+
+  // Scenario 212
+  it('names the only DR in the header, and gives a box to choose when there are more', () => {
+    mocks.role = 'DrUser'
+    const tornado = { id: 1, drNumber: '466-22', name: 'Tornado' }
+    mocks.currentDr = { options: [tornado], current: tornado, canViewAll: false, allSelected: false }
+    renderAt('/')
+    expect(screen.getByRole('group', { name: 'Disaster Response' })).toHaveTextContent('466-22 Tornado')
+    expect(screen.queryByRole('combobox', { name: 'Disaster Response' })).not.toBeInTheDocument()
+    cleanup()
+    mocks.currentDr = { options: [tornado, { id: 2, drNumber: '512-26', name: 'Wildfire' }], current: tornado, canViewAll: false, allSelected: false }
+    renderAt('/')
+    expect(screen.getByRole('combobox', { name: 'Disaster Response' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Disaster Response' })).not.toBeInTheDocument()
+    mocks.currentDr = null
+  })
 
   it('shows only the equipment navigation entries', () => {
     mocks.role = 'DrUser'

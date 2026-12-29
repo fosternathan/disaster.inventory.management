@@ -75,6 +75,9 @@ namespace Dims.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AddedRoleId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -115,6 +118,8 @@ namespace Dims.Infrastructure.Migrations
                         .HasColumnType("nvarchar(10)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AddedRoleId");
 
                     b.HasIndex("Email")
                         .IsUnique();
@@ -1046,6 +1051,33 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("ItemGroups", (string)null);
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.ItemGroupStockLevel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Below")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
+                    b.Property<int>("ItemGroupId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemGroupId", "Below")
+                        .IsUnique();
+
+                    b.ToTable("ItemGroupStockLevels", (string)null);
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.ItemNote", b =>
                 {
                     b.Property<int>("Id")
@@ -1502,6 +1534,9 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("DrOnly")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsBuiltIn")
                         .HasColumnType("bit");
 
@@ -1520,6 +1555,11 @@ namespace Dims.Infrastructure.Migrations
 
                     b.Property<bool>("WarehouseAccess")
                         .HasColumnType("bit");
+
+                    b.Property<string>("WorksLike")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
@@ -2196,6 +2236,16 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("VendorReturns", (string)null);
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.AppUser", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.RoleDefinition", "AddedRole")
+                        .WithMany()
+                        .HasForeignKey("AddedRoleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AddedRole");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.CountLine", b =>
                 {
                     b.HasOne("Dims.Domain.Entities.CountSession", "CountSession")
@@ -2402,6 +2452,17 @@ namespace Dims.Infrastructure.Migrations
                     b.Navigation("Item");
 
                     b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.ItemGroupStockLevel", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.ItemGroup", "ItemGroup")
+                        .WithMany("StockLevels")
+                        .HasForeignKey("ItemGroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ItemGroup");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.ItemNote", b =>
@@ -2639,6 +2700,11 @@ namespace Dims.Infrastructure.Migrations
             modelBuilder.Entity("Dims.Domain.Entities.DisasterResponse", b =>
                 {
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.ItemGroup", b =>
+                {
+                    b.Navigation("StockLevels");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.ItemType", b =>

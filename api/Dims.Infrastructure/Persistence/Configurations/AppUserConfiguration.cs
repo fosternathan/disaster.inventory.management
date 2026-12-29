@@ -19,6 +19,9 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.SignInMethod).HasConversion<string>().HasMaxLength(10).IsRequired();
         builder.Property(u => u.CreatedBy).HasMaxLength(256);
         builder.Property(u => u.ModifiedBy).HasMaxLength(256);
+        builder.Ignore(u => u.RoleName);
+        // A role someone holds cannot be deleted.
+        builder.HasOne(u => u.AddedRole).WithMany().HasForeignKey(u => u.AddedRoleId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(u => u.Sessions).WithOne(s => s.AppUser).HasForeignKey(s => s.AppUserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -134,7 +134,55 @@ describe('RolesManager', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit Viewer' }))
 
-    expect(within(await screen.findByRole('dialog')).queryByRole('switch')).not.toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).queryByRole('switch', { name: /Warehouse/ })).not.toBeInTheDocument()
+  })
+
+  // Scenario 216
+  it('starts a new role from the built-in role it works like', async () => {
+    const user = userEvent.setup()
+    mocks.roles = [ADMIN, VIEWER, { ...VIEWER, id: 4, name: 'FullAccess', access: { contracts: 'View,Add,Edit,Delete', settings: 'None' } }]
+    renderManager()
+
+    await user.click(screen.getByRole('button', { name: 'Add Role' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Site Lead')
+    expect(within(dialog).getByRole('checkbox', { name: 'Edit on Contracts' })).not.toBeChecked()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Works like' }))
+    expect(screen.queryByRole('option', { name: 'Administrator' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: 'Full Access' }))
+    expect(within(dialog).getByRole('checkbox', { name: 'Edit on Contracts' })).toBeChecked()
+    await user.click(within(dialog).getByRole('switch', { name: 'DR only' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add Role' }))
+
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Site Lead', worksLike: 'FullAccess', drOnly: true }), expect.anything())
+  })
+
+  // Scenario 214
+  it('makes a role DR only, warning when people hold it', async () => {
+    const user = userEvent.setup()
+    mocks.roles = [{ ...VIEWER, peopleCount: 3, drOnly: false }]
+    renderManager()
+    expect(screen.getByText('Every DR')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Edit Viewer' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByText(/3 people have this role now/)).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('switch', { name: 'DR only' }))
+    expect(within(dialog).getByText(/3 people have this role now/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(mocks.update).toHaveBeenCalledWith({ id: 3, dto: expect.objectContaining({ drOnly: true }) }, expect.anything())
+  })
+
+  it.each([['DrUser', true], ['Logistics', false]])('does not offer to change DR only for %s', async (name, shown) => {
+    const user = userEvent.setup()
+    mocks.roles = [{ ...VIEWER, name, drOnly: shown }]
+    renderManager()
+    await user.click(screen.getByRole('button', { name: `Edit ${name}` }))
+    const toggle = within(await screen.findByRole('dialog')).queryByRole('switch', { name: 'DR only' })
+    if (shown) {
+      expect(toggle).toBeChecked()
+      expect(toggle).toBeDisabled()
+    } else expect(toggle).not.toBeInTheDocument()
   })
 
   it('switches warehouse details off for the Logistics role', async () => {

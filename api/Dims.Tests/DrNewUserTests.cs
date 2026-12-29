@@ -16,7 +16,7 @@ public class DrNewUserTests
         var db = TestDbContextFactory.Create();
         await DatabaseSeeder.SeedAsync(db);
         var dr = await db.DisasterResponses.Where(d => d.DrNumber == SeedScenarios.TornadoDr).Select(d => d.Id).SingleAsync();
-        var lead = await db.DisasterResponseUsers.Where(u => u.DisasterResponseId == dr).Select(u => u.UserEmail).SingleAsync();
+        var lead = await db.DisasterResponseUsers.Where(u => u.DisasterResponseId == dr && u.IsLead).Select(u => u.UserEmail).SingleAsync();
         var members = new SetDisasterResponseUsersDto([new SetDrMemberDto(lead, IsLead: true), new SetDrMemberDto("nia@example.org", Name: "Nia New")]);
         DisasterResponsesController For(TestCurrentUser user) => new(db, user, new DrAccessScope(db, user));
 

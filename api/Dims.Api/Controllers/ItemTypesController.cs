@@ -83,7 +83,7 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
         return NoContent();
     }
 
-    /// <summary>How an item type shows on the Home dashboard: its colour, and the number in stock below which a DR is told to restock.</summary>
+    /// <summary>How an item type shows on the Home dashboard: its color, and the number in stock below which a DR is told to restock.</summary>
     [HttpPut("{id:int}/dashboard")]
     [Authorize(Policy = Policies.Admin)]
     public async Task<IActionResult> SetDashboard(int id, ItemTypeDashboardDto dto, CancellationToken ct)
@@ -91,7 +91,7 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
         var type = await db.ItemTypes.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (type is null) return NotFound();
         var color = (dto.Color ?? string.Empty).Trim().ToLowerInvariant();
-        if (color.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9a-f]{6}$")) return BadRequest("A colour looks like #0f6cbd.");
+        if (color.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9a-f]{6}$")) return BadRequest("A color looks like #0f6cbd.");
         if (dto.RestockBelow is < 1 or > 10000) return BadRequest("The restock level is at least 1 and at most 10000.");
         (type.DashboardColor, type.RestockBelow) = (color, dto.RestockBelow);
         await db.SaveChangesAsync(ct);

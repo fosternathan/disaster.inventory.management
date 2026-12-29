@@ -36,7 +36,7 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
   const types = useItemTypes();
   const locations = useLocations(drId);
   const vendors = useVendors(drId);
-  const inventory = useInventory(drId, {});
+  const inventory = useInventory(drId, { includeWarehouse: true });
   // The ticks and the typed "other" text are kept apart so a comma being typed is not tidied away under the cursor.
   const listed = useAccessories();
   const addAccessory = useAddAccessory();

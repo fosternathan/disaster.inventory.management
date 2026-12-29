@@ -32,12 +32,29 @@ public static class DatabaseSeeder
         ("logistics@example.org", "Lee Logistics", AppRole.Logistics),
     ];
 
+    /// <summary>The sample person with an added role, and that role.</summary>
+    public const string AddedRoleUser = "dr.reporter@example.org";
+    public const string AddedRoleName = "DR Reporter";
+
     /// <summary>Adds the sample users when they are missing. Never changes an existing user's role. The bootstrap administrator is ensured at startup, not here.</summary>
     public static async Task SeedSampleUsersAsync(ApplicationDbContext db, CancellationToken ct = default)
     {
         var existing = await db.AppUsers.Select(u => u.Email).ToListAsync(ct);
         foreach (var (email, displayName, role) in SampleUsers.Where(u => !existing.Contains(u.Email)))
             db.AppUsers.Add(new AppUser { Email = email, DisplayName = displayName, Role = role, IsActive = true });
+
+        // An added role with someone in it: reads one DR and nothing else.
+        if (!existing.Contains(AddedRoleUser))
+        {
+            var reporter = await db.RoleDefinitions.FirstOrDefaultAsync(r => r.Name == AddedRoleName, ct);
+            if (reporter is null)
+            {
+                reporter = new RoleDefinition { Name = AddedRoleName, Description = "Reads inventory and reports for the Disaster Responses they are on.", WorksLike = AppRole.Viewer, DrOnly = true };
+                foreach (var screen in Screens.All)
+                    reporter.ScreenAccess.Add(new RoleScreenAccess { ScreenKey = screen.Key, Access = screen.Key is "home" or "inventory" or "reports" ? AccessLevels.View : AccessLevels.None });
+            }
+            db.AppUsers.Add(new AppUser { Email = AddedRoleUser, DisplayName = "Riley Reporter", Role = reporter.WorksLike, AddedRole = reporter, IsActive = true });
+        }
         await db.SaveChangesAsync(ct);
     }
 
@@ -80,6 +97,9 @@ public static class DatabaseSeeder
             LocationState = "TX",
         };
         tornado.Users.Add(new DisasterResponseUser { UserEmail = SampleUsers.Single(u => u.Role == AppRole.DrUser).Email, IsLead = true });
+        // Full Access reaches every DR, so this matters only while an Admin has made that role DR only.
+        tornado.Users.Add(new DisasterResponseUser { UserEmail = SampleUsers.Single(u => u.Role == AppRole.FullAccess).Email });
+        tornado.Users.Add(new DisasterResponseUser { UserEmail = AddedRoleUser });
         db.DisasterResponses.AddRange(tornado, wildfire, flood);
         await db.SaveChangesAsync(ct);
 

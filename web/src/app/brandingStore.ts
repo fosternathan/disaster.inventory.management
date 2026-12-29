@@ -16,7 +16,7 @@ export const DEFAULT_NAME = 'Disaster Inventory Management System';
 const KEY = 'dims-customization';
 const NONE: Customization = { appName: '', shortName: '', color: '', menu: {}, terms: [] };
 
-// Kept in the browser so the sign-in page, which cannot ask the API, still shows the organization's own name and colour.
+// Kept in the browser so the sign-in page, which cannot ask the API, still shows the organization's own name and color.
 function stored(): Customization {
   try {
     return { ...NONE, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Customization>) };

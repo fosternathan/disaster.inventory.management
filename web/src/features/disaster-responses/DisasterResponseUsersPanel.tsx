@@ -3,6 +3,7 @@ import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Spinner, Te
 import { AddRegular, DeleteRegular } from '@fluentui/react-icons';
 import { useAuth } from '../../auth/AuthContext';
 import { useUsers } from '../users/users.api';
+import { useRoles } from '../users/roles.api';
 import { getErrorMessage } from '../../api/errors';
 import { useDisasterResponseUsers, useSetDisasterResponseUsers, type DrMember } from './disasterResponses.api';
 
@@ -48,6 +49,7 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
   // Only an Admin may see every user, or create one.
   const { isAdmin } = useAuth();
   const users = useUsers(isAdmin).data ?? [];
+  const drOnlyRoles = new Set<string>(['DrUser', ...(useRoles(isAdmin).data ?? []).filter((r) => r.drOnly).map((r) => r.name)]);
   const [dirty, setDirty] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
 
@@ -86,8 +88,8 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
     <div className={styles.panel}>
       <Text>
         These DR users can work the equipment screens for this Disaster Response, and only for the Disaster Responses they are on. Tick what each
-        person may do here. The DR Lead can do everything and can add and remove people and change their permissions. They also need the DR User
-        role on the Users page. Everyone added here is also put on this Disaster Response's staff. An Admin adding an email that has no account yet enters the person's name, which creates it.
+        person may do here. The DR Lead can do everything and can add and remove people and change their permissions. They also need the DR User role,
+        or another role that is DR only, on the Users page. The ticks limit the DR User role; other roles do here what the role allows. Everyone added here is also put on this Disaster Response's staff. An Admin adding an email that has no account yet enters the person's name, which creates it.
       </Text>
       <div className={styles.addRow}>
         <Field label="User email" className={styles.grow} validationMessage={draft && !draftValid ? 'Enter a valid email address' : undefined}>
@@ -113,7 +115,7 @@ export function DisasterResponseUsersPanel({ disasterResponseId }: { disasterRes
         )}
         <Button icon={<AddRegular />} disabled={!draftValid || (isNew && !name.trim())} onClick={add}>Add</Button>
         <datalist id="dr-user-emails">
-          {users.filter((u) => u.role === 'DrUser').map((u) => <option key={u.id} value={u.email}>{u.displayName}</option>)}
+          {users.filter((u) => drOnlyRoles.has(u.role)).map((u) => <option key={u.id} value={u.email}>{u.displayName}</option>)}
         </datalist>
       </div>
       {members.length === 0 ? (

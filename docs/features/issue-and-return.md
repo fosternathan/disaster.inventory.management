@@ -7,7 +7,7 @@ Equipment > Issue and Return (`/issue-return`), phase 4. Hands equipment to a pe
 - **Out now** and **All history**: two views of the same grid (item, type, serial, person, member number, group, activity, position, location, dates, accessories, comments), with the usual column filters and CSV export. Filter by item or person for one item's or one person's history.
 - **Issue equipment**: scan (camera or wedge scanner) or type an item, serial or asset number; choose the person, their group, activity and position, and the location where the equipment will be used; tick each item's accessories, add any others and comments. **New person** adds someone by name and member number, with the group and position already chosen.
 - **Checking each number:** every number entered is looked up against the latest records. The screen says it is free and adds it, or says why not: already assigned (to whom, where and since when), waiting to be sent from this device, on a shipment not yet received, returned to a vendor, inactive, in a warehouse you cannot issue from, or no such item in this Disaster Response.
-- **Return equipment**: scan items, or type a name or member number to list what that person has out; untick what has not come back, choose where it is returned to, and return. The arrow on a grid row returns that one record.
+- **Return equipment**: scan items, or type a name or member number to list what that person has out; untick what has not come back, choose where it is returned to, and return. Something looked for while the list is still loading shows **Checking** until it arrives; if the list cannot load, the screen says so and it can be tried again. The arrow on a grid row returns that one record.
 
 ## Rules
 
@@ -55,7 +55,7 @@ Under `api/disaster-responses/{drId}`: `GET issues?open=&itemId=&staffId=`, `GET
 - A person is a record on the DR, not typed text and initials; who issued and returned is the signed-in user.
 - Returning to vendor and maintenance are not part of this screen. Note a fault in the return comments.
 
-Tests: `IssueControllerTests`, `IssueReturnPage.test.tsx`, `OfflineStatus.test.tsx`, `e2e/issue.spec.ts`. Scenarios 87 to 103.
+Tests: `IssueControllerTests`, `IssueReturnPage.test.tsx`, `OfflineStatus.test.tsx`, `e2e/issue.spec.ts`. Scenarios 87 to 103 and 230.
 
 ## Packed items
 

@@ -121,6 +121,29 @@ test.describe('Equipment', () => {
   }
 });
 
+// Scenario 218: the sample radio went back from the tornado DR and is on the warehouse's shelf.
+for (const width of [375, 768, 1280]) {
+  test(`equipment back at the warehouse is not listed under its old DR at ${width}px`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await actAs(page, 'Admin');
+    await page.goto('/inventory');
+    await page.getByPlaceholder('Item, serial, asset or description').fill('RAD-0001');
+    await expect(page.getByRole('cell', { name: 'RAD-0001', exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Warehouse', exact: true })).toBeVisible();
+    await page.screenshot({ path: `test-results/warehouse-inventory-${width}.png` });
+    await page.getByRole('combobox', { name: 'Disaster Response' }).click();
+    await page.getByRole('option', { name: /466-22/ }).click();
+    await expect(page.getByRole('cell', { name: 'RAD-0001', exact: true })).toHaveCount(0);
+    await page.getByPlaceholder('Item, serial, asset or description').fill('E547-0001');
+    await expect(page.getByRole('cell', { name: 'E547-0001', exact: true })).toBeVisible();
+
+    const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+    const report = (await (await api(request).get(`/disaster-responses/${drs.find((d) => d.drNumber === '466-22')!.id}/reports/inventory`)).json()) as { rows: string[][] };
+    expect(report.rows.length).toBeGreaterThan(0);
+    expect(report.rows.filter((r) => r[0] === 'RAD-0001')).toEqual([]);
+  });
+}
+
 test('an admin edits from the All DRs list and reads the item history', async ({ page }) => {
   await actAs(page, 'Admin');
   await page.goto('/inventory');

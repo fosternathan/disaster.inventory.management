@@ -146,15 +146,38 @@ public static class ScenarioSeeder
         return (lfc, nhq, misc);
     }
 
+    /// <summary>
+    /// The dashboard and SitRep tiles: laptops are always under their lowest level, printers always have enough, cell phones run a little low on the tornado DR, tablets and
+    /// the rest have no levels, radios are on the dashboard only and GPS on the SitRep only.
+    /// </summary>
+    private static async Task SeedTilesAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        var groups = await db.ItemGroups.Include(g => g.StockLevels).ToDictionaryAsync(g => g.Name, ct);
+        foreach (var (name, dashboard, sitrep) in CatalogDefaults.ItemGroups)
+        {
+            (groups[name].ShowOnDashboard, groups[name].ShowOnSitrep) = (dashboard, sitrep);
+            db.ItemGroupStockLevels.RemoveRange(groups[name].StockLevels);
+        }
+        groups["GPS"].ShowOnDashboard = false;
+        groups["Radios"].ShowOnSitrep = false;
+        await db.SaveChangesAsync(ct);
+        db.ItemGroupStockLevels.AddRange(
+            new ItemGroupStockLevel { ItemGroup = groups["Laptops"], Below = 200, Color = "#ffb900" },
+            new ItemGroupStockLevel { ItemGroup = groups["Laptops"], Below = 100, Color = "#d13438" },
+            new ItemGroupStockLevel { ItemGroup = groups["Cell Phones"], Below = 10, Color = "#ffb900" },
+            new ItemGroupStockLevel { ItemGroup = groups["Printers"], Below = 1, Color = "#d13438" });
+    }
+
     public static async Task SeedAsync(ApplicationDbContext db, DateTime now, CancellationToken ct = default)
     {
         await CatalogSeeder.EnsureDefaultsAsync(db, ct);
         var types = await db.ItemTypes.ToDictionaryAsync(t => t.Name, ct);
         var (lfc, nhq, misc) = National(db);
-        // The dashboard watches two item types: laptops, with a restock level no DR meets, and printers, in their own colour.
+        // The dashboard watches two item types: laptops, with a restock level no DR meets, and printers, in their own color.
         var laptop = types["LT-E5480"];
         (laptop.DashboardColor, laptop.RestockBelow) = ("#0f6cbd", 100);
         types["PRN-OKI"].DashboardColor = "#c239b3";
+        await SeedTilesAsync(db, ct);
 
         var drs = await db.DisasterResponses.Include(d => d.Users).ToDictionaryAsync(d => d.DrNumber, ct);
         SeedTornado(new Ctx(db, types, drs[SeedScenarios.TornadoDr], lfc, now), nhq, misc);
@@ -366,6 +389,10 @@ public static class ScenarioSeeder
         // 3. Issued, then returned: back in stock with a closed issue record
         var returned = c.Item("LT-E5470", SeedScenarios.LaptopIssuedAndReturned, "Laptop: Dell E5470", hq, serial: "SN-E547-0004", vendor: nhq, price: 1250m, manufacturer: "Dell", model: "E5470");
         c.Issue(returned, drew, hq, daysAgo: 9, returnedDaysAgo: 4);
+
+        // Issued, then taken back by the warehouse: no longer on the DR, though it is still recorded there until it ships again
+        var radio = c.Item("RAD-UHH", SeedScenarios.ReturnedToWarehouseRadio, "Radio: UHF Handheld", c.Lfc, serial: "SN-RAD-0001", vendor: nhq);
+        c.Issue(radio, drew, hq, daysAgo: 9, returnedDaysAgo: 3);
 
         // 4. Shipment received complete, each case with its own tracking number
         var laptopCase = c.Item("CASE-LE547", SeedScenarios.ReceivedCaseLaptops, "Dell E5470 Laptop - 6PK", hq, vendor: nhq, manufacturer: "Pelican", model: "1620");

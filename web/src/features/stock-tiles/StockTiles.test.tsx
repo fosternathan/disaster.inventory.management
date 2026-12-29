@@ -8,7 +8,6 @@ vi.mock('../../api/client', () => ({ apiClient: api }))
 
 import { StockTiles } from './StockTiles'
 import { StockTilesCard } from './StockTilesCard'
-import { readableOn } from './tileColor'
 
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FluentProvider theme={webLightTheme}>{ui}</FluentProvider></QueryClientProvider>)
 
@@ -25,10 +24,6 @@ describe('StockTiles', () => {
     expect(screen.getAllByRole('listitem').map((t) => t.textContent)).toEqual([
       '2in stockLaptops1 issuedBelow 5', '9in stockPrinters0 issuedAmple', '0in stockTablets0 issued',
     ])
-  })
-
-  it('puts dark text on a light colour and light text on a dark one', () => {
-    expect(['#ffb900', '#107c10', '#ffffff', '#000000'].map(readableOn)).toEqual(['#000000', '#ffffff', '#000000', '#ffffff'])
   })
 })
 

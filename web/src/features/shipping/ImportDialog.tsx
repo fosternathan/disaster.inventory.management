@@ -5,6 +5,7 @@ import { apiClient } from '../../api/client';
 import { getErrorMessage } from '../../api/errors';
 import type { ExpectedCase } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
+import { isCenterRole } from '../../auth/roles';
 import { Dropdown } from '../../components/Dropdown';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { useItemTypes, useLocations } from '../equipment/equipment.api';
@@ -19,8 +20,7 @@ const SKIP = 'skip';
 export function ImportDialog({ drId, onClose, onCreated }: { drId: number; onClose: () => void; onCreated: (id: number) => void }) {
   const locations = useLocations(drId).data ?? [];
   const types = useItemTypes().data ?? [];
-  const role = useAuth().user?.role;
-  const center = role === 'Admin' || role === 'FullAccess' || role === 'Logistics';
+  const center = isCenterRole(useAuth().user);
   const [fileName, setFileName] = useState('');
   const [lines, setLines] = useState<ShipperLine[]>([]);
   const [problem, setProblem] = useState('');

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), select: vi.fn(), save: vi.fn(), role: 'Admin', current: null as unknown }))
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ isAdmin: mocks.role === 'Admin', user: { role: mocks.role } }) }))
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ isAdmin: mocks.role === 'Admin', user: { role: mocks.role, drOnly: mocks.role === 'DrUser' } }) }))
 vi.mock('../equipment/equipment.api', () => ({
   useItemTypes: () => ({ data: [{ id: 3, name: 'Laptop', dashboardColor: '#0f6cbd', restockBelow: 5 }] }),
   useSetItemTypeDashboard: () => ({ mutate: mocks.save, reset: vi.fn() }),

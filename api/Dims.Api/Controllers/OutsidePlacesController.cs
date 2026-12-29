@@ -28,7 +28,7 @@ public class OutsidePlacesController(IApplicationDbContext db, ICurrentUserServi
 
     public record ReturnToDrDto(List<int>? ItemIds, int DisasterResponseId, int LocationId);
 
-    private ObjectResult? Refused() => ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)
+    private ObjectResult? Refused() => ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole)
         ? null
         : StatusCode(StatusCodes.Status403Forbidden, "Outside places are managed by Logistics Fulfillment staff, Full Access or an Admin.");
 

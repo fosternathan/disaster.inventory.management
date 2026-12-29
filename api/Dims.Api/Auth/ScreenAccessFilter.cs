@@ -50,7 +50,7 @@ public sealed class ScreenAccessFilter(ICurrentUserService currentUser, IApplica
             && context.ActionDescriptor is ControllerActionDescriptor action && ScreenOf.TryGetValue(action.ControllerName, out var screen)
             && Needed(action, context.HttpContext.Request.Method, screen) is { } permission)
         {
-            var name = role.ToString();
+            var name = currentUser.RoleName;
             var access = await db.RoleScreenAccess.AsNoTracking().Where(a => a.RoleDefinition!.Name == name && a.ScreenKey == screen)
                 .Select(a => a.Access).FirstOrDefaultAsync(context.HttpContext.RequestAborted);
             // No row means nothing has been set for this role, so its built-in limits are all there are.

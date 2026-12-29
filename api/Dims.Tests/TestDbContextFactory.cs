@@ -22,10 +22,11 @@ internal static class TestDbContextFactory
 }
 
 /// <summary>Stand-in for the request's user; pass to controllers to exercise role checks.</summary>
-internal sealed class TestCurrentUser(AppRole role = AppRole.Admin, string userName = "unit-test", bool? actualAdmin = null) : ICurrentUserService
+internal sealed class TestCurrentUser(AppRole role = AppRole.Admin, string userName = "unit-test", bool? actualAdmin = null, bool? drOnly = null) : ICurrentUserService
 {
     public string UserName { get; } = userName;
     public AppRole Role { get; } = role;
     /// <summary>True when the real person is an Admin acting as <see cref="Role"/> (the role switcher); defaults to the role being Admin.</summary>
     public bool ActualAdmin { get; } = actualAdmin ?? role == AppRole.Admin;
+    public bool DrOnly { get; } = drOnly ?? role == AppRole.DrUser;
 }

@@ -30,13 +30,13 @@ public class UsersController(IApplicationDbContext db, ICurrentUserService curre
 
     public record UpdateUserDto(string? DisplayName, string? Role, bool IsActive, string? SignInMethod = null);
 
-    private const string UnknownRoleMessage = "Choose a role: Admin, FullAccess, Viewer or DrUser.";
+    private const string UnknownRoleMessage = "Choose a role from the Roles tab.";
 
     [HttpGet]
     [Authorize(Policy = Policies.Admin)]
     public async Task<ActionResult<List<UserDto>>> GetAll(CancellationToken ct)
     {
-        var users = await db.AppUsers.AsNoTracking().OrderBy(u => u.Email).ToListAsync(ct);
+        var users = await db.AppUsers.AsNoTracking().Include(u => u.AddedRole).OrderBy(u => u.Email).ToListAsync(ct);
         // The last sign-in is the newest session that user started (sessions are not audited, so this avoids an audit entry per sign-in).
         var lastSignIn = await db.UserSessions.AsNoTracking().GroupBy(s => s.AppUserId)
             .Select(g => new { UserId = g.Key, Last = g.Max(s => s.CreatedAtUtc) }).ToDictionaryAsync(x => x.UserId, x => x.Last, ct);
@@ -54,16 +54,16 @@ public class UsersController(IApplicationDbContext db, ICurrentUserService curre
         var email = EmailSignInService.NormalizeEmail(dto.Email);
         if (email is null) return BadRequest("Enter a valid email address.");
         if (ValidUserFields(dto.DisplayName, dto.Role) is { } problem) return BadRequest(problem);
-        if (!TryParseRole(dto.Role, out var role)) return BadRequest(UnknownRoleMessage);
+        if (await FindRoleAsync(dto.Role, ct) is not var (role, added)) return BadRequest(UnknownRoleMessage);
         if (await db.AppUsers.AnyAsync(u => u.Email == email, ct)) return Conflict($"{email} already has access.");
         if (!TryParseMethod(dto.SignInMethod, SignInMethod.Email, out var method)) return BadRequest(UnknownMethodMessage);
         if (method != SignInMethod.Email && !EntraAvailable) return BadRequest(EntraUnavailableMessage);
 
-        var user = new AppUser { Email = email, DisplayName = dto.DisplayName!.Trim(), Role = role, IsActive = dto.IsActive, SignInMethod = method };
+        var user = new AppUser { Email = email, DisplayName = dto.DisplayName!.Trim(), Role = role, AddedRole = added, IsActive = dto.IsActive, SignInMethod = method };
         db.AppUsers.Add(user);
         await db.SaveChangesAsync(ct);
         await securityLog.RecordAsync(SecurityEvents.UserAdded, SecurityEvents.OutcomeSuccess, email, currentUser.UserName,
-            $"Added as {role}, {(user.IsActive ? "active" : "inactive")}, sign-in {method}", ClientIp(), ct);
+            $"Added as {user.RoleName}, {(user.IsActive ? "active" : "inactive")}, sign-in {method}", ClientIp(), ct);
 
         // Only an active user can sign in, so an invitation is only worth sending for an active one.
         bool? invited = null;
@@ -80,10 +80,10 @@ public class UsersController(IApplicationDbContext db, ICurrentUserService curre
     [Authorize(Policy = Policies.Admin)]
     public async Task<ActionResult<UserDto>> Update(int id, UpdateUserDto dto, CancellationToken ct)
     {
-        var user = await db.AppUsers.FindAsync([id], ct);
+        var user = await db.AppUsers.Include(u => u.AddedRole).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return NotFound();
         if (ValidUserFields(dto.DisplayName, dto.Role) is { } problem) return BadRequest(problem);
-        if (!TryParseRole(dto.Role, out var role)) return BadRequest(UnknownRoleMessage);
+        if (await FindRoleAsync(dto.Role, ct) is not var (role, added)) return BadRequest(UnknownRoleMessage);
 
         // Omitted means unchanged. Moving a user onto Microsoft needs Entra ID; keeping what they already have is always allowed.
         if (!TryParseMethod(dto.SignInMethod, user.SignInMethod, out var method)) return BadRequest(UnknownMethodMessage);
@@ -92,14 +92,16 @@ public class UsersController(IApplicationDbContext db, ICurrentUserService curre
         var losesAdmin = user.Role == AppRole.Admin && user.IsActive && (role != AppRole.Admin || !dto.IsActive);
         if (losesAdmin && await AdminRemovalBlockedAsync(user, ct) is { } blocked) return Conflict(blocked);
 
-        var before = $"{user.Role}, {(user.IsActive ? "active" : "inactive")}, name \"{user.DisplayName}\", sign-in {user.SignInMethod}";
+        var before = $"{user.RoleName}, {(user.IsActive ? "active" : "inactive")}, name \"{user.DisplayName}\", sign-in {user.SignInMethod}";
         user.DisplayName = dto.DisplayName!.Trim();
         user.Role = role;
+        user.AddedRoleId = added?.Id;
+        user.AddedRole = added;
         user.IsActive = dto.IsActive;
         user.SignInMethod = method;
         await db.SaveChangesAsync(ct);
 
-        var after = $"{user.Role}, {(user.IsActive ? "active" : "inactive")}, name \"{user.DisplayName}\", sign-in {user.SignInMethod}";
+        var after = $"{user.RoleName}, {(user.IsActive ? "active" : "inactive")}, name \"{user.DisplayName}\", sign-in {user.SignInMethod}";
         var roleChanged = before.Split(',')[0] != after.Split(',')[0];
         await securityLog.RecordAsync(roleChanged ? SecurityEvents.RoleChanged : SecurityEvents.UserUpdated, SecurityEvents.OutcomeSuccess,
             user.Email, currentUser.UserName, $"{before} -> {after}", ClientIp(), ct);
@@ -110,13 +112,13 @@ public class UsersController(IApplicationDbContext db, ICurrentUserService curre
     [Authorize(Policy = Policies.Admin)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var user = await db.AppUsers.FindAsync([id], ct);
+        var user = await db.AppUsers.Include(u => u.AddedRole).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return NotFound();
 
         if (user.Role == AppRole.Admin && user.IsActive && await AdminRemovalBlockedAsync(user, ct) is { } blocked) return Conflict(blocked);
 
         var email = user.Email;
-        var description = $"{user.Role}, {(user.IsActive ? "active" : "inactive")}";
+        var description = $"{user.RoleName}, {(user.IsActive ? "active" : "inactive")}";
         db.AppUsers.Remove(user);
         await db.SaveChangesAsync(ct);
         await securityLog.RecordAsync(SecurityEvents.UserRemoved, SecurityEvents.OutcomeSuccess, email, currentUser.UserName,
@@ -165,9 +167,14 @@ public class UsersController(IApplicationDbContext db, ICurrentUserService curre
         return Enum.TryParse(value.Trim(), ignoreCase: true, out method) && Enum.IsDefined(method);
     }
 
-    private static bool TryParseRole(string? value, out AppRole role) =>
-        Enum.TryParse(value?.Trim(), ignoreCase: true, out role) && Enum.IsDefined(role);
+    /// <summary>A role by name: an added role with the built-in one it works like, or a built-in role on its own. Null when there is none.</summary>
+    private async Task<(AppRole Role, RoleDefinition? Added)?> FindRoleAsync(string? value, CancellationToken ct)
+    {
+        var name = value?.Trim() ?? string.Empty;
+        if (await db.RoleDefinitions.FirstOrDefaultAsync(r => !r.IsBuiltIn && r.Name == name, ct) is { } added) return (added.WorksLike, added);
+        return Enum.TryParse<AppRole>(name, ignoreCase: true, out var role) && Enum.IsDefined(role) ? (role, null) : null;
+    }
 
     private static UserDto ToDto(AppUser u, DateTime? lastSignIn) =>
-        new(u.Id, u.Email, u.DisplayName, u.Role.ToString(), u.IsActive, lastSignIn, u.ModifiedAtUtc, u.SignInMethod.ToString());
+        new(u.Id, u.Email, u.DisplayName, u.RoleName, u.IsActive, lastSignIn, u.ModifiedAtUtc, u.SignInMethod.ToString());
 }

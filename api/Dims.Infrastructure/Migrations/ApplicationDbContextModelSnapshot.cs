@@ -75,6 +75,9 @@ namespace Dims.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AddedRoleId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -115,6 +118,8 @@ namespace Dims.Infrastructure.Migrations
                         .HasColumnType("nvarchar(10)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AddedRoleId");
 
                     b.HasIndex("Email")
                         .IsUnique();
@@ -1529,6 +1534,9 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("DrOnly")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsBuiltIn")
                         .HasColumnType("bit");
 
@@ -1547,6 +1555,11 @@ namespace Dims.Infrastructure.Migrations
 
                     b.Property<bool>("WarehouseAccess")
                         .HasColumnType("bit");
+
+                    b.Property<string>("WorksLike")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
@@ -2221,6 +2234,16 @@ namespace Dims.Infrastructure.Migrations
                     b.HasIndex("VendorId");
 
                     b.ToTable("VendorReturns", (string)null);
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.AppUser", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.RoleDefinition", "AddedRole")
+                        .WithMany()
+                        .HasForeignKey("AddedRoleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AddedRole");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.CountLine", b =>

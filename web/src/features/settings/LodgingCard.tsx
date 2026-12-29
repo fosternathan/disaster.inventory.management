@@ -43,7 +43,7 @@ export function LodgingCard() {
   return (
     <Card style={{ marginBottom: tokens.spacingVerticalL }}>
       <CardHeader header={<Body1Strong>Hotels from Disaster Lodging Management</Body1Strong>}
-        description={<Caption1>Adds each Disaster Response's hotels there, matched by DR number, to the Hotel list on the staff form.</Caption1>} />
+        description={<Caption1>Adds each Disaster Response's hotels there, matched by DR number, to the Hotel list on the staff form. While it is on, only an Admin can add or change a hotel here.</Caption1>} />
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load these settings. Is the API running?</MessageBarBody></MessageBar>}
       {data && <LodgingForm saved={data} />}
     </Card>

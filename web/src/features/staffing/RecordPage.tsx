@@ -47,6 +47,8 @@ export interface RecordPageProps {
   name: (row: Row) => string;
   blank: () => Record<string, unknown>;
   canDelete?: boolean;
+  /** Why this user cannot add or change rows here, when they otherwise could. Shown in place of the buttons. */
+  locked?: string;
   /** Something that can be done with a saved row, offered in the grid and in its dialog. Answers what to tell the user. */
   rowAction?: { label: string; icon: ReactElement; run: (drId: number, row: Row) => Promise<string> };
 }
@@ -135,7 +137,7 @@ function Records({ drId, props }: { drId: number; props: RecordPageProps }) {
       cell: ({ row }) => (
         <span style={{ display: 'inline-flex' }}>
           {props.rowAction && <Button appearance="subtle" aria-label={`${props.rowAction.label} ${props.name(row.original)}`} icon={props.rowAction.icon} disabled={act.isPending} onClick={() => act.mutate(row.original)} />}
-          <Button appearance="subtle" aria-label={`Edit ${props.name(row.original)}`} icon={<EditRegular />} onClick={() => setEditing({ row: row.original })} />
+          {!props.locked && <Button appearance="subtle" aria-label={`Edit ${props.name(row.original)}`} icon={<EditRegular />} onClick={() => setEditing({ row: row.original })} />}
           {props.canDelete && <Button appearance="subtle" aria-label={`Delete ${props.name(row.original)}`} icon={<DeleteRegular />}
             onClick={() => { if (window.confirm(`Delete ${props.name(row.original)}?`)) remove.mutate(row.original.id); }} />}
         </span>
@@ -145,7 +147,8 @@ function Records({ drId, props }: { drId: number; props: RecordPageProps }) {
   ];
   return (
     <>
-      {canEditEquipment && <div style={{ marginBottom: 8 }}><Button appearance="primary" icon={<AddRegular />} onClick={() => setEditing({ row: null })}>{`New ${props.noun}`}</Button></div>}
+      {canEditEquipment && props.locked && <MessageBar intent="info" layout="multiline"><MessageBarBody>{props.locked}</MessageBarBody></MessageBar>}
+      {canEditEquipment && !props.locked && <div style={{ marginBottom: 8 }}><Button appearance="primary" icon={<AddRegular />} onClick={() => setEditing({ row: null })}>{`New ${props.noun}`}</Button></div>}
       {act.isError && <MessageBar intent="error" layout="multiline"><MessageBarBody>{getErrorMessage(act.error)}</MessageBarBody></MessageBar>}
       {act.isSuccess && <MessageBar intent="success" layout="multiline"><MessageBarBody>{act.data}</MessageBarBody></MessageBar>}
       {remove.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(remove.error)}</MessageBarBody></MessageBar>}

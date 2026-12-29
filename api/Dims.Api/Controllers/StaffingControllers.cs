@@ -208,6 +208,9 @@ public class RosterController(IApplicationDbContext db, IDrAccessScope scope, IC
 
 public record HotelDto(int Id = 0, string? Name = null, string? AddressLine1 = null, string? City = null, string? State = null, string? Phone = null, int Guests = 0, bool FromLodging = false);
 
+/// <summary>Whether the caller may add and change hotels here, and if not, why.</summary>
+public record HotelRulesDto(bool CanAddAndChange, string? Reason);
+
 /// <summary>A hotel that can be picked from Disaster Lodging Management.</summary>
 public record LodgingChoiceDto(int LodgingHotelId, string Name, string City);
 
@@ -225,6 +228,21 @@ public class HotelsController(IApplicationDbContext db, IDrAccessScope scope, IC
         return await Db.Hotels.AsNoTracking().Where(h => h.DisasterResponseId == drId).OrderBy(h => h.Name)
             .Select(h => new HotelDto(h.Id, h.Name, h.AddressLine1, h.City, h.State, h.Phone, Db.Staff.Count(s => s.HotelId == h.Id), h.LodgingHotelId != null)).ToListAsync(ct);
     }
+
+    /// <summary>What the Hotels screen offers the caller. It asks only this app, never Lodging.</summary>
+    [HttpGet("rules")]
+    public async Task<ActionResult<HotelRulesDto>> Rules(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var locked = await LockedAsync(ct);
+        return new HotelRulesDto(!locked, locked ? LockedMessage : null);
+    }
+
+    private const string LockedMessage = "Hotels come from Disaster Lodging Management, so only an Admin can add or change one here.";
+
+    /// <summary>While hotels come from Lodging, only an Admin types one in or changes one. Picking a Lodging hotel for a person is still open.</summary>
+    private async Task<bool> LockedAsync(CancellationToken ct) =>
+        !CurrentUser.IsAdmin && (await LodgingHotelsClient.ReadAsync(Db, ct)).Enabled;
 
     /// <summary>Hotels to pick from Disaster Lodging Management for this DR, without the ones already here. A failed call is a message, not an error.</summary>
     [HttpGet("lodging")]
@@ -256,6 +274,7 @@ public class HotelsController(IApplicationDbContext db, IDrAccessScope scope, IC
     private async Task<IActionResult> SaveAsync(int drId, int? id, HotelDto dto, CancellationToken ct)
     {
         if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        if (await LockedAsync(ct)) return StatusCode(StatusCodes.Status403Forbidden, LockedMessage);
         var (name, street, city, state, phone) = (Clean(dto.Name), Clean(dto.AddressLine1), Clean(dto.City), Clean(dto.State).ToUpperInvariant(), Clean(dto.Phone));
         if (name.Length == 0) return BadRequest("Enter the hotel's name.");
         if (TooLong((name, 100, "Name"), (street, 100, "Street"), (city, 100, "City"), (state, 2, "State"), (phone, 30, "Phone")) is { } tooLong) return BadRequest(tooLong);

@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dims.Tests;
 
-// Scenarios 220 to 226 in docs/test-scenarios.md.
+// Scenarios 220 to 227 in docs/test-scenarios.md.
 public class LodgingHotelsTests
 {
     private const string Key = "unit-test-key-0123456789-0123456789";
@@ -56,9 +56,9 @@ public class LodgingHotelsTests
         return new(db, new DrAccessScope(db, user), user, lodging);
     }
 
-    private static RosterController Roster(ApplicationDbContext db, ILodgingHotels lodging)
+    private static RosterController Roster(ApplicationDbContext db, ILodgingHotels lodging, AppRole role = AppRole.Admin)
     {
-        var user = new TestCurrentUser();
+        var user = new TestCurrentUser(role);
         return new(db, new DrAccessScope(db, user), user, null, lodging);
     }
 
@@ -209,6 +209,33 @@ public class LodgingHotelsTests
         Assert.Equal((false, 0, (string?)null), (offered.Enabled, offered.Hotels.Count, offered.Problem));
         Assert.Equal(409, StatusOf(await Roster(db, Client(db, lodging)).Create(dr, Person(51), default)));
         Assert.Empty(lodging.Asked);
+    }
+
+    [Theory]
+    [InlineData(AppRole.FullAccess, true, false)]
+    [InlineData(AppRole.FullAccess, false, true)]
+    [InlineData(AppRole.Admin, true, true)]
+    public async Task Scenario_227_while_Lodging_is_on_only_an_admin_adds_or_changes_a_hotel(AppRole role, bool enabled, bool allowed)
+    {
+        var db = await SeededAsync(enabled);
+        var dr = await DrAsync(db, SeedScenarios.TornadoDr);
+        var hotels = Hotels(db, Client(db, new FakeLodging(fails: new HttpRequestException("down"))), role); // on is on, even when Lodging is down
+        var existing = await db.Hotels.AsNoTracking().FirstAsync(h => h.DisasterResponseId == dr);
+
+        Assert.Equal(allowed, (await hotels.Rules(dr, default)).Value!.CanAddAndChange);
+        Assert.Equal(allowed ? 200 : 403, StatusOf(await hotels.Create(dr, new HotelDto(Name: "Typed In"), default)));
+        Assert.Equal(allowed ? 200 : 403, StatusOf(await hotels.Update(dr, existing.Id, new HotelDto(Name: "Renamed"), default)));
+        Assert.Equal(allowed, await db.Hotels.AnyAsync(h => h.Name == "Typed In"));
+        Assert.Equal(allowed ? "Renamed" : existing.Name, (await db.Hotels.AsNoTracking().SingleAsync(h => h.Id == existing.Id)).Name);
+    }
+
+    [Fact]
+    public async Task Scenario_227_full_access_still_picks_a_Lodging_hotel_for_a_person()
+    {
+        var db = await SeededAsync();
+        var dr = await DrAsync(db, SeedScenarios.TornadoDr);
+        var saved = (PersonDto)((OkObjectResult)await Roster(db, Client(db, new FakeLodging()), AppRole.FullAccess).Create(dr, Person(51), default)).Value!;
+        Assert.Equal("Lakeside Lodge", (await db.Hotels.SingleAsync(h => h.Id == saved.HotelId)).Name);
     }
 
     [Theory]

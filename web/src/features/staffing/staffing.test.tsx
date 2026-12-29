@@ -78,6 +78,21 @@ describe('Staffing screens', () => {
     expect(screen.getByRole('option', { name: 'Comfort Inn' })).toBeInTheDocument()
   })
 
+  // Scenario 227 in docs/test-scenarios.md.
+  it('takes adding and changing hotels away when the API says only an Admin may', async () => {
+    data['hotels/rules'] = { canAddAndChange: false, reason: 'Only an Admin can add or change one here.' }
+    wrap(<HotelsPage />)
+    expect(await screen.findByText('Only an Admin can add or change one here.')).toBeInTheDocument()
+    expect(await screen.findByText('Comfort Inn')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New hotel' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit Comfort Inn' })).not.toBeInTheDocument()
+    cleanup()
+    data['hotels/rules'] = { canAddAndChange: true, reason: null }
+    wrap(<HotelsPage />)
+    expect(await screen.findByRole('button', { name: 'Edit Comfort Inn' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New hotel' })).toBeInTheDocument()
+  })
+
   // Scenario 171 in docs/test-scenarios.md.
   it('offers only the activities of the group and the positions of the activity', async () => {
     wrap(<StaffPage />)

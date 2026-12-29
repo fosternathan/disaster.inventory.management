@@ -31,7 +31,7 @@ Locally, both apps read one secrets store (see [Running](../running.md)), so set
 dotnet user-secrets set "LodgingApi:Key" "<32 or more characters>" --project api/Dims.Api
 ```
 
-Tests: `LodgingHotelsTests`, `LodgingCard.test.tsx`, `staffing.test.tsx`, `e2e/lodging.spec.ts` (its stand-in for Lodging needs `E2E_LODGING_KEY`, the key the API was started with). Scenarios 220 to 226.
+Tests: `LodgingHotelsTests`, `LodgingCard.test.tsx`, `staffing.test.tsx`, `e2e/lodging.spec.ts` (its stand-in for Lodging needs `E2E_LODGING_KEY`, the key the API was started with). Scenarios 220 to 227.
 
 ## Other settings
 

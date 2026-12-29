@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
 import { actAs, api, API_URL, authHeaders } from './helpers';
 
-// Scenarios 220 to 226 in docs/test-scenarios.md, on the seeded tornado DR.
+// Scenarios 220 to 227 in docs/test-scenarios.md, on the seeded tornado DR.
 const off = { enabled: false, apiUrl: '' };
 
 test.describe('Hotels from Lodging Management', () => {
@@ -16,6 +16,26 @@ test.describe('Hotels from Lodging Management', () => {
       expect((await api(request, role).get('/settings/lodging')).status()).toBe(403);
       expect((await api(request, role).put('/settings/lodging', off)).status()).toBe(403);
     }
+  });
+
+  test('while it is on, only an Admin adds or changes a hotel', async ({ page, request }) => {
+    const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
+    const base = `/disaster-responses/${drs.find((d) => d.drNumber === '466-22')!.id}/hotels`;
+    const hotel = ((await (await api(request).get(base)).json()) as { id: number; name: string }[])[0];
+    expect((await api(request).put('/settings/lodging', { enabled: true, apiUrl: 'http://127.0.0.1:9/api' })).status()).toBe(200);
+    expect((await api(request, 'FullAccess').post(base, { name: 'Typed In' })).status()).toBe(403);
+    expect((await api(request, 'FullAccess').put(`${base}/${hotel.id}`, { ...hotel, name: 'Renamed' })).status()).toBe(403);
+    expect((await api(request).put(`${base}/${hotel.id}`, hotel)).status()).toBe(200);
+
+    await actAs(page, 'FullAccess');
+    await page.goto('/hotels');
+    await expect(page.getByText('only an Admin can add or change one here')).toBeVisible();
+    await expect(page.getByText(hotel.name).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New hotel' })).toHaveCount(0);
+
+    await api(request).put('/settings/lodging', off);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'New hotel' })).toBeVisible();
   });
 
   for (const width of [375, 768, 1280]) {

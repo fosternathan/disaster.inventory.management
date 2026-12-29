@@ -100,8 +100,12 @@ export function StaffPage() {
 }
 
 export function HotelsPage() {
+  const rules = useLookup<{ canAddAndChange: boolean; reason: string | null }>(useCurrentDr()?.current?.id, 'hotels/rules');
+  // Waits, so the buttons do not appear and then go away.
+  if (rules.isLoading) return <Spinner label="Loading hotels..." />;
   return (
     <RecordPage
+      locked={rules.data?.reason ?? undefined}
       title="Hotels" noun="hotel" path="hotels" icon={<BuildingRegular />} canDelete
       name={(r) => String(r.name)}
       blank={() => ({ name: '', addressLine1: '', city: '', state: '', phone: '' })}

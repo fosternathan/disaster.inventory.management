@@ -17,11 +17,12 @@ When an Admin has turned it on ([Settings](settings-and-branding.md#hotels-from-
 
 - Saving a person with one copies the hotel's name, address and phone onto this DR, once. From then on it is an ordinary hotel here: later changes in Lodging are not copied.
 - A hotel already typed in here with the same name and city is used instead of a second copy.
+- While it is on, only an Admin can add a hotel or change one on the Hotels screen, even when Lodging is down. Everyone else who edits staff still picks from the list, and can still delete a hotel.
 - If Lodging is off, down, refuses the key or has no such DR, the DR's own hotels are still listed, and the form says why the others are missing.
 
 ## API
 
-`/api/disaster-responses/{drId}/roster` (and `/options`), `/hotels`, `/vehicles`, `/sitreps`: GET, POST, PUT, and DELETE for all but the roster. `GET .../hotels/lodging` lists the Lodging hotels that can be picked; the roster takes one as `lodgingHotelId`.
+`/api/disaster-responses/{drId}/roster` (and `/options`), `/hotels`, `/vehicles`, `/sitreps`: GET, POST, PUT, and DELETE for all but the roster. `GET .../hotels/lodging` lists the Lodging hotels that can be picked; the roster takes one as `lodgingHotelId`. `GET .../hotels/rules` says whether the caller may add and change hotels.
 
 ## Sending a SitRep
 

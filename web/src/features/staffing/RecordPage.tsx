@@ -27,6 +27,11 @@ export interface FieldSpec {
   needs?: string;
   /** A choice saved as a number (a hotel or vehicle id). */
   numeric?: boolean;
+  /** For a choice kept in more than one form key: which choice is picked, and what picking one sets. */
+  picked?: (form: Record<string, unknown>) => string;
+  pick?: (value: string) => Record<string, unknown>;
+  /** Shown under the field. */
+  hint?: string;
 }
 export type Row = Record<string, unknown> & { id: number };
 
@@ -78,15 +83,15 @@ function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | 
             {act.isSuccess && <MessageBar intent="success" layout="multiline" className="full"><MessageBarBody>{act.data}</MessageBarBody></MessageBar>}
             {save.isError && <MessageBar intent="error" layout="multiline" className="full"><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
             {props.fields.map((f) => {
-              const text = String(form[f.key] ?? '');
+              const text = f.picked ? f.picked(form) : String(form[f.key] ?? '');
               const choices = typeof f.choices === 'function' ? f.choices(form) : f.choices ?? [];
               if (f.type === 'check') return <Checkbox key={f.key} className="full" label={f.label} checked={Boolean(form[f.key])} onChange={(_, d) => set(f.key, Boolean(d.checked))} />;
               return (
-                <Field key={f.key} label={f.label} required={f.required} className={f.type === 'long' ? 'full' : undefined}>
+                <Field key={f.key} label={f.label} required={f.required} hint={f.hint} className={f.type === 'long' ? 'full' : undefined}>
                   {f.type === 'choice' ? (
                     <Dropdown value={choices.find((c) => c.value === text)?.label ?? ''} selectedOptions={[text]}
                       disabled={f.needs !== undefined && !form[f.needs]}
-                      onOptionSelect={(_, d) => set(f.key, !d.optionValue ? (f.numeric ? null : '') : f.numeric ? Number(d.optionValue) : d.optionValue)}>
+                      onOptionSelect={(_, d) => f.pick ? setForm((now) => ({ ...now, ...f.pick!(d.optionValue ?? '') })) : set(f.key, !d.optionValue ? (f.numeric ? null : '') : f.numeric ? Number(d.optionValue) : d.optionValue)}>
                       <Option key="none" value="" text="None">None</Option>
                       {choices.map((c) => <Option key={c.value} value={c.value} text={c.label}>{c.label}</Option>)}
                     </Dropdown>

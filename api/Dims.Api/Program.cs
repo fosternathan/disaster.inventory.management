@@ -44,6 +44,12 @@ builder.Services.AddScoped<SecurityEventLog>();
 builder.Services.AddScoped<IDrAccessScope, DrAccessScope>();
 builder.Services.AddDimsDocumentStorage(builder.Configuration);
 builder.Services.AddDimsEmail();
+// Hotels from Disaster Lodging Management. Redirects are not followed, so the key only ever goes to the address an Admin saved.
+builder.Services.AddHttpClient<ILodgingHotels, LodgingHotelsClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(8);
+    client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<Dims.Api.Services.OutboxSender>();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>

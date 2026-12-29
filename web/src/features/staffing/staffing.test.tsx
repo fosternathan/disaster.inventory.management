@@ -47,6 +47,37 @@ describe('Staffing screens', () => {
     await waitFor(() => expect(api.post.mock.calls[0]).toEqual(['/disaster-responses/7/roster', expect.objectContaining({ firstName: 'Sam', lastName: 'Stone', hotelId: null, canSignIn: true })]))
   })
 
+  // Scenarios 222, 223 and 225 in docs/test-scenarios.md.
+  it('offers the Lodging Management hotels and saves the one picked, or one of this DR', async () => {
+    data['hotels/lodging'] = { enabled: true, hotels: [{ lodgingHotelId: 51, name: 'Lakeside Lodge', city: 'Benton' }], problem: null }
+    wrap(<StaffPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Alex Rivera' }))
+    const box = () => screen.getByRole('combobox', { name: 'Hotel' })
+    expect(box()).toHaveValue('Comfort Inn')
+    fireEvent.click(box())
+    fireEvent.click(await screen.findByRole('option', { name: 'Lakeside Lodge, Benton (from Lodging)' }))
+    expect(box()).toHaveValue('Lakeside Lodge, Benton (from Lodging)')
+    fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }))
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/disaster-responses/7/roster/1', expect.objectContaining({ hotelId: null, lodgingHotelId: 51 })))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Alex Rivera' }))
+    fireEvent.click(box())
+    fireEvent.click(screen.getByRole('option', { name: 'Lakeside Lodge, Benton (from Lodging)' }))
+    fireEvent.click(box())
+    fireEvent.click(screen.getByRole('option', { name: 'Comfort Inn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }))
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/disaster-responses/7/roster/1', expect.objectContaining({ hotelId: 4, lodgingHotelId: null })))
+  })
+
+  it('says why Lodging hotels are missing and still offers its own', async () => {
+    data['hotels/lodging'] = { enabled: true, hotels: [], problem: 'Disaster Lodging Management could not be reached.' }
+    wrap(<StaffPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'New person' }))
+    expect(await screen.findByText('Disaster Lodging Management could not be reached.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Hotel' }))
+    expect(screen.getByRole('option', { name: 'Comfort Inn' })).toBeInTheDocument()
+  })
+
   // Scenario 171 in docs/test-scenarios.md.
   it('offers only the activities of the group and the positions of the activity', async () => {
     wrap(<StaffPage />)

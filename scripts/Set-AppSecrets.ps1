@@ -21,6 +21,7 @@
   The secrets and where the API uses them:
     Email--SmtpHost, Email--SmtpPort, Email--SmtpUsername, Email--SmtpPassword
                                                       SMTP sending (every environment)
+    LodgingApi--Key                                   Key sent to Disaster Lodging Management to read hotels (the same in both apps)
     Sql--AdminUsername, Sql--AdminPassword            SQL Server admin login and password. The Test and deploy workflow
                                                       reads them from here (the API does not), so the next deploy applies
                                                       a change to the SQL server.
@@ -61,6 +62,7 @@ $Secrets = @(
   [pscustomobject]@{ Name = 'Email--SmtpPort';            Label = 'SMTP port (587 STARTTLS, 465 implicit TLS)';      Kind = 'Int' }
   [pscustomobject]@{ Name = 'Email--SmtpUsername';        Label = 'SMTP username (sending email)';                   Kind = 'Text' }
   [pscustomobject]@{ Name = 'Email--SmtpPassword';        Label = 'SMTP password (sending email)';                   Kind = 'Text' }
+  [pscustomobject]@{ Name = 'LodgingApi--Key';            Label = 'Key for the Lodging Management API (32+ characters)'; Kind = 'ApiKey' }
   [pscustomobject]@{ Name = 'Sql--AdminUsername';        Label = 'SQL Server admin login';                   Kind = 'Text' }
   [pscustomobject]@{ Name = 'Sql--AdminPassword';        Label = 'SQL Server admin password';                Kind = 'SqlPassword' }
 )
@@ -194,6 +196,7 @@ foreach ($secret in $Secrets) {
   if ($secret.Kind -eq 'Int' -and $typed -notmatch '^\d+$') { throw "$($secret.Name) must be a whole number. Nothing was changed for it." }
   if ($secret.Kind -eq 'Bool' -and $typed -notmatch '^(true|false)$') { throw "$($secret.Name) must be true or false. Nothing was changed for it." }
   if ($secret.Kind -eq 'AuthMethod' -and $typed -notmatch '^(OAuth|Password)$') { throw "$($secret.Name) must be OAuth or Password. Nothing was changed for it." }
+  if ($secret.Kind -eq 'ApiKey' -and $typed.Length -lt 32) { throw "$($secret.Name) must be at least 32 characters. Nothing was changed for it." }
   if ($secret.Kind -eq 'SqlPassword' -and -not (Test-SqlPassword $typed)) {
     throw "$($secret.Name) must be 16-128 characters from A-Z a-z 0-9 ! @ # % ^ * _ + = . - . Nothing was changed for it."
   }

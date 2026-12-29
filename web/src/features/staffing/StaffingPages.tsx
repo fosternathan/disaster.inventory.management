@@ -17,6 +17,10 @@ const yesNo = (key: string, header: string): ColumnDef<Row> => ({ id: key, acces
 const today = () => new Date().toISOString().slice(0, 10);
 const choices = (list: Named[] = []) => list.map((v) => ({ value: v.code, label: v.name }));
 
+interface LodgingChoices { enabled: boolean; hotels: { lodgingHotelId: number; name: string; city: string }[]; problem: string | null }
+/** Marks a choice that is a Lodging Management hotel, not yet one of this DR's own. */
+const LODGING = 'lodging:';
+
 /** A list the staff form chooses from, shared with that list's own page. */
 function useLookup<T>(drId: number | undefined, path: string) {
   return useQuery({ queryKey: ['staffing', drId, path], enabled: drId !== undefined, queryFn: async () => (await apiClient.get<T>(`/disaster-responses/${drId}/${path}`)).data });
@@ -27,10 +31,16 @@ export function StaffPage() {
   // Who can sign in is access, which only an Admin changes.
   const { isAdmin } = useAuth();
   const lookups = [useLookup<Options>(drId, 'roster/options'), useLookup<Row[]>(drId, 'hotels'), useLookup<Row[]>(drId, 'vehicles')] as const;
+  // Asked for separately: another system may be slow or down, and the page does not wait for it.
+  const lodging = useLookup<LodgingChoices>(drId, 'hotels/lodging').data;
   const options = lookups[0].data;
   const hotels = lookups[1].data ?? [];
   const vehicles = lookups[2].data ?? [];
   const hotelChoices = hotels.map((h) => ({ value: String(h.id), label: String(h.name) }));
+  const allHotelChoices = [
+    ...hotelChoices,
+    ...(lodging?.hotels ?? []).map((h) => ({ value: `${LODGING}${h.lodgingHotelId}`, label: `${h.name}${h.city ? `, ${h.city}` : ''} (from Lodging)` })),
+  ];
   const vehicleChoices = vehicles.map((v) => ({ value: String(v.id), label: `${v.make} ${v.model} (${v.plateNumber})` }));
   const nameOf = (list: Named[] | undefined, code: unknown) => list?.find((v) => v.code === code)?.name ?? String(code ?? '');
   const labelOf = (list: { value: string; label: string }[], id: unknown) => list.find((c) => c.value === String(id))?.label ?? '';
@@ -62,7 +72,11 @@ export function StaffPage() {
         { key: 'staffingCategoryCode', label: 'Staffing category', type: 'choice', choices: choices(options?.categories) },
         { key: 'arrivedOn', label: 'Arrived', type: 'date' },
         { key: 'departedOn', label: 'Departed', type: 'date' },
-        { key: 'hotelId', label: 'Hotel', type: 'choice', numeric: true, choices: hotelChoices },
+        { key: 'hotelId', label: 'Hotel', type: 'choice', choices: allHotelChoices, hint: lodging?.problem ?? undefined,
+          picked: (form) => (form.lodgingHotelId ? `${LODGING}${form.lodgingHotelId}` : String(form.hotelId ?? '')),
+          pick: (value) => value.startsWith(LODGING)
+            ? { hotelId: null, lodgingHotelId: Number(value.slice(LODGING.length)) }
+            : { hotelId: value ? Number(value) : null, lodgingHotelId: null } },
         { key: 'vehicleId', label: 'Vehicle', type: 'choice', numeric: true, choices: vehicleChoices },
         ...(isAdmin ? [{ key: 'canSignIn', label: 'Can sign in to this DR (needs their email)', type: 'check' as const }] : []),
       ]}
@@ -98,7 +112,8 @@ export function HotelsPage() {
         { key: 'state', label: 'State', max: 2 },
         { key: 'phone', label: 'Phone', max: 30 },
       ]}
-      columns={[column('name', 'Name'), column('addressLine1', 'Street'), column('city', 'City'), column('state', 'State'), column('phone', 'Phone'), column('guests', 'Staff lodged')]}
+      columns={[column('name', 'Name'), column('addressLine1', 'Street'), column('city', 'City'), column('state', 'State'), column('phone', 'Phone'), column('guests', 'Staff lodged'),
+        { id: 'source', accessorFn: (r) => (r.fromLodging ? 'Lodging Management' : 'Entered here'), header: 'Source' }]}
     />
   );
 }

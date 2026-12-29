@@ -1,5 +1,6 @@
 using Dims.Api.Auth;
 using Dims.Application.Abstractions;
+using Dims.Application.Documents;
 using Dims.Application.Dtos;
 using Dims.Application.Validation;
 using Dims.Domain.Entities;
@@ -41,6 +42,21 @@ public class CountsController(IApplicationDbContext db, IDrAccessScope scope, IC
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         return await Project(Db.CountSessions.AsNoTracking().Where(s => s.DisasterResponseId == drId).OrderByDescending(s => s.StartedAtUtc)).ToListAsync(ct);
+    }
+
+    /// <summary>A sheet to take to the shelf: what the system holds at the location, with a box to tick, a barcode to scan into a count, whether each case is still sealed, and room for what is not listed.</summary>
+    [HttpGet("sheet")]
+    public async Task<IActionResult> Sheet(int drId, [FromQuery] int locationId, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        var location = await Db.Locations.AsNoTracking().Where(l => l.Id == locationId && (l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))))
+            .Select(l => new { l.Code, l.Name }).FirstOrDefaultAsync(ct);
+        if (location is null) return NotFound();
+        var dr = await Db.DisasterResponses.AsNoTracking().Where(d => d.Id == drId).Select(d => new { d.DrNumber, d.Name }).FirstAsync(ct);
+        var pdf = await CountSheet.CreateAsync(
+            Db.InventoryItems.Where(i => i.DisasterResponseId == drId && i.LocationId == locationId && i.Status == ItemStatus.InStock && i.IsActive),
+            location.Name, $"DR {dr.DrNumber} {dr.Name}. Location {location.Code}.", currentUser.UserName, showDr: false, ct);
+        return File(pdf, "application/pdf", $"count-sheet-{dr.DrNumber}-{location.Code}.pdf");
     }
 
     [HttpGet("{id:int}")]

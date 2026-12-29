@@ -22,7 +22,11 @@ const mocks = vi.hoisted(() => ({
   setActive: vi.fn(),
   scan: vi.fn(),
   complete: vi.fn(),
+  printed: vi.fn(),
   start: vi.fn(),
+  hidden: [] as string[],
+  role: undefined as string | undefined,
+  places: [] as unknown[],
   lastInventoryFilter: undefined as unknown,
   fetchCase: vi.fn(),
   lookupCase: vi.fn(),
@@ -31,9 +35,10 @@ const mocks = vi.hoisted(() => ({
 const mutation = (fn: ReturnType<typeof vi.fn>) => ({ mutate: fn, reset: vi.fn(), isPending: false, isError: false, error: null })
 const query = (data: unknown) => ({ data, isLoading: false, isError: false, dataUpdatedAt: 0, isFetching: false })
 
+vi.mock('../../app/useMyScreens', () => ({ useCanSeeScreen: () => (path: string) => !mocks.hidden.includes(path) }))
 // The on-site confirmations have their own tests.
 vi.mock('../missing/ConfirmationsNotice', () => ({ ConfirmationsNotice: () => null }))
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment, isAdmin: true, canEdit: true }) }))
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ canEditEquipment: mocks.canEditEquipment, isAdmin: true, canEdit: true, user: mocks.role ? { role: mocks.role } : undefined }) }))
 vi.mock('../disaster-responses/disasterResponses.api', () => ({
   useDrAccess: () => ({ data: mocks.access }),
   useDisasterResponses: () => ({ data: [{ id: 7, drNumber: '466-22', name: 'Tornado' }, { id: 99, drNumber: '999-99', name: 'Other' }] }),
@@ -68,6 +73,8 @@ vi.mock('./equipment.api', () => ({
   useDeleteLocation: () => mutation(vi.fn()),
   useSaveVendor: () => mutation(mocks.save),
   useCounts: () => query(mocks.counts),
+  useCountSheetPlaces: () => query(mocks.places),
+  downloadAnyCountSheet: (id: number) => { mocks.printed(id); return Promise.resolve() },
   useCount: () => ({ data: mocks.detail }),
   useStartCount: () => mutation(mocks.start),
   useScan: () => mutation(mocks.scan),
@@ -103,6 +110,10 @@ beforeEach(() => {
   mocks.vendors = []
   mocks.counts = []
   mocks.detail = undefined
+  mocks.hidden = []
+  mocks.all = false
+  mocks.role = undefined
+  mocks.places = []
   vi.clearAllMocks()
 })
 afterEach(cleanup)
@@ -272,7 +283,7 @@ describe('LocationsPage', () => {
     expect(screen.getByText('Logistics Fulfillment Center')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Edit Logistics/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'New location', hidden: true }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 })
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
     await user.type(within(dialog).getByLabelText(/^Code/), 'SHELTER')
     await user.type(within(dialog).getByLabelText(/^Name/), 'Shelter')
@@ -419,5 +430,53 @@ describe('item record', () => {
     await user.click(screen.getByRole('button', { name: 'Mark fixed' }))
     expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: 4 })
     mocks.all = false
+  })
+})
+
+// Scenario 202 in docs/test-scenarios.md.
+describe.each([['Inventory', InventoryPage], ['Locations', LocationsPage]])('Counting from the %s screen', (_, Page) => {
+  it('offers the count sheet and a new count, and opens the count it starts', async () => {
+    mocks.start.mockImplementation((_dto, options) => options.onSuccess({ session: { id: 4 } }))
+    mocks.detail = { session: { id: 4, name: 'Count of Headquarters', locationName: 'Headquarters', completedAtUtc: null, expectedCount: 4, foundCount: 0, notFoundCount: 0, unexpectedCount: 0 }, lines: [] }
+    wrap(<Page />)
+    expect(screen.getByRole('button', { name: 'Print count sheet' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'New count' }))
+    fireEvent.click(screen.getByRole('combobox', { name: /Location to count/ }))
+    fireEvent.click(screen.getByRole('option', { name: /Headquarters \(4\)/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    expect(mocks.start).toHaveBeenCalledWith({ locationId: 1 }, expect.anything())
+    expect(await screen.findByLabelText(/Scan or type/, {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+
+  it('leaves out what the reader may not do', () => {
+    mocks.canEditEquipment = false
+    wrap(<Page />)
+    expect(screen.getByRole('button', { name: 'Print count sheet' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New count' })).not.toBeInTheDocument()
+    cleanup()
+
+    mocks.hidden = ['/counts']
+    wrap(<Page />)
+    expect(screen.queryByRole('button', { name: 'Print count sheet' })).not.toBeInTheDocument()
+    cleanup()
+
+    mocks.hidden = []
+    mocks.all = true
+    wrap(<Page />)
+    expect(screen.queryByRole('button', { name: 'Print count sheet' })).not.toBeInTheDocument()
+  })
+
+  // Scenario 204 in docs/test-scenarios.md.
+  it.each(['Admin', 'Logistics'])('lets %s print for a warehouse, also while every DR is showing', async (role) => {
+    mocks.role = role
+    mocks.all = true
+    mocks.places = [{ id: 30, code: 'LFC', name: 'Logistics Fulfillment Center', drNumber: null, itemCount: 10 }]
+    wrap(<Page />)
+    expect(screen.queryByRole('button', { name: 'New count' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Print count sheet' }))
+    fireEvent.click(screen.getByRole('combobox', { name: /Location to count/ }))
+    fireEvent.click(screen.getByRole('option', { name: /Fulfillment Center \(10\) · Not on a DR/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+    expect(mocks.printed).toHaveBeenCalledWith(30)
   })
 })

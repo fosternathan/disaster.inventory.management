@@ -15,6 +15,8 @@ import { useDeleteLocation, useLocations, useSaveLocation, useWarehouseAccess } 
 import { useRequiredDr } from './NoCurrentDr';
 import { locationTree, type LocationNode } from './locationTree';
 import { AlsoOnDrs } from './AlsoOnDrs';
+import { CountActions } from './CountActions';
+import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
 import { Option } from '@fluentui/react-components';
 
 const EMPTY: UpsertLocation = { code: '', name: '', isSite: true, addressLine1: '', city: '', state: '', zipCode: '', notes: '', parentLocationId: null, dateOpened: null, dateClosed: null };
@@ -30,6 +32,7 @@ function toForm(l: Location): UpsertLocation {
 export function LocationsPage() {
   const { dr, notice } = useRequiredDr();
   const { canEditEquipment, isAdmin } = useAuth();
+  const all = useCurrentDr()?.allSelected ?? false;
   const { data, isLoading, isError, dataUpdatedAt, isFetching } = useLocations(dr?.id, true, isAdmin);
   const [editing, setEditing] = useState<{ id?: number; form: UpsertLocation; national?: boolean } | null>(null);
   const [deleting, setDeleting] = useState<Location | null>(null);
@@ -97,6 +100,7 @@ export function LocationsPage() {
         icon={<BuildingRegular />}
         actions={dr && (
           <>
+            <CountActions drId={dr.id} canStart={!all} />
             {canEditEquipment && <Button appearance="primary" icon={<AddRegular />} onClick={() => { save.reset(); setEditing({ form: EMPTY, national: false }); }}>New location</Button>}
           </>
         )}

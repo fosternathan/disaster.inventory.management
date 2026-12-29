@@ -19,6 +19,7 @@ import { ItemHistoryDialog } from './ItemHistoryDialog';
 import { LabelPrintDialog } from './LabelPrintDialog';
 import { useAllDrsInventory, useInventory, useLocations, useMoveInventoryItem, useSaveInventoryItem, useSetInventoryItemActive } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
+import { CountActions } from './CountActions';
 import { useDrAccess } from '../disaster-responses/disasterResponses.api';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
 import { ScanField } from '../../components/ScanField';
@@ -167,7 +168,12 @@ export function InventoryPage() {
       <PageHeader
         title="Inventory"
         icon={<BoxRegular />}
-        actions={canChange && dr && <Button appearance="primary" icon={<AddRegular />} onClick={() => { save.reset(); setEditing({ drId: dr.id }); }}>New item</Button>}
+        actions={dr && (
+          <>
+            <CountActions drId={dr.id} canStart={!all} />
+            {canChange && <Button appearance="primary" icon={<AddRegular />} onClick={() => { save.reset(); setEditing({ drId: dr.id }); }}>New item</Button>}
+          </>
+        )}
       />
       {notice}
       <ConfirmationsNotice />

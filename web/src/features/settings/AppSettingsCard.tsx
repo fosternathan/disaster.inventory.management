@@ -34,7 +34,7 @@ import { useBranding } from './branding.api';
  * Settings with a page of their own (SettingPages) have a line here that opens it.
  */
 /** The name column wraps long names onto extra lines instead of running into the value column. */
-const NAME_WIDTH = 'min(240px, 38vw)';
+const NAME_WIDTH = 'min(240px, 30vw)';
 const NAME_CELL_STYLE = { width: NAME_WIDTH, minWidth: 0, overflow: 'hidden', whiteSpace: 'normal', overflowWrap: 'anywhere' } as const;
 
 /** A line of the grid: a value edited below it, or a setting that opens its own page. */

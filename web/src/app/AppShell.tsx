@@ -128,6 +128,7 @@ const useStyles = makeStyles({
     minWidth: 0,
     '@media (max-width: 600px)': {
       fontSize: tokens.fontSizeBase400,
+      flexShrink: 1000, // the DR matters more than the name
     },
   },
   topBarSpacer: {
@@ -137,6 +138,9 @@ const useStyles = makeStyles({
     gap: '12px',
     flexShrink: 0,
     '@media (max-width: 600px)': {
+      // The DR box gives way, so the account button is never pushed off a phone.
+      flexShrink: 1,
+      minWidth: 0,
       gap: '6px',
     },
   },
@@ -159,6 +163,7 @@ const useStyles = makeStyles({
     },
   },
   avatarButton: {
+    flexShrink: 0,
     padding: 0,
     minWidth: 0,
     borderRadius: tokens.borderRadiusCircular,
@@ -442,7 +447,7 @@ export function AppShell() {
                 if (d.optionValue === 'all') currentDr.selectAll();
                 else if (d.optionValue) currentDr.select(Number(d.optionValue));
               }}
-              style={isMobile ? { minWidth: 0, width: 118 } : { minWidth: 240 }}
+              style={isMobile ? { minWidth: 0, flex: '0 1 118px' } : { minWidth: 240 }}
               input={isMobile ? { style: { width: '100%', minWidth: 0, textOverflow: 'ellipsis' } } : undefined}
             >
               {currentDr.canViewAll && <Option value="all" text={say('All DRs')}>{say('All DRs')}</Option>}

@@ -15,6 +15,10 @@ Staff qualifications are not built.
 
 `/api/disaster-responses/{drId}/roster` (and `/options`), `/hotels`, `/vehicles`, `/sitreps`: GET, POST, PUT, and DELETE for all but the roster.
 
+## Equipment tiles
+
+Above the reports are tiles of what the DR has now, for the kinds of equipment an Admin has put on the SitRep. They work like the [dashboard's](home.md#tiles) and refresh every 30 seconds. They are not part of the emailed report.
+
 ## Sending a SitRep
 
 An Admin sets the SitRep email addresses on the DR's Details tab. **Send** on a report's row, or in the opened report, emails it to them.

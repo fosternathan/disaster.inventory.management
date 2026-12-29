@@ -35,6 +35,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<DisasterResponse> DisasterResponses => Set<DisasterResponse>();
     public DbSet<DisasterResponseUser> DisasterResponseUsers => Set<DisasterResponseUser>();
     public DbSet<ItemGroup> ItemGroups => Set<ItemGroup>();
+    public DbSet<ItemGroupStockLevel> ItemGroupStockLevels => Set<ItemGroupStockLevel>();
     public DbSet<Container> Containers => Set<Container>();
     public DbSet<ItemType> ItemTypes => Set<ItemType>();
     public DbSet<ItemTypeValidCase> ItemTypeValidCases => Set<ItemTypeValidCase>();

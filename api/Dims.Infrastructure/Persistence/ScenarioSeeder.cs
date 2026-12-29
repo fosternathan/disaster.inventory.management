@@ -146,6 +146,28 @@ public static class ScenarioSeeder
         return (lfc, nhq, misc);
     }
 
+    /// <summary>
+    /// The dashboard and SitRep tiles: laptops are always under their lowest level, printers always have enough, cell phones run a little low on the tornado DR, tablets have no
+    /// levels, radios are on the dashboard only and GPS on the SitRep only.
+    /// </summary>
+    private static async Task SeedTilesAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        var groups = await db.ItemGroups.Include(g => g.StockLevels).ToDictionaryAsync(g => g.Name, ct);
+        foreach (var (name, dashboard, sitrep) in CatalogDefaults.ItemGroups)
+        {
+            (groups[name].ShowOnDashboard, groups[name].ShowOnSitrep) = (dashboard, sitrep);
+            db.ItemGroupStockLevels.RemoveRange(groups[name].StockLevels);
+        }
+        groups["GPS"].ShowOnDashboard = false;
+        groups["Radios"].ShowOnSitrep = false;
+        await db.SaveChangesAsync(ct);
+        db.ItemGroupStockLevels.AddRange(
+            new ItemGroupStockLevel { ItemGroup = groups["Laptops"], Below = 200, Color = "#ffb900" },
+            new ItemGroupStockLevel { ItemGroup = groups["Laptops"], Below = 100, Color = "#d13438" },
+            new ItemGroupStockLevel { ItemGroup = groups["Cell Phones"], Below = 10, Color = "#ffb900" },
+            new ItemGroupStockLevel { ItemGroup = groups["Printers"], Below = 1, Color = "#d13438" });
+    }
+
     public static async Task SeedAsync(ApplicationDbContext db, DateTime now, CancellationToken ct = default)
     {
         await CatalogSeeder.EnsureDefaultsAsync(db, ct);
@@ -155,6 +177,7 @@ public static class ScenarioSeeder
         var laptop = types["LT-E5480"];
         (laptop.DashboardColor, laptop.RestockBelow) = ("#0f6cbd", 100);
         types["PRN-OKI"].DashboardColor = "#c239b3";
+        await SeedTilesAsync(db, ct);
 
         var drs = await db.DisasterResponses.Include(d => d.Users).ToDictionaryAsync(d => d.DrNumber, ct);
         SeedTornado(new Ctx(db, types, drs[SeedScenarios.TornadoDr], lfc, now), nhq, misc);

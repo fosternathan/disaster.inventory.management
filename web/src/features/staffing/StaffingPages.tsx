@@ -7,6 +7,7 @@ import { gapChoices } from '../issue/gap';
 import { apiClient } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
+import { SitRepTiles } from '../stock-tiles/SitRepTiles';
 import { RecordPage, type Row } from './RecordPage';
 
 interface Named { code: string; name: string }
@@ -128,6 +129,7 @@ export function VehiclesPage() {
 export function SitRepsPage() {
   return (
     <RecordPage
+      above={(drId) => <SitRepTiles drId={drId} />}
       title="SitReps" noun="report" path="sitreps" icon={<DocumentTextRegular />} canDelete
       name={(r) => `report of ${r.reportDate}`}
       blank={() => ({ reportDate: today(), summary: '' })}

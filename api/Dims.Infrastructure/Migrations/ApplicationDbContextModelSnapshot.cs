@@ -1039,6 +1039,33 @@ namespace Dims.Infrastructure.Migrations
                     b.ToTable("ItemGroups", (string)null);
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.ItemGroupStockLevel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Below")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
+                    b.Property<int>("ItemGroupId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemGroupId", "Below")
+                        .IsUnique();
+
+                    b.ToTable("ItemGroupStockLevels", (string)null);
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.ItemNote", b =>
                 {
                     b.Property<int>("Id")
@@ -2397,6 +2424,17 @@ namespace Dims.Infrastructure.Migrations
                     b.Navigation("Location");
                 });
 
+            modelBuilder.Entity("Dims.Domain.Entities.ItemGroupStockLevel", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.ItemGroup", "ItemGroup")
+                        .WithMany("StockLevels")
+                        .HasForeignKey("ItemGroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ItemGroup");
+                });
+
             modelBuilder.Entity("Dims.Domain.Entities.ItemNote", b =>
                 {
                     b.HasOne("Dims.Domain.Entities.InventoryItem", "Item")
@@ -2632,6 +2670,11 @@ namespace Dims.Infrastructure.Migrations
             modelBuilder.Entity("Dims.Domain.Entities.DisasterResponse", b =>
                 {
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.ItemGroup", b =>
+                {
+                    b.Navigation("StockLevels");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.ItemType", b =>

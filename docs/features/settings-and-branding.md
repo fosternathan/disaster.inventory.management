@@ -14,6 +14,10 @@ The **Header logo** card at the top of Settings sets the logo shown at the left 
 
 If the chosen image fails to load, the header shows a neutral icon.
 
+## Dashboard and SitRep tiles
+
+Which kinds of equipment have a tile, and their stock levels and colours: see [Home](home.md#tiles).
+
 ## Other settings
 
 The grid below the card lists the key/value settings (Email From). Add a setting in `AppSettingKeys` and it appears there. Mail credentials are not here: see [Running](../running.md#email-sign-in-codes).

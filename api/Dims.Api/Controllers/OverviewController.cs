@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Api.Controllers;
 
-public record DrSummaryDto(int Id, string DrNumber, string Name, DisasterResponseStatus Status, int Items, int InStock, int Issued, int OnTheWay, int Missing, int StaffOnSite, List<TypeStockDto>? Types = null);
+public record DrSummaryDto(int Id, string DrNumber, string Name, DisasterResponseStatus Status, int Items, int InStock, int Issued, int OnTheWay, int Missing, int StaffOnSite, List<TypeStockDto>? Types = null, List<StockTileDto>? Tiles = null);
 
 /// <summary>One item type the dashboard watches, in one Disaster Response.</summary>
 public record TypeStockDto(int ItemTypeId, string Name, string Color, int InStock, int? RestockBelow, bool Restock);
@@ -53,6 +53,7 @@ public class OverviewController(IApplicationDbContext db, IDrAccessScope scope, 
                 .Select(g => new { g.Key, Count = g.Count() })
                 .ToListAsync(ct))
             .ToLookup(g => (g.Key.DisasterResponseId, g.Key.ItemTypeId));
+        var tiles = await StockTiles.ForAsync(db, drs, onSitrep: false, ct);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         var rows = drs.Select(d =>
@@ -68,7 +69,7 @@ public class OverviewController(IApplicationDbContext db, IDrAccessScope scope, 
             }).ToList();
             return new DrSummaryDto(d.Id, d.DrNumber, d.Name, d.Status, held.Sum(g => g.Count),
                 held.Where(g => g.Key.Status == ItemStatus.InStock).Sum(g => g.Count), held.Where(g => g.Key.Status == ItemStatus.Issued).Sum(g => g.Count),
-                coming.GetValueOrDefault(d.Id), items[d.Id].Where(g => g.Key.Status == ItemStatus.Missing).Sum(g => g.Count), staff.GetValueOrDefault(d.Id), types);
+                coming.GetValueOrDefault(d.Id), items[d.Id].Where(g => g.Key.Status == ItemStatus.Missing).Sum(g => g.Count), staff.GetValueOrDefault(d.Id), types, tiles[d.Id]);
         }).ToList();
 
         if (!ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)) return new OverviewDto(rows, []);

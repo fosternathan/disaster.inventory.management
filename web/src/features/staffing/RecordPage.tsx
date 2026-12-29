@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Textarea } from '@fluentui/react-components';
 import { AddRegular, DeleteRegular, EditRegular } from '@fluentui/react-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -42,6 +42,8 @@ export interface RecordPageProps {
   name: (row: Row) => string;
   blank: () => Record<string, unknown>;
   canDelete?: boolean;
+  /** Shown above the list. */
+  above?: (drId: number) => ReactNode;
   /** Something that can be done with a saved row, offered in the grid and in its dialog. Answers what to tell the user. */
   rowAction?: { label: string; icon: ReactElement; run: (drId: number, row: Row) => Promise<string> };
 }
@@ -162,6 +164,7 @@ export function RecordPage(props: RecordPageProps) {
     <div>
       <PageHeader title={props.title} icon={props.icon} />
       {notice}
+      {dr && props.above?.(dr.id)}
       {dr && <Records key={dr.id} drId={dr.id} props={props} />}
     </div>
   );

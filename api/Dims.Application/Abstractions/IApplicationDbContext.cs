@@ -23,6 +23,7 @@ public interface IApplicationDbContext
     DbSet<DisasterResponse> DisasterResponses { get; }
     DbSet<DisasterResponseUser> DisasterResponseUsers { get; }
     DbSet<ItemGroup> ItemGroups { get; }
+    DbSet<ItemGroupStockLevel> ItemGroupStockLevels { get; }
     DbSet<Container> Containers { get; }
     DbSet<ItemType> ItemTypes { get; }
     DbSet<ItemTypeValidCase> ItemTypeValidCases { get; }

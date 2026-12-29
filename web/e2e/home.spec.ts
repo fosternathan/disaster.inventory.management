@@ -51,6 +51,63 @@ test('the dashboard flags low stock of a watched type', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Item colours and restock levels' })).toBeVisible();
 });
 
+// Scenarios 206 to 209: tiles by kind of equipment, their settings, and the filter by Disaster Response.
+for (const width of [375, 768, 1280]) {
+  test(`the dashboard and SitRep tiles fit ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await actAs(page, 'Admin');
+    await page.goto('/');
+    const tiles = page.getByRole('list', { name: 'Equipment tiles of DR 466-22' });
+    await expect(tiles.getByRole('listitem').filter({ hasText: 'Laptops' })).toContainText('Below 100');
+    await expect(tiles.getByRole('listitem').filter({ hasText: 'Printers' })).toContainText('Ample');
+    await expect(tiles.getByRole('listitem').filter({ hasText: 'Radios' })).toBeVisible();
+    await expect(tiles.getByRole('listitem').filter({ hasText: 'GPS' })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/tiles-home-${width}.png` });
+
+    await page.getByRole('combobox', { name: 'Show' }).click();
+    await page.getByRole('option', { name: /466-22/ }).click();
+    await expect(page.getByRole('group', { name: /^DR / })).toHaveCount(1);
+    await page.getByRole('combobox', { name: 'Show' }).click();
+    await page.getByRole('option', { name: 'All Disaster Responses' }).click();
+    await expect(page.getByRole('group', { name: /^DR / })).not.toHaveCount(1);
+
+    await page.goto('/sitreps');
+    await page.getByRole('combobox', { name: 'Disaster Response' }).click();
+    await page.getByRole('option', { name: /466-22/ }).click();
+    const now = page.getByRole('list', { name: 'Equipment now' });
+    await expect(now.getByRole('listitem').filter({ hasText: 'GPS' })).toBeVisible();
+    await expect(now.getByRole('listitem').filter({ hasText: 'Radios' })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/tiles-sitreps-${width}.png` });
+
+    await page.goto('/settings');
+    await expect(page.getByRole('group', { name: 'Laptops' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/tiles-settings-${width}.png`, fullPage: true });
+  });
+}
+
+test('an Admin sets a tile in Settings and the dashboard follows; others cannot', async ({ page, request }) => {
+  const groups = (await (await api(request).get('/item-groups')).json()) as { id: number; name: string; showOnDashboard: boolean; showOnSitrep: boolean; levels: unknown[] }[];
+  const tablets = groups.find((g) => g.name === 'Tablets')!;
+  expect((await api(request, 'FullAccess').put(`/item-groups/${tablets.id}/tile`, tablets)).status()).toBe(403);
+  expect((await api(request, 'Viewer').get('/item-groups')).status()).toBe(403);
+  await actAs(page, 'Admin');
+  await page.goto('/settings');
+  try {
+    const row = page.getByRole('group', { name: 'Tablets' });
+    await row.getByRole('button', { name: 'Add a level' }).click();
+    await row.getByRole('spinbutton', { name: 'Level 1: fewer than' }).fill('9000');
+    await row.getByRole('button', { name: 'Save' }).click();
+    await expect(row.getByText('Saved.')).toBeVisible();
+    await page.goto('/');
+    await expect(page.getByRole('list', { name: 'Equipment tiles of DR 466-22' }).getByRole('listitem').filter({ hasText: 'Tablets' })).toContainText('Below 9000');
+  } finally {
+    expect((await api(request).put(`/item-groups/${tablets.id}/tile`, tablets)).status()).toBe(204);
+  }
+});
+
 // Scenarios 189 and 190: notes on an item and the notification bell.
 test('the bell lists notifications, and a note can be written on an item', async ({ page, request }) => {
   await actAs(page, 'Admin');

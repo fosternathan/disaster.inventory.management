@@ -38,4 +38,29 @@ describe('Overview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(mocks.save).toHaveBeenCalledWith({ id: 3, color: '#0f6cbd', restockBelow: 5 })
   })
+
+  // Scenarios 206 and 209 in docs/test-scenarios.md.
+  it('shows every DR with its tiles, narrows to one DR and refreshes by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const dr = { status: 'Open', items: 1, inStock: 1, issued: 0, onTheWay: 0, missing: 0, staffOnSite: 0, types: [] }
+    mocks.get.mockReset().mockResolvedValue({ data: { warehouses: [], disasterResponses: [
+      { ...dr, id: 7, drNumber: '466-22', name: 'Tornado', tiles: [{ itemGroupId: 1, name: 'Laptops', inStock: 4, issued: 2, color: '#d13438', below: 5 }] },
+      { ...dr, id: 8, drNumber: '512-26', name: 'Wildfire', tiles: [{ itemGroupId: 1, name: 'Laptops', inStock: 40, issued: 0, color: '#107c10', below: null }] },
+      { ...dr, id: 6, drNumber: '301-26', name: 'Flood', status: 'Closed', tiles: [] },
+    ].reverse() } })
+    render(<QueryClientProvider client={new QueryClient()}><FluentProvider theme={webLightTheme}><MemoryRouter><Overview /></MemoryRouter></FluentProvider></QueryClientProvider>)
+
+    expect(await screen.findByRole('list', { name: 'Equipment tiles of DR 466-22' })).toHaveTextContent('4in stockLaptops2 issuedBelow 5')
+    expect(screen.getByRole('list', { name: 'Equipment tiles of DR 512-26' })).toHaveTextContent('Ample')
+    expect(screen.getAllByRole('group', { name: /^DR / }).at(-1)).toHaveAccessibleName('DR 301-26') // closed ones last
+    fireEvent.click(screen.getByRole('combobox', { name: 'Show' }))
+    fireEvent.click(screen.getByRole('option', { name: '512-26 Wildfire' }))
+    expect(screen.queryByRole('group', { name: 'DR 466-22' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'DR 512-26' })).toBeInTheDocument()
+
+    expect(mocks.get).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(31_000)
+    expect(mocks.get).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
+  })
 })

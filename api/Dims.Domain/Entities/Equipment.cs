@@ -12,8 +12,23 @@ public class ItemGroup : AuditableEntity
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
+    /// <summary>The Home dashboard has a tile for this kind of equipment on every Disaster Response.</summary>
     public bool ShowOnDashboard { get; set; }
+    /// <summary>The SitReps screen has a tile for this kind of equipment.</summary>
     public bool ShowOnSitrep { get; set; }
+    /// <summary>The colours its tile turns as stock runs down. The same for every Disaster Response. At or above all of them, stock is ample.</summary>
+    public List<ItemGroupStockLevel> StockLevels { get; set; } = [];
+}
+
+/// <summary>With fewer than <see cref="Below"/> in stock, an item group's tile has this colour. The lowest level that applies wins.</summary>
+public class ItemGroupStockLevel
+{
+    public int Id { get; set; }
+    public int ItemGroupId { get; set; }
+    public ItemGroup? ItemGroup { get; set; }
+    public int Below { get; set; }
+    /// <summary>#rrggbb</summary>
+    public string Color { get; set; } = string.Empty;
 }
 
 /// <summary>A shipping case container (Pelican 1520, Hardigg...), with its size in inches.</summary>

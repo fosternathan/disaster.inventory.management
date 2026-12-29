@@ -26,6 +26,10 @@ Deliberately **not** imported: staff, DST staff, vehicles, hotels, inventory ite
 
 The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Dell E5480 laptops) and `LFC-C02` (5 Verizon hot spots). They last belonged to the closed flood DR and are still sealed. Training data has none.
 
+## Tiles
+
+Loading the sample data resets the tile settings: laptops have two levels (200 and 100, so always low), printers one (below 1, so ample) and cell phones one (below 10, so yellow on the tornado DR), the rest none. Radios are on the dashboard only, GPS on the SitRep only.
+
 ## Ready to return
 
 The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `RTV-C01` has not been opened since it arrived, and `RTV-0001` has a cracked screen noted, for the packing list. `BOX-0001` at the tornado HQ is a cardboard box holding a barcode scanner, a webcam and a phone case (`VZN-C90`) with a phone in it. A few item types have made-up sizes in inches. `VZH5-C01` shows a case that cannot go back.

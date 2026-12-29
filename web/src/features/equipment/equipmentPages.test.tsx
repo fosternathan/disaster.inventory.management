@@ -60,8 +60,17 @@ vi.mock('./equipment.api', () => ({
   useWarehouseAccess: () => query({ allowed: mocks.warehouse }),
   useVendors: () => query(mocks.vendors),
   useAllDrsInventory: () => query(mocks.inventory),
-  useItemPlaces: () => query([{ code: 'HQ', name: 'Headquarters', drNumber: '466-22', atUtc: '2026-12-01T10:00:00Z' }]),
-  useItemIssues: () => query([]),
+  useItemPlaces: () => query([{ code: 'HQ', name: 'Headquarters', drNumber: '466-22', atUtc: '2026-12-01T10:00:00Z', by: 'lead@example.org', untilUtc: '2026-12-02T10:00:00Z', then: 'Issued' }]),
+  useItemDrs: () => query([
+    { drNumber: '466-22', atUtc: '2026-12-01T10:00:00.1234567', by: 'lead@example.org', untilUtc: null, untilBy: '', ended: '' },
+    { drNumber: '301-26', atUtc: '2025-12-01T10:00:00Z', by: 'old@example.org', untilUtc: '2026-01-01T10:00:00Z', untilBy: 'lfc@example.org', ended: 'Back at the warehouse' },
+  ]),
+  useItemMaintenance: () => query([
+    { noteId: null, problem: 'Hinge is loose', atUtc: '2026-12-03T10:00:00Z', by: 'packer@example.org', drNumber: '466-22', endedAtUtc: null, endedBy: '', ended: '' },
+    { noteId: 4, problem: 'Screen is cracked.', atUtc: '2026-12-01T10:00:00Z', by: 'lead@example.org', drNumber: '466-22', endedAtUtc: null, endedBy: '', ended: '' },
+    { noteId: 3, problem: 'Battery is flat', atUtc: '2026-11-01T10:00:00Z', by: 'lead@example.org', drNumber: '466-22', endedAtUtc: '2026-11-02T10:00:00Z', endedBy: 'fixer@example.org', ended: 'Fixed' },
+  ]),
+  useItemIssues: () => query([{ person: 'Drew Kim', memberNumber: '1004', function: 'DST', issuedAt: 'Headquarters', issuedAtUtc: '2026-12-01T10:00:00Z', issuedBy: 'lead@example.org', returnedAtUtc: '2026-12-02T10:00:00Z', returnedBy: 'desk@example.org', drNumber: '466-22', accessories: 'Mouse', comments: 'Return: scuffed lid' }]),
   useItemNotes: () => query([{ id: 4, text: 'Screen is cracked.', isMaintenance: true, createdAtUtc: '2026-12-01T10:00:00Z', createdBy: 'lead@example.org', resolvedAtUtc: null, resolvedBy: '', drNumber: '466-22' }]),
   useItemNoteChange: () => mutation(mocks.noteChange),
   useItemHistory: () => query([{ atUtc: '2026-12-01T10:00:00Z', by: 'lead@example.org', what: 'Issued', details: 'To Alex Rivera at HQ', drNumber: '466-22' }]),
@@ -420,7 +429,7 @@ describe('item record', () => {
     mocks.all = true
     wrap(<InventoryPage />)
     await user.click(screen.getAllByRole('button', { name: /^History of / })[0])
-    await user.click(screen.getByRole('tab', { name: 'Where it has been' }))
+    await user.click(await screen.findByRole('tab', { name: 'Locations' }, { timeout: 5000 }))
     expect(screen.getByText('HQ – Headquarters')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Notes' }))
     await user.type(screen.getByRole('textbox', { name: 'New note' }), 'Lost its charger')
@@ -430,6 +439,63 @@ describe('item record', () => {
     await user.click(screen.getByRole('button', { name: 'Mark fixed' }))
     expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: 4 })
     mocks.all = false
+  })
+})
+
+// Scenarios 240 to 245: each history has its own tab.
+describe('item histories', () => {
+  const open = async (tab: string) => {
+    const user = userEvent.setup()
+    mocks.all = true
+    wrap(<InventoryPage />)
+    await user.click(screen.getAllByRole('button', { name: /^History of / })[0])
+    await user.click(await screen.findByRole('tab', { name: tab }, { timeout: 5000 }))
+    return user
+  }
+
+  it('says when it was at a location, who put it there and what came next', async () => {
+    await open('Locations')
+    expect(screen.getByText(/^From .* by lead@example.org$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Until .*, then issued$/)).toBeInTheDocument()
+  })
+
+  it('lists each Disaster Response and how its time there ended', async () => {
+    await open('Disaster Responses')
+    expect(screen.getByText('DR 466-22')).toBeInTheDocument()
+    expect(screen.getByText('On it now')).toBeInTheDocument()
+    // A time the API sent without a zone is UTC.
+    expect(screen.getByText(`From ${new Date('2026-12-01T10:00:00Z').toLocaleString()} by lead@example.org`)).toBeInTheDocument()
+    expect(screen.getByText(/by lfc@example.org\. Back at the warehouse$/)).toBeInTheDocument()
+  })
+
+  it('lists problems with who fixed them, takes a new one and marks either kind fixed', async () => {
+    const user = await open('Maintenance')
+    expect(screen.getByText(/^Fixed .* by fixer@example.org$/)).toBeInTheDocument()
+    const fixed = screen.getAllByRole('button', { name: 'Mark fixed' })
+    expect(fixed).toHaveLength(2)
+    await user.click(fixed[0])
+    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: null })
+    await user.click(fixed[1])
+    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: 4 })
+    await user.type(screen.getByRole('textbox', { name: 'New problem' }), 'Fan is loud')
+    await user.click(screen.getByRole('button', { name: 'Add problem' }))
+    expect(mocks.noteChange).toHaveBeenCalledWith({ text: 'Fan is loud', isMaintenance: true }, expect.anything())
+  })
+
+  it('shows the maintenance history without buttons to someone who cannot edit', async () => {
+    mocks.canEditEquipment = false
+    await open('Maintenance')
+    expect(screen.getByText('Battery is flat')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mark fixed' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'New problem' })).not.toBeInTheDocument()
+  })
+
+  it('shows who had it, what went with it and the return', async () => {
+    await open('Issues and returns')
+    expect(screen.getByText('Drew Kim')).toBeInTheDocument()
+    expect(screen.getByText('With: Mouse')).toBeInTheDocument()
+    expect(screen.getByText('Return: scuffed lid')).toBeInTheDocument()
+    expect(screen.getByText(/^Returned .* by desk@example.org$/)).toBeInTheDocument()
   })
 })
 

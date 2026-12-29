@@ -134,6 +134,59 @@ test('an admin edits from the All DRs list and reads the item history', async ({
   await page.getByRole('dialog').screenshot({ path: 'test-results/history.png' });
 });
 
+// Scenarios 240 to 242 and 245, on the sample laptop that was on another DR and in the warehouse before this one.
+for (const width of [375, 768, 1280]) {
+  test(`an item shows its location, DR, maintenance and issue histories at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await actAs(page, 'DrUser');
+    await page.goto('/inventory');
+    await page.getByPlaceholder('Item, serial, asset or description').fill('E547-0004');
+    await page.getByRole('button', { name: 'History of E547-0004' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('tab', { name: 'Locations' }).click();
+    await expect(dialog.getByRole('listitem')).toHaveCount(4);
+    await expect(dialog.getByText('Here now')).toHaveCount(1);
+    await expect(dialog.getByText(/, then issued$/)).toHaveCount(1);
+    await page.screenshot({ path: `test-results/history-locations-${width}.png` });
+    await dialog.getByRole('tab', { name: 'Disaster Responses' }).click();
+    await expect(dialog.getByRole('listitem').nth(0)).toContainText('DR 466-22');
+    await expect(dialog.getByRole('listitem').nth(1)).toContainText('Back at Logistics Fulfillment Center');
+    await page.screenshot({ path: `test-results/history-drs-${width}.png` });
+    await dialog.getByRole('tab', { name: 'Maintenance' }).click();
+    await expect(dialog.getByRole('listitem').filter({ hasText: 'Battery does not hold a charge' })).toContainText('Fixed');
+    await expect(dialog.getByRole('listitem').filter({ hasText: 'Hinge is loose' })).toContainText('Cleared');
+    await page.screenshot({ path: `test-results/history-maintenance-${width}.png` });
+    await dialog.getByRole('tab', { name: 'Issues and returns' }).click();
+    await expect(dialog.getByRole('listitem')).toHaveCount(1);
+    await expect(dialog.getByText(/^Returned /)).toBeVisible();
+    await page.screenshot({ path: `test-results/history-issues-${width}.png` });
+    // The window never makes the page scroll sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
+// Scenario 243: a problem typed while packing has no note, and can still be marked fixed.
+test('a problem typed while packing is in the maintenance history and can be marked fixed', async ({ request }) => {
+  const dr = await drId(request, '466-22');
+  const [laptop] = (await (await api(request).get(`/disaster-responses/${dr}/inventory?q=RTV-0002`)).json()) as Item[];
+  const path = `/disaster-responses/${dr}/inventory/${laptop.id}`;
+  type Problem = { noteId: number | null; problem: string; ended: string };
+  const problems = async () => (await (await api(request).get(`${path}/history/maintenance`)).json()) as Problem[];
+  const box = (await (await api(request).get(`/disaster-responses/${dr}/inventory?q=RTV-C01`)).json()) as Item[];
+  const inside = (await (await api(request).get(`/disaster-responses/${dr}/inventory?q=RTV-0`)).json()) as Item[];
+  const caseId = box.find((i) => i.itemNumber === 'RTV-C01')!.id;
+  const problem = `E2E lid ${Date.now()}`;
+
+  const packed = await api(request).put(`/disaster-responses/${dr}/cases/${caseId}/contents`, {
+    itemIds: inside.filter((i) => i.parentCaseNumber === 'RTV-C01').map((i) => i.id), sealed: true, maintenance: { [laptop.id]: problem },
+  });
+  expect(packed.status()).toBe(200);
+  expect((await problems()).find((p) => p.problem === problem)).toMatchObject({ noteId: null, ended: '' });
+  expect((await api(request).post(`${path}/notes/fixed`, {})).status()).toBe(204);
+  expect((await problems()).find((p) => p.problem === problem)!.ended).toBe('Cleared');
+  expect((await api(request, 'Viewer').get(`${path}/history/maintenance`)).status()).toBe(403);
+});
+
 // Scenarios 198 to 200 in docs/test-scenarios.md.
 test('a count sheet downloads for a location', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });

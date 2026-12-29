@@ -211,8 +211,72 @@ public static class ScenarioSeeder
                 type.Capacity = int.Parse(pack.Groups[1].Value, CultureInfo.InvariantCulture);
         }
         await db.SaveChangesAsync(ct);
+        await SeedPastAsync(db, drs[SeedScenarios.FloodDr].Id, lfc.Id, now, ct);
         await LodgeStaffAsync(db, ct);
         await SeedImportMappingsAsync(db, ct);
+    }
+
+    /// <summary>
+    /// Gives one laptop on the tornado DR a past: a year on the flood DR, where a loose hinge was found and mended, then the warehouse,
+    /// then the tornado DR, where its battery was replaced. Its history is read from the audit log, so that is what is written here.
+    /// </summary>
+    private static async Task SeedPastAsync(ApplicationDbContext db, int floodId, int warehouseId, DateTime now, CancellationToken ct)
+    {
+        var item = await db.InventoryItems.SingleAsync(i => i.ItemNumber == SeedScenarios.LaptopIssuedAndReturned && i.DisasterResponse!.DrNumber == SeedScenarios.TornadoDr, ct);
+        var floodHq = await db.Locations.Where(l => l.DisasterResponseId == floodId && l.Code == SeedScenarios.HqCode).Select(l => l.Id).SingleAsync(ct);
+        var recorded = await db.AuditLog.Where(a => a.EntityName == nameof(InventoryItem) && a.EntityId == item.Id).ToListAsync(ct);
+        item.CreatedAtUtc = now.AddDays(-400);
+        foreach (var entry in recorded)
+        {
+            entry.ChangedAtUtc = item.CreatedAtUtc;
+            if (entry.FieldName == nameof(InventoryItem.DisasterResponseId)) entry.NewValue = $"{floodId}";
+            if (entry.FieldName == nameof(InventoryItem.LocationId)) entry.NewValue = $"{floodHq}";
+        }
+
+        void Changed(int daysAgo, string field, object? before, object? after) => db.AuditLog.Add(new AuditLogEntry
+        {
+            EntityName = nameof(InventoryItem),
+            EntityId = item.Id,
+            FieldName = field,
+            OldValue = before?.ToString(),
+            NewValue = after?.ToString(),
+            ChangeType = nameof(EntityState.Modified),
+            ChangedBy = "seed",
+            ChangedAtUtc = now.AddDays(-daysAgo),
+        });
+        void Status(int daysAgo, ItemStatus before, ItemStatus after) => Changed(daysAgo, nameof(InventoryItem.Status), before, after);
+        void Place(int daysAgo, int? before, int? after) => Changed(daysAgo, nameof(InventoryItem.LocationId), before, after);
+
+        Changed(350, nameof(InventoryItem.MaintenanceNote), "", SeedScenarios.PastMaintenanceTyped);
+        Changed(345, nameof(InventoryItem.MaintenanceNote), SeedScenarios.PastMaintenanceTyped, "");
+        Status(330, ItemStatus.InStock, ItemStatus.InTransit);
+        Place(330, floodHq, null);
+        Status(325, ItemStatus.InTransit, ItemStatus.InStock);
+        Place(325, null, warehouseId);
+        Changed(15, nameof(InventoryItem.DisasterResponseId), floodId, item.DisasterResponseId);
+        Status(15, ItemStatus.InStock, ItemStatus.InTransit);
+        Place(15, warehouseId, null);
+        Status(12, ItemStatus.InTransit, ItemStatus.InStock);
+        Place(12, null, item.LocationId);
+        // Issued and returned, as its issue record says.
+        Status(9, ItemStatus.InStock, ItemStatus.Issued);
+        Place(9, item.LocationId, null);
+        Status(4, ItemStatus.Issued, ItemStatus.InStock);
+        Place(4, null, item.LocationId);
+        var noted = new ItemNote
+        {
+            ItemId = item.Id,
+            DisasterResponseId = item.DisasterResponseId,
+            Text = SeedScenarios.PastMaintenanceNoted,
+            IsMaintenance = true,
+            ResolvedAtUtc = now.AddDays(-2),
+            ResolvedBy = "seed",
+        };
+        db.ItemNotes.Add(noted);
+        await db.SaveChangesAsync(ct);
+        // Saving stamps a new note with the time it was saved.
+        noted.CreatedAtUtc = now.AddDays(-3);
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>What the lines of the sample shipper file mean (docs/features/shipper-import-sample.csv).</summary>

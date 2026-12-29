@@ -74,6 +74,10 @@ public static class SeedScenarios
     // 12. Sealed cases and a maintenance issue
     public const string MaintenanceIssue = "Screen is cracked";
 
+    // 12, continued: problems the laptop with a full history (LaptopIssuedAndReturned) has had, one typed while packing and one noted
+    public const string PastMaintenanceTyped = "Hinge is loose";
+    public const string PastMaintenanceNoted = "Battery does not hold a charge";
+
     // 13. A cardboard box of mixed items
     public const string MixedBox = "BOX-0001";
 

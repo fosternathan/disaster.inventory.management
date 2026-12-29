@@ -6,7 +6,7 @@ Equipment > Inventory (`/inventory`). Every item and case in the current Disaste
 - **Barcode labels**: tick one item or many (the header box ticks every row the column filters show; ticks stay while you change the search), then **Print labels**. Choose a letter sheet of 30 (Avery 5160) or a 2.25 x 1.25 in label printer; the choice is remembered on the device. Each label has a Code 128 barcode of the item number, the number, the description and the serial. Set the scale to 100% in the print window. Anyone who can see the inventory can print. Scenario 108.
 - **New / edit item**: item number (unique in the DR), type, serial, asset, description (blank takes the type's description), manufacturer, model, vendor, price. A loose item needs a location. An item can be packed in an in-stock case; the case list offers only cases the type fits (its valid cases from the cloud prototype; any case when it has none), and a packed item takes the case's location. A case cannot go inside a case.
 - **All DRs**: Admin and Logistics Fulfillment can edit, move and retire any row from the All DRs list, and **New item** asks which Disaster Response it is for.
-- **History**: the clock button on a row (Admin and Logistics Fulfillment) lists everything recorded about the item, newest first: added and changed fields, issues and returns, shipments and counts, across every DR it has been on. API: `GET /api/disaster-responses/{drId}/inventory/{id}/history`. Scenarios 110 and 111.
+- **History**: the clock button on a row (Admin, Logistics Fulfillment, and DR users for their DRs' items) opens [the item's record](#an-items-record).
 - **Accessories**: what goes with an item (mouse, charger, cable lock and so on): tick the ones on Form 4611C or type others, separated by commas. Shown in the grid, and offered as ticks when the item is [issued](issue-and-return.md). At most 500 characters.
 - **Rules**: only an item that is in stock can change type or be packed or unpacked; a case that holds items cannot change type.
 - **Move** (in stock, not packed): to an open location in this DR; a case takes its contents along.
@@ -28,7 +28,22 @@ Each item carries `inWarehouse` and `canModify` for the signed-in user. Tests: `
 
 ## An item's record
 
-The history button opens everything recorded about an item: **Timeline**, **Where it has been**, **Issued to** and **Notes**. A note ticked **It needs maintenance** becomes the item's current maintenance issue until **Mark fixed**. Admin, Logistics Fulfillment and DR users (for their DRs' items) see the record.
+The history button opens everything recorded about an item, across every DR it has been on, newest first. Admin, Logistics Fulfillment and DR users (for the items on their DRs) see it.
+
+| Tab | What it shows | API (`.../inventory/{id}/`) |
+|---|---|---|
+| **Timeline** | Everything: added and changed fields, issues and returns, shipments and counts | `history` |
+| **Locations** | Each place it has been, from when until when, who put it there, and what came next when it left (issued, in transit, missing) | `history/places` |
+| **Disaster Responses** | Each DR it has been on, from when until when, who made the change, and how it ended. Time in a warehouse, at an outside place, under national control or retired is not time on a DR | `history/drs` |
+| **Maintenance** | Each problem, who reported it and when, on which DR, and who closed it and when. **Add problem** records one, and **Mark fixed** closes it | `history/maintenance` |
+| **Issues and returns** | Who had it, where, who issued it and took it back, accessories and comments | `history/issues` |
+| **Notes** | Anything people wrote about it. A note ticked **It needs maintenance** is a problem on the Maintenance tab too | `notes` |
+
+The newest open problem is the item's current maintenance issue. A problem typed while packing or opening a case has no note: it is **Cleared** when somebody blanks it or marks it fixed, and **Replaced** when somebody types another over it. Blanking it while packing also marks the item's open maintenance notes fixed.
+
+**How far back it goes.** The location and DR histories, and problems typed while packing, are read from the audit log, so they start when the item was first recorded in DIMS and need nothing extra to be entered. What happened before that (in the Access database) is not there. An item sent to another DR as a new record starts a new history.
+
+Scenarios 110, 111, 189 and 240 to 247.
 
 ## Notifications
 

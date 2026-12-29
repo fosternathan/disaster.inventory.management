@@ -8,10 +8,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Api.Controllers;
 
-public record ItemPlaceDto(string Code, string Name, string DrNumber, DateTime AtUtc);
+/// <summary>A time at one location. <c>Then</c> says what happened when it left without going to another one, such as "Issued".</summary>
+public record ItemPlaceDto(string Code, string Name, string DrNumber, DateTime AtUtc, string By, DateTime? UntilUtc, string Then);
+
+/// <summary>A time on one Disaster Response, and how it ended.</summary>
+public record ItemDrDto(string DrNumber, DateTime AtUtc, string By, DateTime? UntilUtc, string UntilBy, string Ended);
+
+/// <summary>A problem with the item. <c>NoteId</c> is null for one typed while packing or opening a case. <c>Ended</c> is empty while it is open.</summary>
+public record ItemMaintenanceDto(int? NoteId, string Problem, DateTime AtUtc, string By, string DrNumber, DateTime? EndedAtUtc, string EndedBy, string Ended);
 
 public record ItemIssueDto(string Person, string MemberNumber, string Function, string IssuedAt, DateTime IssuedAtUtc, string IssuedBy,
-    DateTime? ReturnedAtUtc, string? ReturnedBy, string DrNumber);
+    DateTime? ReturnedAtUtc, string? ReturnedBy, string DrNumber, string Accessories, string Comments);
 
 /// <summary>
 /// Everything recorded about one item, across every Disaster Response it has been on: for Admin, Logistics Fulfillment, and a DR user
@@ -86,20 +93,51 @@ public class ItemHistoryController(IApplicationDbContext db, IDrAccessScope scop
     public async Task<ActionResult<List<ItemPlaceDto>>> Places(int drId, int id, CancellationToken ct)
     {
         if (await RefusedAsync(drId, id, ct) is { } refused) return refused;
-        var moves = await Db.AuditLog.AsNoTracking()
-            .Where(a => a.EntityName == nameof(InventoryItem) && a.EntityId == id && a.FieldName == nameof(InventoryItem.LocationId))
-            .OrderBy(a => a.Id).ToListAsync(ct);
-        var item = await Db.InventoryItems.AsNoTracking().FirstAsync(i => i.Id == id, ct);
         var places = await Db.Locations.AsNoTracking().Select(l => new { l.Id, l.Code, l.Name, Dr = l.DisasterResponse != null ? l.DisasterResponse.DrNumber : "" })
             .ToDictionaryAsync(l => l.Id, ct);
-        var been = new List<(DateTime At, int Place)>();
-        // Where it was when first recorded: what the first move left, or where it still is if it never moved.
-        var first = moves.Count > 0 ? moves[0].OldValue : item.LocationId?.ToString();
-        if (int.TryParse(first, out var start)) been.Add((item.CreatedAtUtc, start));
-        foreach (var move in moves)
-            if (int.TryParse(move.NewValue, out var place)) been.Add((move.ChangedAtUtc, place));
-        return been.OrderByDescending(b => b.At).Where(b => places.ContainsKey(b.Place))
-            .Select(b => new ItemPlaceDto(places[b.Place].Code, places[b.Place].Name, places[b.Place].Dr, b.At)).ToList();
+        return ItemStates.Places(await ItemStates.ReadAsync(Db, id, ct)).Where(s => places.ContainsKey(s.Began.LocationId!.Value)).Reverse()
+            .Select(s => (Stay: s, Place: places[s.Began.LocationId!.Value]))
+            .Select(s => new ItemPlaceDto(s.Place.Code, s.Place.Name, s.Place.Dr, s.Stay.Began.AtUtc, s.Stay.Began.By, s.Stay.Ended?.AtUtc,
+                s.Stay.Ended is { LocationId: null } left ? Words(left.Status.ToString()) : "")).ToList();
+    }
+
+    /// <summary>Each Disaster Response the item has been on, newest first.</summary>
+    [HttpGet("drs")]
+    public async Task<ActionResult<List<ItemDrDto>>> Drs(int drId, int id, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, id, ct) is { } refused) return refused;
+        var drs = await Db.DisasterResponses.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.DrNumber, ct);
+        var places = await Db.Locations.AsNoTracking().Select(l => new { l.Id, l.Name, l.IsLogisticsCenter }).ToDictionaryAsync(l => l.Id, ct);
+        var warehouses = places.Values.Where(l => l.IsLogisticsCenter).Select(l => l.Id).ToHashSet();
+
+        string Ending(ItemStay stay)
+        {
+            if (stay.Ended is not { } end) return "";
+            if (end.DrId != stay.Began.DrId) return $"Went to DR {drs.GetValueOrDefault(end.DrId, "(removed)")}";
+            if (!end.IsActive) return "Retired";
+            if (end.NationalControl) return "Went to national control";
+            var place = end.LocationId is { } at && places.TryGetValue(at, out var found) ? found.Name : "";
+            if (end.Status == ItemStatus.ReturnedToVendor) return place.Length > 0 ? $"Sent to {place}" : "Returned to its vendor";
+            return $"Back at {place}";
+        }
+
+        return ItemStates.Drs(await ItemStates.ReadAsync(Db, id, ct), warehouses).AsEnumerable().Reverse()
+            .Select(s => new ItemDrDto(drs.GetValueOrDefault(s.Began.DrId, "(removed)"), s.Began.AtUtc, s.Began.By, s.Ended?.AtUtc, s.Ended?.By ?? "", Ending(s))).ToList();
+    }
+
+    /// <summary>Each problem recorded for the item, newest first: maintenance notes, and what was typed while packing or opening a case.</summary>
+    [HttpGet("maintenance")]
+    public async Task<ActionResult<List<ItemMaintenanceDto>>> Maintenance(int drId, int id, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, id, ct) is { } refused) return refused;
+        var drs = await Db.DisasterResponses.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.DrNumber, ct);
+        var notes = await Db.ItemNotes.AsNoTracking().Where(n => n.ItemId == id && n.IsMaintenance).ToListAsync(ct);
+        var typed = ItemStates.TypedProblems(await ItemStates.ReadAsync(Db, id, ct), notes);
+        return notes.Select(n => new ItemMaintenanceDto(n.Id, n.Text, n.CreatedAtUtc, n.CreatedBy, drs.GetValueOrDefault(n.DisasterResponseId, ""),
+                n.ResolvedAtUtc, n.ResolvedBy, n.ResolvedAtUtc is null ? "" : "Fixed"))
+            .Concat(typed.Select(t => new ItemMaintenanceDto(null, t.Began.Maintenance, t.Began.AtUtc, t.Began.By, drs.GetValueOrDefault(t.Began.DrId, ""),
+                t.Ended?.AtUtc, t.Ended?.By ?? "", t.Ended is null ? "" : t.Ended.Maintenance.Length > 0 ? "Replaced" : "Cleared")))
+            .OrderByDescending(m => m.AtUtc).ToList();
     }
 
     /// <summary>Who it has been issued to, newest first.</summary>
@@ -112,7 +150,7 @@ public class ItemHistoryController(IApplicationDbContext db, IDrAccessScope scop
                 r.Staff != null ? r.Staff.FirstName + " " + r.Staff.LastName : "",
                 r.Staff != null ? r.Staff.MemberNumber : "",
                 r.FunctionalGroupCode, r.Location!.Name, r.IssuedAtUtc, r.IssuedBy, r.ReturnedAtUtc, r.ReturnedBy,
-                Db.DisasterResponses.Where(d => d.Id == r.DisasterResponseId).Select(d => d.DrNumber).FirstOrDefault() ?? ""))
+                Db.DisasterResponses.Where(d => d.Id == r.DisasterResponseId).Select(d => d.DrNumber).FirstOrDefault() ?? "", r.Accessories, r.Comments))
             .ToListAsync(ct);
     }
 

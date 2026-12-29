@@ -102,7 +102,7 @@ export function InventoryPage() {
 
   const drNumberOf = (id: number) => currentDr?.options.find((o) => o.id === id)?.drNumber ?? '';
   const columns: ColumnDef<InventoryItem>[] = [
-    ...(all ? [{ id: 'dr', accessorFn: (i: InventoryItem) => drNumberOf(i.disasterResponseId), header: 'DR' } satisfies ColumnDef<InventoryItem>] : []),
+    ...(all ? [{ id: 'dr', accessorFn: (i: InventoryItem) => (i.inWarehouse ? 'Warehouse' : drNumberOf(i.disasterResponseId)), header: 'DR' } satisfies ColumnDef<InventoryItem>] : []),
     {
       id: 'itemNumber', accessorFn: (i) => i.itemNumber, header: 'Item number',
       cell: ({ row }) => (

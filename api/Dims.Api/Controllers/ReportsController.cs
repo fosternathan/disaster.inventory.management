@@ -21,7 +21,8 @@ public record DashboardDto(List<ReportCountDto> ByStatus, List<ReportCountDto> B
 
 /// <summary>
 /// The dashboard and the reports that replace the Access ones, for one Disaster Response. Each report is a table the screen can
-/// sort, filter and export. Missing stock, items under national control and what has been sent outside are not the DR's inventory.
+/// sort, filter and export. Missing stock, items under national control, what the warehouse
+/// has received back and what has been sent outside are not the DR's inventory.
 /// </summary>
 [ApiController]
 [Route("api/disaster-responses/{drId:int}/reports")]
@@ -56,7 +57,8 @@ public class ReportsController(IApplicationDbContext db, IDrAccessScope scope, I
 
     private IQueryable<Domain.Entities.InventoryItem> Held(int drId) => Db.InventoryItems.AsNoTracking()
         .Where(i => i.DisasterResponseId == drId && i.IsActive && !i.NationalControl && i.Status != ItemStatus.Missing
-            && !(i.Status == ItemStatus.ReturnedToVendor && i.LocationId != null));
+            && !(i.Status == ItemStatus.ReturnedToVendor && i.LocationId != null))
+        .Where(StockTiles.NotAtWarehouse);
 
     [HttpGet("dashboard")]
     public async Task<ActionResult<DashboardDto>> Dashboard(int drId, CancellationToken ct)

@@ -24,6 +24,9 @@ public static class StockTiles
     /// <summary>A kind with no levels is short only when a Disaster Response has none in stock.</summary>
     private static readonly List<ItemGroupStockLevel> DefaultLevels = [new() { Below = 1, Color = "#d13438" }];
 
+    /// <summary>Not on the warehouse's shelf. What is there is on no Disaster Response, though it keeps the last one until it ships again.</summary>
+    public static readonly Expression<Func<InventoryItem, bool>> NotAtWarehouse = i => i.Location == null || !i.Location.IsLogisticsCenter;
+
     /// <summary>
     /// Equipment that is on its Disaster Response: in stock at one of its locations, or issued. What was sent back keeps its old
     /// Disaster Response after the warehouse receives it, until it ships again, and is the warehouse's stock until then.

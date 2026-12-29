@@ -14,7 +14,7 @@ export function useIssueData(drId: number) {
   const role = useAuth().user?.role;
   const center = role === 'Admin' || role === 'FullAccess' || role === 'Logistics';
   // Every item, not only what is in stock, so a scanned number can be explained.
-  const items = useInventory(drId);
+  const items = useInventory(drId, { includeWarehouse: true });
   const issues = useIssues(drId);
   const people = useStaff(drId);
   const locations = useLocations(drId);

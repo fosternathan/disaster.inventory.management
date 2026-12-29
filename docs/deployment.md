@@ -1,6 +1,6 @@
 # Deployment
 
-DIMS deploys to Azure from GitHub Actions, using the same approach as Lodging Ops. Infrastructure is in [`infra/main.bicep`](../infra/main.bicep) (Bicep) and the Entra app registrations are in [`infra/entra`](../infra/entra) (Terraform). Nothing has been deployed yet: the templates build and the Terraform validates, but they have not been run against a subscription.
+DIMS deploys to Azure from GitHub Actions, using the same approach as Lodging Ops. Infrastructure is in [`infra/main.bicep`](../infra/main.bicep) (Bicep) and the Entra app registrations are in [`infra/entra`](../infra/entra) (Terraform). A Test environment has been deployed this way; Production has not been deployed yet.
 
 ## Deploy it: step by step
 

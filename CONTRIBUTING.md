@@ -101,8 +101,9 @@ To run your own copy in Azure, use your fork with your own Azure subscription an
 Open an [issue](https://github.com/fosternathan/disaster.inventory.management/issues) with what you did, what you expected, what
 happened, and your browser or device. Leave out real names, phone numbers, serial numbers and anything else private.
 
-**Security problems:** do not put the details in a public issue or pull request. Open an issue that says only that you have a security
-problem to report, and the maintainer will arrange a private way to share it.
+**Security problems:** do not use a public issue or pull request.
+[Report it privately](https://github.com/fosternathan/disaster.inventory.management/security/advisories/new) instead; only the
+maintainer sees it.
 
 ## License
 

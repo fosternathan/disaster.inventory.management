@@ -215,6 +215,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 200 | The count sheet says whether each case is still sealed; a box says nothing | `CountSheetTests`, `equipment.spec.ts` |
 | 201 | Each item on the count sheet has a barcode that reads back as its item number | `CountSheetTests` |
 | 202 | Print a count sheet or start a count from the Inventory and Locations screens, as far as the role allows | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 203 | A grid wider than the window can be scrolled sideways without first scrolling down the page | `equipment.spec.ts` |
 | 204 | Admin, Full Access and Logistics Fulfillment print a count sheet for any location, on any DR, a warehouse or an outside place | `CountSheetTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 205 | Nobody else can print for a location outside their DR | `CountSheetTests` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { useTerms } from '../app/brandingStore';
 import {
   flexRender,
@@ -61,6 +61,36 @@ interface DataTableProps<TData extends RowData> {
   };
 }
 
+/** Shortest grid worth fitting into what is left of the window; with less room than this the page scrolls instead. */
+const SHORTEST = 200;
+
+/**
+ * How tall the grid's box may be so that it ends inside the window. Its sideways scroll bar is at the bottom of the box, so a box that
+ * runs past the window hides the bar. Undefined (the style's own height) in a dialog, or when the grid starts too low to fit.
+ */
+function useHeightThatFits() {
+  const box = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || element.closest('[role="dialog"]')) return;
+    const measure = () => {
+      // Where the box starts with everything scrolled to the top.
+      let top = element.getBoundingClientRect().top;
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) top += parent.scrollTop;
+      const room = Math.floor(window.innerHeight - top - 16);
+      setHeight(room >= SHORTEST ? room : undefined);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    // A notice or filter appearing above moves the grid down.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (element.parentElement) observer?.observe(element.parentElement);
+    return () => { window.removeEventListener('resize', measure); observer?.disconnect(); };
+  }, []);
+  return { box, height };
+}
+
 const useStyles = makeStyles({
   row: {
     ':hover': {
@@ -93,6 +123,7 @@ const useStyles = makeStyles({
 
 export function DataTable<TData extends RowData>({ columns, data, getRowId, initialSorting, exportFileName, reverseColumns = false, fitToColumnSizes = false, columnOrder: requestedColumnOrder, onRowReorder, gridId, updatedAt, isRefreshing, onColumnFiltersActive, resetFiltersKey, selection, getSubRows }: DataTableProps<TData>) {
   const styles = useStyles();
+  const fit = useHeightThatFits();
   const [dragRowId, setDragRowId] = useState<string | null>(null);
   const [dropRowId, setDropRowId] = useState<string | null>(null);
   const saved = useSavedGrid(gridId, columns.map((column) => String(column.id)));
@@ -190,7 +221,7 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, init
           </Button>
         </div>
       </div>
-      <div className={styles.viewport}>
+      <div ref={fit.box} className={styles.viewport} style={fit.height === undefined ? undefined : { maxHeight: fit.height }}>
       <Table style={{ width: '100%', minWidth: fitToColumnSizes ? table.getTotalSize() : table.getVisibleLeafColumns().length * 72 }}>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (

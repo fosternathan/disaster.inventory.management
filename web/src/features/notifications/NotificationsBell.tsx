@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Badge, Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react-components';
+import { Badge, Button, makeStyles, Popover, PopoverSurface, PopoverTrigger, tokens } from '@fluentui/react-components';
 import { AlertRegular } from '@fluentui/react-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -8,8 +8,20 @@ import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
 
 interface Notice { id: number; drNumber: string; disasterResponseId: number; title: string; body: string; link: string; createdAtUtc: string; unread: boolean }
 
+// White on the header's brand fill, like the menu button beside it; a subtle button's own colour is nearly invisible there.
+const useStyles = makeStyles({
+  bell: {
+    minWidth: 0,
+    color: tokens.colorNeutralForegroundOnBrand,
+    ':hover': { backgroundColor: 'rgba(255,255,255,0.12)', color: tokens.colorNeutralForegroundOnBrand },
+    ':hover:active': { backgroundColor: 'rgba(255,255,255,0.2)', color: tokens.colorNeutralForegroundOnBrand },
+    ':hover .fui-Button__icon': { color: tokens.colorNeutralForegroundOnBrand },
+  },
+});
+
 /** The bell in the header: what has happened on the user's Disaster Responses. Opening it marks it read. */
 export function NotificationsBell() {
+  const styles = useStyles();
   const client = useQueryClient();
   const navigate = useNavigate();
   const currentDr = useCurrentDr();
@@ -35,7 +47,7 @@ export function NotificationsBell() {
       }}
     >
       <PopoverTrigger disableButtonEnhancement>
-        <Button appearance="subtle" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} icon={<AlertRegular />} style={{ minWidth: 0 }}>
+        <Button appearance="subtle" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} icon={<AlertRegular fontSize={22} />} className={styles.bell}>
           {unread > 0 && <Badge size="small" color="danger">{unread > 99 ? '99+' : unread}</Badge>}
         </Button>
       </PopoverTrigger>

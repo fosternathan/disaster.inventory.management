@@ -172,6 +172,19 @@ for (const [screen, width] of [['inventory', 375], ['locations', 768], ['invento
   });
 }
 
+// Scenario 203 in docs/test-scenarios.md.
+for (const [width, height] of [[1920, 960], [1366, 650]]) {
+  test(`the inventory grid keeps its sideways scroll bar in a ${width}x${height} window`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await actAs(page, 'Admin');
+    await page.goto('/inventory');
+    await page.getByRole('row').nth(3).waitFor();
+    const box = page.getByRole('table').locator('..');
+    await expect.poll(() => box.evaluate((e) => Math.round(e.getBoundingClientRect().bottom) <= window.innerHeight)).toBe(true);
+    expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).overflowX === 'auto')).toBe(true);
+  });
+}
+
 // Scenario 204 in docs/test-scenarios.md.
 test('an admin prints a warehouse count sheet from the All DRs view', async ({ page }) => {
   await actAs(page, 'Admin');
@@ -184,4 +197,13 @@ test('an admin prints a warehouse count sheet from the All DRs view', async ({ p
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PDF' }).click();
   expect((await download).suggestedFilename()).toContain('no-dr-LFC');
+});
+
+test('the notification bell stands out on the header', async ({ page }) => {
+  await actAs(page, 'Admin');
+  await page.goto('/inventory');
+  const bell = page.getByRole('button', { name: /^Notifications/ });
+  await expect(bell).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await bell.hover();
+  await expect(bell.locator('.fui-Button__icon')).toHaveCSS('color', 'rgb(255, 255, 255)');
 });

@@ -7,6 +7,7 @@ import {
   getFilteredRowModel,
   getSortedRowModel,
   useReactTable,
+  type Cell,
   type ColumnSizingState,
   type ColumnFiltersState,
   type VisibilityState,
@@ -89,6 +90,16 @@ function useHeightThatFits() {
     return () => { window.removeEventListener('resize', measure); observer?.disconnect(); };
   }, []);
   return { box, height };
+}
+
+/**
+ * A cell's content. Screens build their columns on every render, so each cell function is new each time; drawn as a component (as flexRender
+ * does) React would take it for a different one and replace the cell's buttons, losing the keyboard focus and any click under way. Called as
+ * a function, what it returns is updated in place. So a cell function cannot use hooks: put those in a component that it returns.
+ */
+function cellContent<TData extends RowData>(cell: Cell<TData, unknown>) {
+  const draw = cell.column.columnDef.cell;
+  return typeof draw === 'function' ? draw(cell.getContext()) : draw;
 }
 
 const useStyles = makeStyles({
@@ -320,7 +331,7 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, init
                 />
               )}
               {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id} style={{ width: columnWidth(cell.column.getSize()) }}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                <TableCell key={cell.id} style={{ width: columnWidth(cell.column.getSize()) }}>{cellContent(cell)}</TableCell>
               ))}
             </TableRow>
           ))}

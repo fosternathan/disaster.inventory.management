@@ -24,6 +24,7 @@ import { ChevronRightRegular, EditRegular, SearchRegular } from '@fluentui/react
 import { useAppSettings, useUpdateAppSetting } from './settings.api';
 import { getErrorMessage } from '../../api/errors';
 import type { AppSetting } from '../../api/types';
+import { DEFAULT_NAME } from '../../app/brandingStore';
 import { useItemGroupTiles } from '../stock-tiles/stockTiles.api';
 import { useBranding } from './branding.api';
 
@@ -60,6 +61,7 @@ export function AppSettingsCard() {
       ...data.map((setting) => ({ label: settingLabel(setting), value: setting.value, setting })),
       { label: 'Dashboard and SitRep tiles', to: '/settings/tiles', value: groups ? `${groups.filter((g) => g.showOnDashboard).length} on the dashboard, ${groups.filter((g) => g.showOnSitrep).length} on the SitRep` : '' },
       { label: 'Header logo', to: '/settings/logo', value: branding ? (branding.logoDataUrl ? 'Your own logo' : 'The default logo') : '' },
+      { label: 'Names and color', to: '/settings/names', value: branding ? `${branding.appName || DEFAULT_NAME}, ${branding.color || 'built-in color'}` : '' },
     ].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
     return term ? all.filter((r) => `${'setting' in r ? r.setting.key : ''} ${r.label} ${r.value}`.toLowerCase().includes(term)) : all;
   }, [data, search, groups, branding]);

@@ -75,8 +75,8 @@ test('the dashboard flags low stock of a watched type', async ({ page }) => {
   await page.goto('/');
   const watched = page.getByRole('list', { name: 'Watched equipment of DR 466-22' });
   await expect(watched).toContainText('Restock: below 100');
-  await page.getByRole('button', { name: 'Item colours and restock levels' }).click();
-  await expect(page.getByRole('dialog', { name: 'Item colours and restock levels' })).toBeVisible();
+  await page.getByRole('button', { name: 'Item colors and restock levels' }).click();
+  await expect(page.getByRole('dialog', { name: 'Item colors and restock levels' })).toBeVisible();
 });
 
 // Scenarios 206 to 209: tiles by kind of equipment, their settings, and the filter by Disaster Response.

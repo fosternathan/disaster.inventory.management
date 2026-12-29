@@ -36,7 +36,7 @@ public sealed class PdfDocument
     public void Box(double x, double y, double size) =>
         _pages[^1].Append(CultureInfo.InvariantCulture, $"0.8 w {x:0.##} {PageHeight - y - size:0.##} {size:0.##} {size:0.##} re S\n");
 
-    /// <summary>A filled rectangle whose top left is at x, y; the colour is red, green and blue from 0 to 1.</summary>
+    /// <summary>A filled rectangle whose top left is at x, y; the color is red, green and blue from 0 to 1.</summary>
     public void Fill(double x, double y, double width, double height, double red, double green, double blue) =>
         _pages[^1].Append(CultureInfo.InvariantCulture,
             $"q {red:0.###} {green:0.###} {blue:0.###} rg {x:0.##} {PageHeight - y - height:0.##} {width:0.##} {height:0.##} re f Q\n");

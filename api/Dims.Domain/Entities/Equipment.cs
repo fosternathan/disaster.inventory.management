@@ -16,11 +16,11 @@ public class ItemGroup : AuditableEntity
     public bool ShowOnDashboard { get; set; }
     /// <summary>The SitReps screen has a tile for this kind of equipment.</summary>
     public bool ShowOnSitrep { get; set; }
-    /// <summary>The colours its tile turns as stock runs down. The same for every Disaster Response. At or above all of them, stock is ample. At most two; with none, only an empty shelf is low.</summary>
+    /// <summary>The colors its tile turns as stock runs down. The same for every Disaster Response. At or above all of them, stock is ample. At most two; with none, only an empty shelf is low.</summary>
     public List<ItemGroupStockLevel> StockLevels { get; set; } = [];
 }
 
-/// <summary>With fewer than <see cref="Below"/> in stock, an item group's tile has this colour. The lowest level that applies wins.</summary>
+/// <summary>With fewer than <see cref="Below"/> in stock, an item group's tile has this color. The lowest level that applies wins.</summary>
 public class ItemGroupStockLevel
 {
     public int Id { get; set; }
@@ -72,7 +72,7 @@ public class ItemType : AuditableEntity
     /// <summary>For a case type, how many items it holds when full. Null: not known, so packing fewer is never questioned.</summary>
     public int? Capacity { get; set; }
 
-    /// <summary>The colour this type is shown in on the Home dashboard (#rrggbb); empty when it has none.</summary>
+    /// <summary>The color this type is shown in on the Home dashboard (#rrggbb); empty when it has none.</summary>
     public string DashboardColor { get; set; } = string.Empty;
     /// <summary>A DR with fewer than this many in stock is flagged to restock. Null: never flagged.</summary>
     public int? RestockBelow { get; set; }

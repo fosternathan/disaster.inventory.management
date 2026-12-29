@@ -10,7 +10,7 @@ using Dims.Domain.Entities;
 
 namespace Dims.Api.Controllers;
 
-/// <summary>The logo, names and colour of this installation. Everyone signed in can read them; only an Admin can change them.</summary>
+/// <summary>The logo, names and color of this installation. Everyone signed in can read them; only an Admin can change them.</summary>
 [ApiController]
 [Route("api/branding")]
 public partial class BrandingController(IApplicationDbContext db) : ControllerBase
@@ -41,7 +41,7 @@ public partial class BrandingController(IApplicationDbContext db) : ControllerBa
         var setting = await db.AppSettings.FirstOrDefaultAsync(s => s.Key == AppSettingKeys.Customization, ct);
         if (setting is null)
         {
-            setting = new AppSetting { Key = AppSettingKeys.Customization, Description = "Names and colour (managed on the Settings page)." };
+            setting = new AppSetting { Key = AppSettingKeys.Customization, Description = "Names and color (managed on the Settings page)." };
             db.AppSettings.Add(setting);
         }
         setting.Value = JsonSerializer.Serialize(own);

@@ -32,9 +32,9 @@ describe('Overview', () => {
     expect(screen.getByRole('list', { name: 'Equipment tiles of Fulfillment Center' })).toHaveTextContent(/^40in stockLaptopsAmple$/)
     fireEvent.click(screen.getByRole('button', { name: 'Open the inventory of DR 466-22' }))
     expect(mocks.select).toHaveBeenCalledWith(7)
-    // Scenario 185: watched types show with a restock warning, and an Admin sets their colour and level.
+    // Scenario 185: watched types show with a restock warning, and an Admin sets their color and level.
     expect(screen.getByRole('list', { name: 'Watched equipment of DR 466-22' })).toHaveTextContent('LaptopRestock: below 52')
-    fireEvent.click(screen.getByRole('button', { name: 'Item colours and restock levels' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Item colors and restock levels' }))
     fireEvent.click(screen.getByRole('combobox', { name: 'Item type' }))
     fireEvent.click(screen.getByRole('option', { name: 'Laptop' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

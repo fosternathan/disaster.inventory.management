@@ -4,7 +4,7 @@ import { AddRegular, DeleteRegular } from '@fluentui/react-icons';
 import { getErrorMessage } from '../../api/errors';
 import { useItemGroupTiles, useSaveItemGroupTile, type ItemGroupTile } from './stockTiles.api';
 
-/** With green, at most three colours. */
+/** With green, at most three colors. */
 const MAX_LEVELS = 2;
 
 const useStyles = makeStyles({
@@ -44,7 +44,7 @@ function GroupRow({ group }: { group: ItemGroupTile }) {
           <span key={i} className={styles.level}>
             <span>Below</span>
             <Input className={styles.number} type="number" min={1} max={10000} aria-label={`Level ${i + 1}: fewer than`} value={l.below} onChange={(_, d) => level(i, { below: d.value })} />
-            <input type="color" aria-label={`Level ${i + 1}: colour`} value={l.color} onChange={(e) => level(i, { color: e.target.value })} />
+            <input type="color" aria-label={`Level ${i + 1}: color`} value={l.color} onChange={(e) => level(i, { color: e.target.value })} />
             <Button appearance="subtle" size="small" icon={<DeleteRegular />} aria-label={`Remove level ${i + 1}`} onClick={() => change({ levels: form.levels.filter((_, j) => j !== i) })} />
           </span>
         ))}
@@ -59,13 +59,13 @@ function GroupRow({ group }: { group: ItemGroupTile }) {
   );
 }
 
-/** Admin: which kinds of equipment have a tile on the dashboard and the SitReps screen, and the colours stock turns them. */
+/** Admin: which kinds of equipment have a tile on the dashboard and the SitReps screen, and the colors stock turns them. */
 export function StockTilesCard() {
   const groups = useItemGroupTiles();
   return (
     <Card style={{ marginBottom: tokens.spacingVerticalL }}>
       <CardHeader header={<Body1Strong>Dashboard and SitRep tiles</Body1Strong>}
-        description={<Caption1>The same for every Disaster Response. A tile is green while a Disaster Response has enough in stock, and takes a level's colour when it has fewer. Set up to two levels, such as yellow and red. Without levels a tile is red only when none are in stock.</Caption1>} />
+        description={<Caption1>The same for every Disaster Response. A tile is green while a Disaster Response has enough in stock, and takes a level's color when it has fewer. Set up to two levels, such as yellow and red. Without levels a tile is red only when none are in stock.</Caption1>} />
       {groups.isLoading && <Spinner label="Loading the tiles..." />}
       {groups.isError && !groups.data && <MessageBar intent="error"><MessageBarBody>Couldn't load the tiles. Is the API running?</MessageBarBody></MessageBar>}
       <div>{groups.data?.map((g) => <GroupRow key={g.id} group={g} />)}</div>

@@ -47,7 +47,7 @@ describe('Customizing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a word' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Instead of' }), { target: { value: 'Case' } })
     fireEvent.change(screen.getByRole('textbox', { name: 'Say' }), { target: { value: 'Kit' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save names and colour' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save names and color' }))
 
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(api.put).toHaveBeenCalledWith('/branding/customization', { appName: 'County Gear', shortName: '', color: '', menu: { '/inventory': 'Gear' }, terms: [{ from: 'Case', to: 'Kit' }] })

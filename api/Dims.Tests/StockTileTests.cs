@@ -27,7 +27,7 @@ public class StockTileTests
     private static SitRepsController SitReps(ApplicationDbContext db, TestCurrentUser user) => new(db, new DrAccessScope(db, user), user);
 
     [Fact]
-    public async Task Scenario_206_every_open_DR_has_the_dashboard_tiles_coloured_by_its_own_stock()
+    public async Task Scenario_206_every_open_DR_has_the_dashboard_tiles_colored_by_its_own_stock()
     {
         var db = await SeededAsync();
 

@@ -29,3 +29,21 @@ test('the logo has its own page, opened from the settings grid', async ({ page }
   await page.goto('/settings/logo');
   await expect(page.getByRole('button', { name: 'Upload logo' })).toHaveCount(0);
 });
+
+for (const width of [375, 768, 1280]) {
+  // Scenario 215
+  test(`names and color have their own page, opened from the settings grid, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await actAs(page, 'Admin');
+    await page.goto('/settings');
+    await expect(page.getByRole('row', { name: /Names and color/ })).toContainText('built-in color');
+    await expect(page.getByRole('button', { name: 'Save names and color' })).toHaveCount(0);
+    await page.screenshot({ path: `test-results/settings-${width}.png` });
+    await page.getByRole('button', { name: 'Open Names and color' }).click();
+    await expect(page).toHaveURL(/settings\/names$/);
+    await expect(page.getByRole('button', { name: 'Save names and color' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Color', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/names-${width}.png` });
+  });
+}

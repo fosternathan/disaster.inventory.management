@@ -17,7 +17,7 @@ import { HotelsPage, SitRepsPage, StaffPage, VehiclesPage } from '../features/st
 import { CurrentDrProvider } from '../features/disaster-responses/CurrentDrContext';
 import { DisasterResponsesListPage } from '../features/disaster-responses/DisasterResponsesListPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
-import { LogoSettingsPage, TileSettingsPage } from '../features/settings/SettingPages';
+import { LogoSettingsPage, NamesSettingsPage, TileSettingsPage } from '../features/settings/SettingPages';
 import { TestDataPage } from '../features/settings/TestDataPage';
 import { LookupsPage } from '../features/lookups/LookupsPage';
 import { CaseContentsPage } from '../features/equipment/CaseContentsPage';
@@ -81,6 +81,7 @@ export function AppRoutes() {
           <Route path="settings" element={<SettingsPage />} />
           {isAdmin && <Route path="settings/tiles" element={<TileSettingsPage />} />}
           {isAdmin && <Route path="settings/logo" element={<LogoSettingsPage />} />}
+          {isAdmin && <Route path="settings/names" element={<NamesSettingsPage />} />}
           <Route path="logs" element={<LogsPage />} />
           <Route path="reset-settings" element={<ResetSettingsPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />

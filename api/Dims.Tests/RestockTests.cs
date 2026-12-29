@@ -26,7 +26,7 @@ public class RestockTests
     }
 
     [Fact]
-    public async Task Scenario_185_a_watched_type_shows_its_colour_and_flags_low_stock()
+    public async Task Scenario_185_a_watched_type_shows_its_color_and_flags_low_stock()
     {
         var db = await SeededAsync();
 

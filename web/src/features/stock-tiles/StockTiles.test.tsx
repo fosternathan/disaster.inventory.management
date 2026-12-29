@@ -15,7 +15,7 @@ afterEach(cleanup)
 
 // Scenario 206 in docs/test-scenarios.md.
 describe('StockTiles', () => {
-  it('says how stock stands in words as well as colour', () => {
+  it('says how stock stands in words as well as color', () => {
     wrap(<StockTiles label="Tiles" tiles={[
       { itemGroupId: 1, name: 'Laptops', inStock: 2, issued: 1, color: '#d13438', below: 5 },
       { itemGroupId: 2, name: 'Printers', inStock: 9, issued: 0, color: '#107c10', below: null },

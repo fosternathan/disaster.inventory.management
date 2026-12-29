@@ -14,12 +14,12 @@ public record ItemGroupTileDto(bool ShowOnDashboard, bool ShowOnSitrep, List<Sto
 
 public record ItemGroupDto(int Id, string Name, bool ShowOnDashboard, bool ShowOnSitrep, List<StockLevelDto> Levels);
 
-/// <summary>Which kinds of equipment have a tile on the dashboard and the SitReps screen, and its colours. One setting for every Disaster Response.</summary>
+/// <summary>Which kinds of equipment have a tile on the dashboard and the SitReps screen, and its colors. One setting for every Disaster Response.</summary>
 [ApiController]
 [Route("api/item-groups")]
 public partial class ItemGroupsController(IApplicationDbContext db) : ControllerBase
 {
-    // With green, a tile has at most three colours, as in the cloud prototype (good, warning, critical).
+    // With green, a tile has at most three colors, as in the cloud prototype (good, warning, critical).
     private const int MaxLevels = 2;
 
     [HttpGet]
@@ -40,7 +40,7 @@ public partial class ItemGroupsController(IApplicationDbContext db) : Controller
         if (levels.Count > MaxLevels) return BadRequest($"Set at most {MaxLevels} levels.");
         if (levels.Any(l => l.Below is < 1 or > 10000)) return BadRequest("A level is at least 1 and at most 10000.");
         if (levels.Select(l => l.Below).Distinct().Count() != levels.Count) return BadRequest("Two levels have the same number.");
-        if (levels.Any(l => !Color().IsMatch(l.Color))) return BadRequest("A colour looks like #ffb900.");
+        if (levels.Any(l => !Color().IsMatch(l.Color))) return BadRequest("A color looks like #ffb900.");
 
         (group.ShowOnDashboard, group.ShowOnSitrep) = (dto.ShowOnDashboard, dto.ShowOnSitrep);
         db.ItemGroupStockLevels.RemoveRange(group.StockLevels.Where(old => levels.All(l => l.Below != old.Below)));

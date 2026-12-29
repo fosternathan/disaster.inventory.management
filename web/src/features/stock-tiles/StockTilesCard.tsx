@@ -4,7 +4,8 @@ import { AddRegular, DeleteRegular } from '@fluentui/react-icons';
 import { getErrorMessage } from '../../api/errors';
 import { useItemGroupTiles, useSaveItemGroupTile, type ItemGroupTile } from './stockTiles.api';
 
-const MAX_LEVELS = 5;
+/** With green, at most three colours. */
+const MAX_LEVELS = 2;
 
 const useStyles = makeStyles({
   row: {
@@ -64,7 +65,7 @@ export function StockTilesCard() {
   return (
     <Card style={{ marginBottom: tokens.spacingVerticalL }}>
       <CardHeader header={<Body1Strong>Dashboard and SitRep tiles</Body1Strong>}
-        description={<Caption1>The same for every Disaster Response. A tile is green while a Disaster Response has enough in stock, and takes a level's colour when it has fewer. Without levels a tile has no colour.</Caption1>} />
+        description={<Caption1>The same for every Disaster Response. A tile is green while a Disaster Response has enough in stock, and takes a level's colour when it has fewer. Set up to two levels, such as yellow and red. Without levels a tile is red only when none are in stock.</Caption1>} />
       {groups.isLoading && <Spinner label="Loading the tiles..." />}
       {groups.isError && !groups.data && <MessageBar intent="error"><MessageBarBody>Couldn't load the tiles. Is the API running?</MessageBarBody></MessageBar>}
       <div>{groups.data?.map((g) => <GroupRow key={g.id} group={g} />)}</div>

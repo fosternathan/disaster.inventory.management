@@ -61,7 +61,8 @@ for (const width of [375, 768, 1280]) {
     await expect(tiles.getByRole('listitem').filter({ hasText: 'Laptops' })).toContainText('Below 100');
     await expect(page.getByRole('group', { name: 'DR 301-26' })).toHaveCount(0); // closed
     await expect(tiles.getByRole('listitem').filter({ hasText: 'Printers' })).toContainText('Ample');
-    await expect(tiles.getByRole('listitem').filter({ hasText: 'Radios' })).toBeVisible();
+    await expect(tiles.getByRole('listitem').filter({ hasText: 'Tablets' })).toContainText('Ample');
+    await expect(tiles.getByRole('listitem').filter({ hasText: 'Radios' })).toContainText('Out of stock');
     await expect(tiles.getByRole('listitem').filter({ hasText: 'GPS' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/tiles-home-${width}.png` });

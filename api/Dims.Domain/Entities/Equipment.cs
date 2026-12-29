@@ -16,7 +16,7 @@ public class ItemGroup : AuditableEntity
     public bool ShowOnDashboard { get; set; }
     /// <summary>The SitReps screen has a tile for this kind of equipment.</summary>
     public bool ShowOnSitrep { get; set; }
-    /// <summary>The colours its tile turns as stock runs down. The same for every Disaster Response. At or above all of them, stock is ample.</summary>
+    /// <summary>The colours its tile turns as stock runs down. The same for every Disaster Response. At or above all of them, stock is ample. At most two; with none, only an empty shelf is low.</summary>
     public List<ItemGroupStockLevel> StockLevels { get; set; } = [];
 }
 

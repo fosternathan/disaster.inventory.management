@@ -19,10 +19,10 @@ describe('StockTiles', () => {
     wrap(<StockTiles label="Tiles" tiles={[
       { itemGroupId: 1, name: 'Laptops', inStock: 2, issued: 1, color: '#d13438', below: 5 },
       { itemGroupId: 2, name: 'Printers', inStock: 9, issued: 0, color: '#107c10', below: null },
-      { itemGroupId: 3, name: 'Tablets', inStock: 0, issued: 0, color: '', below: null },
+      { itemGroupId: 3, name: 'Tablets', inStock: 0, issued: 0, color: '#d13438', below: 1 },
     ]} />)
     expect(screen.getAllByRole('listitem').map((t) => t.textContent)).toEqual([
-      '2in stockLaptops1 issuedBelow 5', '9in stockPrinters0 issuedAmple', '0in stockTablets0 issued',
+      '2in stockLaptops1 issuedBelow 5', '9in stockPrinters0 issuedAmple', '0in stockTablets0 issuedOut of stock',
     ])
   })
 })
@@ -40,6 +40,7 @@ describe('StockTilesCard', () => {
     expect(row.getByRole('button', { name: 'Save' })).toBeDisabled()
     fireEvent.click(row.getByRole('checkbox', { name: 'SitRep' }))
     fireEvent.click(row.getByRole('button', { name: 'Add a level' }))
+    expect(row.getByRole('button', { name: 'Add a level' })).toBeDisabled() // two at most
     expect(row.getByRole('button', { name: 'Save' })).toBeDisabled() // the new level has no number yet
     fireEvent.change(row.getByRole('spinbutton', { name: 'Level 2: fewer than' }), { target: { value: '10' } })
     expect(row.getByRole('button', { name: 'Save' })).toBeDisabled() // the same as the first

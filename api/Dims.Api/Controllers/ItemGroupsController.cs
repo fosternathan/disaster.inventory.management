@@ -19,7 +19,8 @@ public record ItemGroupDto(int Id, string Name, bool ShowOnDashboard, bool ShowO
 [Route("api/item-groups")]
 public partial class ItemGroupsController(IApplicationDbContext db) : ControllerBase
 {
-    private const int MaxLevels = 5;
+    // With green, a tile has at most three colours, as in the cloud prototype (good, warning, critical).
+    private const int MaxLevels = 2;
 
     [HttpGet]
     [Authorize(Policy = Policies.Admin)]

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { GRID_REFRESH_INTERVAL_MS } from '../../app/queryClient';
 
-/** One kind of equipment on one Disaster Response. `color` is empty when no levels are set or the response is closed; `below` is the level its stock is under, if any. */
+/** One kind of equipment on one Disaster Response. `below` is the level its stock is under, or null when there is enough and `color` is green. */
 export interface StockTile { itemGroupId: number; name: string; inStock: number; issued: number; color: string; below: number | null }
 
 export interface StockLevel { below: number; color: string }

@@ -43,7 +43,10 @@ public class StockTileTests
             && i.IsActive && !i.NationalControl && i.Status == ItemStatus.Issued), laptops.Issued);
         Assert.Equal(("#d13438", (int?)100), (laptops.Color, laptops.Below)); // under both levels: the lowest wins
         Assert.Equal((StockTiles.Ample, (int?)null), (tornado.Tiles!.Single(t => t.Name == "Printers").Color, tornado.Tiles!.Single(t => t.Name == "Printers").Below));
-        Assert.Equal((string.Empty, (int?)null), (tornado.Tiles!.Single(t => t.Name == "Tablets").Color, tornado.Tiles!.Single(t => t.Name == "Tablets").Below));
+        // No levels: green while there is any, red when there is none.
+        Assert.Equal((StockTiles.Ample, (int?)null), (tornado.Tiles!.Single(t => t.Name == "Tablets").Color, tornado.Tiles!.Single(t => t.Name == "Tablets").Below));
+        var satellites = tornado.Tiles!.Single(t => t.Name == "Satellites");
+        Assert.Equal((0, "#d13438", (int?)1), (satellites.InStock, satellites.Color, satellites.Below));
     }
 
     [Fact]
@@ -86,7 +89,7 @@ public class StockTileTests
 
         foreach (List<StockLevelDto> bad in new List<StockLevelDto>[]
                  { [new(0, "#ffb900")], [new(10001, "#ffb900")], [new(5, "red")], [new(5, null)], [new(5, "#ffb900"), new(5, "#d13438")],
-                   [.. Enumerable.Range(1, 6).Select(n => new StockLevelDto(n, "#ffb900"))] })
+                   [.. Enumerable.Range(1, 3).Select(n => new StockLevelDto(n, "#ffb900"))] })
             Assert.IsType<BadRequestObjectResult>(await groups.SetTile(laptops.Id, new ItemGroupTileDto(true, true, bad), default));
         Assert.IsType<NotFoundResult>(await groups.SetTile(-1, new ItemGroupTileDto(true, true, null), default));
 
@@ -120,6 +123,6 @@ public class StockTileTests
         Assert.DoesNotContain(await DashboardAsync(db), d => d.Id == closed);
         var tiles = (await SitReps(db, new TestCurrentUser(AppRole.Admin)).Tiles(closed, default)).Value!;
         Assert.NotEmpty(tiles);
-        Assert.All(tiles, t => Assert.True(t.InStock + t.Issued > 0 && t.Color == string.Empty && t.Below is null));
+        Assert.All(tiles, t => Assert.True(t.InStock + t.Issued > 0));
     }
 }

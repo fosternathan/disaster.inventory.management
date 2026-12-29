@@ -147,8 +147,8 @@ public static class ScenarioSeeder
     }
 
     /// <summary>
-    /// The dashboard and SitRep tiles: laptops are always under their lowest level, printers always have enough, cell phones run a little low on the tornado DR, tablets have no
-    /// levels, radios are on the dashboard only and GPS on the SitRep only.
+    /// The dashboard and SitRep tiles: laptops are always under their lowest level, printers always have enough, cell phones run a little low on the tornado DR, tablets and
+    /// the rest have no levels, radios are on the dashboard only and GPS on the SitRep only.
     /// </summary>
     private static async Task SeedTilesAsync(ApplicationDbContext db, CancellationToken ct)
     {

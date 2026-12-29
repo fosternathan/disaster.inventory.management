@@ -15,7 +15,7 @@ public static class AppSettingKeys
     /// Header logo card and the branding endpoints, and never written to the audit log in full.
     /// </summary>
     public const string HeaderLogo = "HeaderLogo";
-    /// <summary>This installation's own names and colour, as JSON (managed on the Settings page).</summary>
+    /// <summary>This installation's own names and color, as JSON (managed on the Settings page).</summary>
     public const string Customization = "Customization";
     /// <summary>"true" when hotels are also read from Disaster Lodging Management, and the address of its API. Both have their own card on the Settings page.</summary>
     public const string LodgingHotelsEnabled = "LodgingHotelsEnabled";

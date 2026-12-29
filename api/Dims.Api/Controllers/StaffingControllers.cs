@@ -403,6 +403,15 @@ public class SitRepsController(IApplicationDbContext db, IDrAccessScope scope, I
         return Ok(new SitRepSentDto(to));
     }
 
+    /// <summary>What the Disaster Response has now of each kind of equipment an Admin has put on the SitRep.</summary>
+    [HttpGet("tiles")]
+    public async Task<ActionResult<List<StockTileDto>>> Tiles(int drId, CancellationToken ct)
+    {
+        if (await RefusedAsync(drId, ct) is { } refused) return refused;
+        var dr = await Db.DisasterResponses.AsNoTracking().FirstAsync(d => d.Id == drId, ct);
+        return (await StockTiles.ForAsync(Db, [dr], onSitrep: true, ct))[drId];
+    }
+
     [HttpGet]
     public async Task<ActionResult<List<SitRepDto>>> GetAll(int drId, CancellationToken ct)
     {

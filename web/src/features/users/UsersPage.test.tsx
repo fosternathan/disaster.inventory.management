@@ -66,6 +66,19 @@ describe('UsersPage', () => {
     expect(screen.getByRole('button', { name: 'Remove Vic Viewer' })).toBeEnabled()
   })
 
+  // Scenario 216
+  it('gives a person an added role', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('button', { name: 'Edit Vic Viewer' }))
+    await user.click(await screen.findByRole('combobox', { name: /Role/, hidden: true }))
+    await user.click(screen.getByRole('option', { name: 'DR Reporter', hidden: true }))
+    await user.click(screen.getByRole('button', { name: 'Save', hidden: true }))
+
+    expect(JSON.stringify(mocks.update.mock.calls[0][0])).toContain('"role":"DR Reporter"')
+  })
+
   it('shows the admin-only message to anyone else', () => {
     mocks.isAdmin = false
     renderPage()
@@ -140,7 +153,7 @@ describe('UsersPage', () => {
 
 vi.mock('./roles.api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./roles.api')>()),
-  useRoles: () => ({ data: [], isLoading: false, isError: false }),
+  useRoles: () => ({ data: [{ id: 9, name: 'DR Reporter', isBuiltIn: false }], isLoading: false, isError: false }),
   useRoleScreens: () => ({ data: [], isLoading: false, isError: false }),
   useCreateRole: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateRole: () => ({ mutate: vi.fn(), isPending: false }),

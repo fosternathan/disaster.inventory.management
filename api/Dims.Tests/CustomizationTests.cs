@@ -8,7 +8,7 @@ namespace Dims.Tests;
 public class CustomizationTests
 {
     [Fact]
-    public async Task Scenario_196_names_and_colour_are_saved_and_read_back()
+    public async Task Scenario_196_names_and_color_are_saved_and_read_back()
     {
         var db = TestDbContextFactory.Create();
         var branding = new BrandingController(db);
@@ -27,7 +27,7 @@ public class CustomizationTests
     [Theory]
     [InlineData("red", "written like")]
     [InlineData("#ffff99", "too light")]
-    public async Task Scenario_197_a_colour_that_cannot_be_read_is_refused(string color, string says)
+    public async Task Scenario_197_a_color_that_cannot_be_read_is_refused(string color, string says)
     {
         var db = TestDbContextFactory.Create();
 

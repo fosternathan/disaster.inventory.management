@@ -7,7 +7,7 @@ import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { getErrorMessage } from '../../api/errors';
 import { useItemTypes, useSetItemTypeDashboard } from '../equipment/equipment.api';
 
-/** Gives an item type its colour on the dashboard and the stock level below which a DR is told to restock. */
+/** Gives an item type its color on the dashboard and the stock level below which a DR is told to restock. */
 export function DashboardTypesDialog({ onClose }: { onClose: () => void }) {
   const types = useItemTypes().data ?? [];
   const save = useSetItemTypeDashboard();
@@ -25,7 +25,7 @@ export function DashboardTypesDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(_, d) => !d.open && onClose()}>
       <DialogSurface style={{ width: 'min(520px, 95vw)', maxWidth: 'min(520px, 95vw)' }}>
         <DialogBody>
-          <ThemedDialogTitle>Item colours and restock levels</ThemedDialogTitle>
+          <ThemedDialogTitle>Item colors and restock levels</ThemedDialogTitle>
           <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {save.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
             {save.isSuccess && <MessageBar intent="success"><MessageBarBody>Saved.</MessageBarBody></MessageBar>}
@@ -37,11 +37,11 @@ export function DashboardTypesDialog({ onClose }: { onClose: () => void }) {
             </Field>
             {form && (
               <>
-                <Field label="Colour">
+                <Field label="Color">
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <input type="color" aria-label="Colour" value={form.color || '#808080'} onChange={(e) => setForm({ ...form, color: e.target.value })} />
+                    <input type="color" aria-label="Color" value={form.color || '#808080'} onChange={(e) => setForm({ ...form, color: e.target.value })} />
                     <span>{form.color || 'None'}</span>
-                    {form.color && <Button size="small" onClick={() => setForm({ ...form, color: '' })}>No colour</Button>}
+                    {form.color && <Button size="small" onClick={() => setForm({ ...form, color: '' })}>No color</Button>}
                   </div>
                 </Field>
                 <Field label="Restock when fewer than" hint="In stock on a DR. Leave empty for no warning."

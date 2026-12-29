@@ -37,11 +37,14 @@ describe('DR users panel', () => {
 
   it('lets an Admin create a user by name while adding them', async () => {
     auth.isAdmin = true;
-    api.get.mockImplementation((url: string) => Promise.resolve({ data: url === '/users' ? [] : { members: [] } }));
+    api.get.mockImplementation((url: string) => Promise.resolve({ data: url === '/roles' ? [{ name: 'FullAccess', drOnly: true }, { name: 'Viewer', drOnly: false }]
+      : url === '/users' ? [{ id: 1, email: 'fa@example.org', displayName: 'Fay', role: 'FullAccess' }, { id: 2, email: 'vi@example.org', displayName: 'Vi', role: 'Viewer' }] : { members: [] } }));
     api.put.mockResolvedValue({ data: { members: [] } });
     wrap();
     fireEvent.change(await screen.findByPlaceholderText('name@example.org'), { target: { value: 'new@example.org' } });
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    // People in a DR-only role are suggested, others are not (scenario 214).
+    await waitFor(() => expect([...document.querySelectorAll('datalist option')].map((o) => o.getAttribute('value'))).toEqual(['fa@example.org']));
     fireEvent.change(screen.getByLabelText('Name (new user)'), { target: { value: 'Nia New' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByText('Nia New (new@example.org)')).toBeInTheDocument();

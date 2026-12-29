@@ -56,7 +56,7 @@ import {
   PersonAddRegular,
 } from '@fluentui/react-icons';
 import { useAuth, type Role } from '../auth/AuthContext';
-import { isEquipmentOnlyRole } from '../auth/roles';
+import { isCenterRole, isEquipmentOnlyRole } from '../auth/roles';
 import { useIsMobile } from './useIsMobile';
 import { getAppTheme, type ThemePreference } from './theme';
 import { avatarInitials } from './accountInitials';
@@ -65,7 +65,7 @@ import { usePreferences } from './PreferencesContext';
 import { BrandMark } from './BrandMark';
 import { GridRefreshIndicator } from './GridRefreshIndicator';
 import { useTestDataActions } from '../features/settings/testData.api';
-import { ROLE_LABELS } from '../features/users/users.api';
+import { roleLabel, ROLE_LABELS } from '../features/users/users.api';
 import { useCurrentDr } from '../features/disaster-responses/CurrentDrContext';
 import { Dropdown } from '../components/Dropdown';
 
@@ -128,6 +128,7 @@ const useStyles = makeStyles({
     minWidth: 0,
     '@media (max-width: 600px)': {
       fontSize: tokens.fontSizeBase400,
+      flexShrink: 1000, // the DR matters more than the name
     },
   },
   topBarSpacer: {
@@ -137,10 +138,32 @@ const useStyles = makeStyles({
     gap: '12px',
     flexShrink: 0,
     '@media (max-width: 600px)': {
+      // The DR box gives way, so the account button is never pushed off a phone.
+      flexShrink: 1,
+      minWidth: 0,
       gap: '6px',
     },
   },
+  // The DR of a user who has only one, in place of the box to choose it.
+  drName: {
+    color: tokens.colorNeutralForegroundOnBrand,
+    fontWeight: tokens.fontWeightSemibold,
+    maxWidth: '360px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    '@media (max-width: 600px)': {
+      maxWidth: '110px',
+      whiteSpace: 'normal',
+      display: '-webkit-box',
+      WebkitLineClamp: '2',
+      WebkitBoxOrient: 'vertical',
+      fontSize: tokens.fontSizeBase200,
+      lineHeight: tokens.lineHeightBase200,
+    },
+  },
   avatarButton: {
+    flexShrink: 0,
     padding: 0,
     minWidth: 0,
     borderRadius: tokens.borderRadiusCircular,
@@ -424,7 +447,8 @@ export function AppShell() {
                 if (d.optionValue === 'all') currentDr.selectAll();
                 else if (d.optionValue) currentDr.select(Number(d.optionValue));
               }}
-              style={{ minWidth: isMobile ? 140 : 240 }}
+              style={isMobile ? { minWidth: 0, flex: '0 1 118px' } : { minWidth: 240 }}
+              input={isMobile ? { style: { width: '100%', minWidth: 0, textOverflow: 'ellipsis' } } : undefined}
             >
               {currentDr.canViewAll && <Option value="all" text={say('All DRs')}>{say('All DRs')}</Option>}
               {currentDr.options.map((o) => (
@@ -433,6 +457,9 @@ export function AppShell() {
                 </Option>
               ))}
             </Dropdown>
+          )}
+          {currentDr?.current && currentDr.options.length === 1 && !currentDr.canViewAll && (
+            <span role="group" aria-label="Disaster Response" className={styles.drName} title={drLabel(currentDr.current)}>{drLabel(currentDr.current)}</span>
           )}
           <NotificationsBell />
           <Menu
@@ -461,7 +488,7 @@ export function AppShell() {
                   <Body1Strong>{user.displayName}</Body1Strong>
                   {user.email && <Caption1>{user.email}</Caption1>}
                   <Caption1>
-                    {ROLE_LABELS[user.role]} · {isEntra ? 'Microsoft account' : 'Email sign-in'}
+                    {roleLabel(user.roleName ?? user.role)} · {isEntra ? 'Microsoft account' : 'Email sign-in'}
                   </Caption1>
                 </div>
                 <MenuDivider />
@@ -525,7 +552,7 @@ export function AppShell() {
           )}
           {(isEquipmentOnlyRole(user.role) ? scopedNav(user.role) : navGroups).map((group) => {
             const items = group.items.filter(
-              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || user.role !== 'Viewer') && canSee(item.to),
+              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || isCenterRole(user)) && (item.to !== '/vendor-returns' || !user.drOnly) && canSee(item.to),
             );
             if (items.length === 0) return null;
             return (

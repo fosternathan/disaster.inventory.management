@@ -28,7 +28,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
     /// locations. Items in a warehouse (a national location marked as one) need warehouse access: Logistics Fulfillment staff,
     /// Full Access and Admin have it, a DR user does not.
     /// </summary>
-    private bool IsDrUser => currentUser.Role == AppRole.DrUser;
+    private bool IsDrUser => currentUser.EquipmentRole == AppRole.DrUser;
 
     private IQueryable<InventoryItemDto> Project(IQueryable<InventoryItem> items)
     {
@@ -66,7 +66,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
     /// <summary>Missing stock is not part of any site's or DR's inventory. The center's staff can still ask for it by status.</summary>
     private IQueryable<InventoryItem> Shown(IQueryable<InventoryItem> items, ItemStatus? status) =>
         // Missing items, and ones sent to an outside place, are no longer the DR's to see; the center can ask for them by status.
-        status is ItemStatus.Missing or ItemStatus.ReturnedToVendor && ShippingRules.CanSendFromLogisticsCenter(currentUser.Role)
+        status is ItemStatus.Missing or ItemStatus.ReturnedToVendor && ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole)
             ? items
             // Something sent outside is at that place; older vendor returns have no location and are still listed.
             : items.Where(i => i.Status != ItemStatus.Missing && !(i.Status == ItemStatus.ReturnedToVendor && i.LocationId != null));
@@ -74,10 +74,13 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
     [HttpGet]
     public async Task<ActionResult<List<InventoryItemDto>>> GetAll(
         int drId, [FromQuery] ItemStatus? status, [FromQuery] int? locationId, [FromQuery] int? itemTypeId, [FromQuery] int? parentCaseId,
-        [FromQuery] string? q, [FromQuery] bool includeInactive, CancellationToken ct)
+        [FromQuery] string? q, [FromQuery] bool includeInactive, CancellationToken ct, [FromQuery] bool includeWarehouse = false)
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
-        var query = Filtered(Shown(Db.InventoryItems.AsNoTracking().Where(i => i.DisasterResponseId == drId && !i.NationalControl), status), status, locationId, itemTypeId, parentCaseId, q, includeInactive);
+        var items = Db.InventoryItems.AsNoTracking().Where(i => i.DisasterResponseId == drId && !i.NationalControl);
+        // Received back by the warehouse, it is no longer on this DR. The center's staff ask for it where they issue from or pack at the warehouse.
+        if (!includeWarehouse || IsDrUser) items = items.Where(StockTiles.NotAtWarehouse);
+        var query = Filtered(Shown(items, status), status, locationId, itemTypeId, parentCaseId, q, includeInactive);
         // Order the entities, then project: ordering the projected DTO (which holds a correlated count) cannot be translated to SQL.
         return await Project(query.OrderBy(i => i.ItemNumber)).ToListAsync(ct);
     }
@@ -89,7 +92,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
     {
         var query = Db.InventoryItems.AsNoTracking();
         if (await ReachableDrIdsAsync(ct) is { } reachable) query = query.Where(i => reachable.Contains(i.DisasterResponseId));
-        if (IsDrUser) query = query.Where(i => !i.NationalControl);
+        if (IsDrUser) query = query.Where(i => !i.NationalControl).Where(StockTiles.NotAtWarehouse);
         query = Filtered(Shown(query, status), status, null, itemTypeId, null, q, includeInactive);
         return await Project(query.OrderBy(i => i.DisasterResponse!.DrNumber).ThenBy(i => i.ItemNumber)).ToListAsync(ct);
     }

@@ -23,14 +23,15 @@ import { Tab, TabList } from '@fluentui/react-components';
 import { PageHeader } from '../../components/PageHeader';
 import { DataTable } from '../../components/DataTable';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
-import { useAuth, type Role } from '../../auth/AuthContext';
+import { useAuth } from '../../auth/AuthContext';
 import { getErrorMessage } from '../../api/errors';
 import { RolesManager } from './RolesManager';
+import { useRoles } from './roles.api';
 import { entraEnabled } from '../../auth/msal';
-import { ROLE_LABELS, SIGN_IN_METHOD_LABELS, useCreateUser, useDeleteUser, useUpdateUser, useUsers, type AppUser, type CreateAppUser, type SignInMethod, type UpdateAppUser } from './users.api';
+import { roleLabel, ROLE_LABELS, SIGN_IN_METHOD_LABELS, useCreateUser, useDeleteUser, useUpdateUser, useUsers, type AppUser, type CreateAppUser, type SignInMethod, type UpdateAppUser } from './users.api';
 import { Dropdown } from '../../components/Dropdown';
 
-const ROLES = Object.keys(ROLE_LABELS) as Role[];
+const BUILT_IN_ROLES = Object.keys(ROLE_LABELS);
 const SIGN_IN_METHODS = Object.keys(SIGN_IN_METHOD_LABELS) as SignInMethod[];
 
 /** Local date and time, or a dash when the person has never signed in. */
@@ -51,7 +52,8 @@ interface UserFormDialogProps {
 export function UserFormDialog({ editing, open, onOpenChange, isSubmitting, errorMessage, onSubmit }: UserFormDialogProps) {
   const [email, setEmail] = useState(editing?.email ?? '');
   const [displayName, setDisplayName] = useState(editing?.displayName ?? '');
-  const [role, setRole] = useState<Role>(editing?.role ?? 'Viewer');
+  const [role, setRole] = useState(editing?.role ?? 'Viewer');
+  const roles = [...BUILT_IN_ROLES, ...(useRoles().data ?? []).filter((r) => !r.isBuiltIn).map((r) => r.name)];
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const [sendInvitation, setSendInvitation] = useState(true);
   const [signInMethod, setSignInMethod] = useState<SignInMethod>(editing?.signInMethod ?? 'Email');
@@ -85,9 +87,9 @@ export function UserFormDialog({ editing, open, onOpenChange, isSubmitting, erro
               <Input value={displayName} maxLength={200} onChange={(_, d) => setDisplayName(d.value)} />
             </Field>
             <Field label="Role" required>
-              <Dropdown value={ROLE_LABELS[role]} selectedOptions={[role]} onOptionSelect={(_, d) => d.optionValue && setRole(d.optionValue as Role)}>
-                {ROLES.map((r) => (
-                  <Option key={r} value={r}>{ROLE_LABELS[r]}</Option>
+              <Dropdown value={roleLabel(role)} selectedOptions={[role]} onOptionSelect={(_, d) => d.optionValue && setRole(d.optionValue)}>
+                {roles.map((r) => (
+                  <Option key={r} value={r}>{roleLabel(r)}</Option>
                 ))}
               </Dropdown>
             </Field>
@@ -187,7 +189,7 @@ export function UsersPage() {
     },
     { accessorKey: 'displayName', header: 'Name', size: 180 },
     { accessorKey: 'email', header: 'Email', size: 240 },
-    { accessorKey: 'role', header: 'Role', size: 140, cell: ({ getValue }) => ROLE_LABELS[getValue() as Role] ?? String(getValue()) },
+    { accessorKey: 'role', header: 'Role', size: 140, cell: ({ getValue }) => roleLabel(String(getValue())) },
     { accessorKey: 'signInMethod', header: 'Sign-In Method', size: 200, cell: ({ getValue }) => SIGN_IN_METHOD_LABELS[getValue() as SignInMethod] ?? String(getValue()) },
     { id: 'disasterResponses', accessorFn: (u) => u.disasterResponses ?? '', header: 'Disaster Responses', size: 180 },
     { id: 'status', accessorFn: (u) => (u.isActive ? 'Active' : 'Inactive'), header: 'Status', size: 100 },

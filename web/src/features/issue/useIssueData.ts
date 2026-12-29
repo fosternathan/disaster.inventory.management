@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { getQueueSnapshot, isOffline, isReceive, subscribeQueue } from '../../offline/offlineStore';
 import { useAuth } from '../../auth/AuthContext';
+import { isCenterRole } from '../../auth/roles';
 import { useInventory, useItemTypes, useLocations } from '../equipment/equipment.api';
 import { useGap, useIssues, useStaff } from './issue.api';
 import { readIssueData, saveIssueData, type IssueData } from './issueCache';
@@ -11,10 +12,9 @@ import { readIssueData, saveIssueData, type IssueData } from './issueCache';
  */
 export function useIssueData(drId: number) {
   // The center's staff also issue from, and take back at, the warehouse.
-  const role = useAuth().user?.role;
-  const center = role === 'Admin' || role === 'FullAccess' || role === 'Logistics';
+  const center = isCenterRole(useAuth().user);
   // Every item, not only what is in stock, so a scanned number can be explained.
-  const items = useInventory(drId);
+  const items = useInventory(drId, { includeWarehouse: true });
   const issues = useIssues(drId);
   const people = useStaff(drId);
   const locations = useLocations(drId);

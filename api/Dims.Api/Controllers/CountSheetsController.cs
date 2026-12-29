@@ -17,7 +17,7 @@ public record CountSheetPlaceDto(int Id, string Code, string Name, string? DrNum
 [Route("api/count-sheets")]
 public class CountSheetsController(IApplicationDbContext db, ICurrentUserService currentUser) : ControllerBase
 {
-    private bool Allowed => ShippingRules.CanSendFromLogisticsCenter(currentUser.Role);
+    private bool Allowed => ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole);
 
     private ObjectResult Refused() =>
         new("Only an Admin, Full Access or Logistics Fulfillment can print count sheets for any location.") { StatusCode = StatusCodes.Status403Forbidden };

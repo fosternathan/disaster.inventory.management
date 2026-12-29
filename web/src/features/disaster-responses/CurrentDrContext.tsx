@@ -43,20 +43,22 @@ const CurrentDrContext = createContext<CurrentDr | null>(null);
 
 /**
  * Equipment belongs to one Disaster Response, so every equipment screen works in the "current" DR chosen in the header, and
- * the choice follows the user between visits on this device. Users assigned to a single DR never have to choose.
+ * the choice follows the user between visits on this device. Users assigned to a single DR never have to choose: the header names it.
+ * `onlyCurrent` keeps to the current one even when the API returns more, for an Admin acting as a DR user, who then sees what one sees.
  */
-export function CurrentDrProvider({ children, canViewAll = false }: { children: ReactNode; canViewAll?: boolean }) {
+export function CurrentDrProvider({ children, canViewAll = false, onlyCurrent = false }: { children: ReactNode; canViewAll?: boolean; onlyCurrent?: boolean }) {
   const { data } = useDisasterResponses();
   const [storedId, setStoredId] = useState<number | null>(readStored);
   // No saved choice yet means All DRs for the roles that can see every DR.
   const [allChosen, setAllChosen] = useState<boolean>(() => readAll() ?? true);
   const allSelected = canViewAll && allChosen;
 
-  const options = useMemo(() => data ?? [], [data]);
+  const reachable = useMemo(() => data ?? [], [data]);
   const current = useMemo(
-    () => options.find((d) => d.id === storedId) ?? options.find((d) => d.status === 'Open') ?? options[0] ?? null,
-    [options, storedId],
+    () => reachable.find((d) => d.id === storedId) ?? reachable.find((d) => d.status === 'Open') ?? reachable[0] ?? null,
+    [reachable, storedId],
   );
+  const options = useMemo(() => (onlyCurrent && current ? [current] : reachable), [onlyCurrent, current, reachable]);
 
   const selectAll = useCallback(() => {
     setAllChosen(true);

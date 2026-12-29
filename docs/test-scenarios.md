@@ -10,7 +10,7 @@ A new feature adds its scenarios here **and** to the seed, in the same change, w
 
 | DR | Status | Purpose |
 |---|---|---|
-| `466-22` Tornado | Open | The full equipment lifecycle. The sample DR user (`dr.user@example.org`) is assigned only to this one. The sample Logistics Fulfillment user (`logistics@example.org`) sees every DR. |
+| `466-22` Tornado | Open | The full equipment lifecycle. The sample DR user (`dr.user@example.org`) is assigned only to this one, and so is the sample Full Access user (which matters only while that role is DR only). The sample Logistics Fulfillment user (`logistics@example.org`) sees every DR. |
 | `512-27` Wildfire | Open | Minimal equipment; proves the same item number can exist in two DRs, receives a transferred item, has hotel, vehicle and SitRep. Nobody is assigned. |
 | `301-26` Flood | Closed | Finished history: everything issued, returned and sent back to the vendor. |
 | `991-27`, `992-27`... | Open | Training DRs (see scenario 18). |
@@ -185,7 +185,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 170 | Only an Admin gives a staff person sign-in access | `DrStaffTests`, `staffing.test.tsx`, `disaster-responses.spec.ts` |
 | 171 | Group, Activity and Position cascade on the staff form; a mismatch is refused | `DrStaffTests`, `staffing.test.tsx`, `staffing.spec.ts` |
 | 172 | The long edit screens keep their buttons on screen | `home.spec.ts` |
-| 173 | Home: an Admin and the center see every DR and the warehouses | `OverviewTests`, `HomePage.test.tsx`, `home.spec.ts` |
+| 173 | Home: an Admin and the center see every open DR and the warehouses, and no closed one | `OverviewTests`, `HomePage.test.tsx`, `home.spec.ts` |
 | 174 | Home: a DR user sees only their own DR and no warehouse | `OverviewTests` |
 | 175 | An outside place keeps a contact name, phone and email | `OverviewTests`, `outside.test.tsx`, `outside.spec.ts` |
 | 176 | A shipment exports a shipper file that the import reads | `ShipperImportTests`, `import.spec.ts` |
@@ -197,7 +197,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 182 | A count shows what does not match, then marks and clears missing stock | `CountsReviewTests`, `equipmentPages.test.tsx` |
 | 183 | A DR's location or vendor can be put on other DRs, and only its own DR changes it | `SharedPlacesTests`, `equipmentPages.test.tsx`, `locations.spec.ts` |
 | 184 | A DR user cannot share, and sees nothing that is not shared with their DR | `SharedPlacesTests`, `locations.spec.ts` |
-| 185 | A watched item type shows its colour on the dashboard and warns when a DR is low | `RestockTests`, `Overview.test.tsx`, `home.spec.ts` |
+| 185 | A watched item type shows its color on the dashboard and warns when a DR is low | `RestockTests`, `Overview.test.tsx`, `home.spec.ts` |
 | 186 | No restock warnings for a DR that is not restocking or is within its stop days of closing | `RestockTests` |
 | 187 | A case sent from one DR to another joins it, and the sender still sees the shipment | `DrToDrShippingTests`, `wizards.test.tsx`, `shipping.spec.ts` |
 | 188 | A DR user cannot send to another DR | `DrToDrShippingTests`, `shipping.spec.ts` |
@@ -208,8 +208,8 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 193 | Without View, a screen leaves the menu and its reports are refused; Administrators are never restricted | `ScreenAccessTests`, `useMyScreens.test.tsx`, `home.spec.ts` |
 | 194 | Reports for maintenance, missing stock, the staff roster, lodging and vehicles, each with only that DR's records | `ReportTests`, `reports.spec.ts` |
 | 195 | A report shows bars, narrows by date and downloads as a PDF | `ReportTests`, `reports.test.tsx`, `reports.spec.ts` |
-| 196 | An Admin renames the app, its menus and words, and sets its colour; others cannot | `CustomizationTests`, `customize.test.tsx`, `customize.spec.ts` |
-| 197 | A colour too light to read, or not a colour, is refused | `CustomizationTests` |
+| 196 | An Admin renames the app, its menus and words, and sets its color; others cannot | `CustomizationTests`, `customize.test.tsx`, `customize.spec.ts` |
+| 197 | A color too light to read, or not a color, is refused | `CustomizationTests` |
 | 198 | A count sheet prints what a location holds, with tick boxes and blank lines | `CountSheetTests`, `countSheet.test.tsx`, `equipment.spec.ts` |
 | 199 | No count sheet for a location of another DR | `CountSheetTests` |
 | 200 | The count sheet says whether each case is still sealed; a box says nothing | `CountSheetTests`, `equipment.spec.ts` |
@@ -218,6 +218,19 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 203 | A grid wider than the window can be scrolled sideways without first scrolling down the page | `equipment.spec.ts` |
 | 204 | Admin, Full Access and Logistics Fulfillment print a count sheet for any location, on any DR, a warehouse or an outside place | `CountSheetTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 205 | Nobody else can print for a location outside their DR | `CountSheetTests` |
+| 206 | Each kind of equipment a DR has or once had has a dashboard tile, green when ample and in its level's color when low; with no levels it is red only when none are in stock (sample: laptops are low, printers ample, tablets have no levels, radios are out) | `StockTileTests`, `StockTiles.test.tsx`, `Overview.test.tsx`, `home.spec.ts` |
+| 207 | The SitReps screen has its own choice of tiles, for that DR only (sample: radios only on the dashboard, GPS only on the SitRep) | `StockTileTests`, `staffing.test.tsx`, `home.spec.ts` |
+| 208 | An Admin sets which tiles show, their levels and colors, once for every DR; bad levels and other roles are refused | `StockTileTests`, `StockTiles.test.tsx`, `home.spec.ts` |
+| 209 | The dashboard shows every open DR or just one, and refreshes by itself | `Overview.test.tsx`, `home.spec.ts` |
+| 210 | A DR user sees only their own DR's tiles and no SitRep tiles; a closed DR is off the dashboard, and its SitRep tiles show only what it still has | `StockTileTests` |
+| 211 | Each warehouse has the dashboard tiles too, for what is in stock there, seen only by Admin, Full Access and Logistics Fulfillment | `StockTileTests`, `Overview.test.tsx`, `home.spec.ts` |
+| 212 | A DR user sees only their DR, with its name in the header in place of the dropdown; one on several DRs keeps the dropdown; an Admin acting as a DR user is held to the last DR chosen | `CurrentDrContext.test.tsx`, `AppRoutes.test.tsx`, `Overview.test.tsx`, `home.spec.ts` |
+| 213 | Full Access or Viewer made DR only reaches only the DRs the person is on, from the next request, and none of the center's work | `DrOnlyRoleTests`, `home.spec.ts` |
+| 214 | An Admin switches DR only on a role, with a warning when people hold it; it is fixed on for DR User and refused for Admin and Logistics | `DrOnlyRoleTests`, `RolesManager.test.tsx`, `DisasterResponseUsersPanel.test.tsx`, `home.spec.ts` |
+| 215 | The tile settings, the logo, and the names and color each have their own page, opened from a line in the settings grid that says what is set; Admin only | `AppSettingsCard.test.tsx`, `home.spec.ts`, `branding.spec.ts` |
+| 216 | An added role works like a built-in one (never Administrator), is given to people on the Users tab, and holds them to its own ticks and DR only switch; changes reach them at once, and a held role cannot be deleted (sample: `dr.reporter@example.org`, DR Reporter) | `AddedRoleTests`, `RolesManager.test.tsx`, `UsersPage.test.tsx`, `home.spec.ts` |
+| 217 | A DR's dashboard and SitRep numbers leave out equipment on its way or received back at the warehouse, and a kind the DR has never had gets no dashboard tile; one that ran out keeps it (sample: radio `RAD-0001` went back, satellites were never there) | `StockTileTests`, `SqlServerTests`, `home.spec.ts` |
+| 218 | Equipment the warehouse has received back is not in its old DR's inventory or reports; Admin and Logistics find it under All DRs as "Warehouse", and the center can still issue it (sample: radio `RAD-0001`) | `AllDrsTests`, `ReportTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 220 | An Admin turns on hotels from Lodging Management with an https address; others cannot see or change it | `LodgingHotelsTests`, `LodgingCard.test.tsx`, `lodging.spec.ts` |
 | 221 | Test connection says whether Lodging accepted this app's key, or why not, and never shows the key | `LodgingHotelsTests`, `LodgingCard.test.tsx`, `lodging.spec.ts` |
 | 222 | The Hotel list offers the DR's hotels from Lodging, without the ones already here. Sample data: Holiday Inn Express on `466-22` came from Lodging | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |

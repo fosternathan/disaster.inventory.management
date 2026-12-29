@@ -191,6 +191,14 @@ describe('InventoryPage', () => {
     mocks.access = undefined
   })
 
+  it('shows equipment back at the warehouse as on no DR in the All DRs view', () => { // scenario 218
+    mocks.all = true
+    mocks.inventory = [item({ inWarehouse: true })]
+    wrap(<InventoryPage />)
+    expect(screen.getByRole('cell', { name: 'Warehouse' })).toBeInTheDocument()
+    mocks.all = false
+  })
+
   it('asks which DR a new item is for in the All DRs view', async () => {
     const user = userEvent.setup()
     mocks.all = true

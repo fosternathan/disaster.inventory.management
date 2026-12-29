@@ -4,6 +4,7 @@ import { PrintRegular } from '@fluentui/react-icons';
 import { ScanField } from '../../components/ScanField';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { useAuth } from '../../auth/AuthContext';
+import { isCenterRole } from '../../auth/roles';
 import { getErrorMessage } from '../../api/errors';
 import type { CaseDetail, ShipmentDetail } from '../../api/types';
 import { useLocations } from '../equipment/equipment.api';
@@ -26,7 +27,7 @@ const titles: Record<Step, string> = {
 export function SendWizard({ drId, draft, onClose }: { drId: number; draft?: ShipmentDetail; onClose: () => void }) {
   const locations = useLocations(drId, true).data ?? [];
   const { user } = useAuth();
-  const sendsFromCenter = user?.role === 'Admin' || user?.role === 'FullAccess' || user?.role === 'Logistics';
+  const sendsFromCenter = isCenterRole(user);
   const create = useCreateShipment(drId);
   const ship = useShip(drId);
   // Kept once it exists, so a ship that fails can be tried again without creating a second shipment.

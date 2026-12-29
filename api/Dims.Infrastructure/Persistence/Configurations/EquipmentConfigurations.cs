@@ -29,6 +29,18 @@ public class ItemGroupConfiguration : IEntityTypeConfiguration<ItemGroup>
     }
 }
 
+public class ItemGroupStockLevelConfiguration : IEntityTypeConfiguration<ItemGroupStockLevel>
+{
+    public void Configure(EntityTypeBuilder<ItemGroupStockLevel> b)
+    {
+        b.ToTable("ItemGroupStockLevels");
+        b.HasKey(e => e.Id);
+        b.Property(e => e.Color).HasMaxLength(7).IsRequired();
+        b.HasIndex(e => new { e.ItemGroupId, e.Below }).IsUnique();
+        b.HasOne(e => e.ItemGroup).WithMany(g => g.StockLevels).HasForeignKey(e => e.ItemGroupId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public class ContainerConfiguration : IEntityTypeConfiguration<Container>
 {
     public void Configure(EntityTypeBuilder<Container> b)

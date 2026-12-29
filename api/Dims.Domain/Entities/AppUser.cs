@@ -12,7 +12,15 @@ public class AppUser : AuditableEntity
 {
     public string Email { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
+    /// <summary>The built-in role, or for someone with an added role the one it works like (kept in step when an Admin changes that).</summary>
     public AppRole Role { get; set; } = AppRole.Viewer;
+
+    /// <summary>The added role they hold, or null for a built-in one.</summary>
+    public int? AddedRoleId { get; set; }
+    public RoleDefinition? AddedRole { get; set; }
+
+    /// <summary>The role's own name. Needs <see cref="AddedRole"/> loaded.</summary>
+    public string RoleName => AddedRole?.Name ?? Role.ToString();
 
     /// <summary>An inactive user cannot sign in, and their existing sessions stop working immediately.</summary>
     public bool IsActive { get; set; } = true;

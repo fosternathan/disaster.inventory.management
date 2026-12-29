@@ -32,11 +32,11 @@ function CustomizeForm({ initial }: { initial: Customization }) {
         <Field label="Short name" hint="Shown on a phone.">
           <Input value={own.shortName} placeholder="DIMS" maxLength={12} onChange={(_, d) => set({ shortName: d.value })} />
         </Field>
-        <Field label="Colour" hint="Like #0f766e. Empty keeps the built-in colour.">
+        <Field label="Color" hint="Like #0f766e. Empty keeps the built-in color.">
           <Input
             value={own.color}
             maxLength={7}
-            contentAfter={<input type="color" aria-label="Pick a colour" value={/^#[0-9a-f]{6}$/i.test(own.color) ? own.color : '#0f6cbd'} onChange={(e) => set({ color: e.target.value })} />}
+            contentAfter={<input type="color" aria-label="Pick a color" value={/^#[0-9a-f]{6}$/i.test(own.color) ? own.color : '#0f6cbd'} onChange={(e) => set({ color: e.target.value })} />}
             onChange={(_, d) => set({ color: d.value })}
           />
         </Field>
@@ -62,17 +62,17 @@ function CustomizeForm({ initial }: { initial: Customization }) {
       <div><Button icon={<AddRegular />} disabled={own.terms.length >= 20} onClick={() => set({ terms: [...own.terms, { from: '', to: '' }] })}>Add a word</Button></div>
       {save.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
       {save.isSuccess && <MessageBar intent="success"><MessageBarBody>Saved.</MessageBarBody></MessageBar>}
-      <div><Button appearance="primary" disabled={save.isPending} onClick={() => save.mutate(own)}>Save names and colour</Button></div>
+      <div><Button appearance="primary" disabled={save.isPending} onClick={() => save.mutate(own)}>Save names and color</Button></div>
     </>
   );
 }
 
-/** Admin: what this installation calls itself, its menus and its words, and its colour. */
+/** Admin: what this installation calls itself, its menus and its words, and its color. */
 export function CustomizeCard() {
   const { data } = useBranding();
   return (
     <Card style={{ marginBottom: tokens.spacingVerticalL }}>
-      <CardHeader header={<Body1Strong>Names and colour</Body1Strong>} description={<Caption1>For an organization that says things differently. Everyone sees these.</Caption1>} />
+      <CardHeader header={<Body1Strong>Names and color</Body1Strong>} description={<Caption1>For an organization that says things differently. Everyone sees these.</Caption1>} />
       {data && <CustomizeForm initial={{ appName: data.appName ?? '', shortName: data.shortName ?? '', color: data.color ?? '', menu: data.menu ?? {}, terms: data.terms ?? [] }} />}
     </Card>
   );

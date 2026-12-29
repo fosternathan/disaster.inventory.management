@@ -43,6 +43,15 @@ describe('All DRs', () => {
 })
 
 describe('CurrentDrProvider', () => {
+  // Scenario 212: an Admin acting as a DR user is held to one DR, the last one chosen.
+  it('offers only the current one when held to it', () => {
+    localStorage.setItem('dims.currentDr', '2')
+    mocks.data = [dr(1, 'Open'), dr(2, 'Open')]
+    render(<CurrentDrProvider onlyCurrent><Probe /></CurrentDrProvider>)
+    expect(latest!.options.map((d) => d.id)).toEqual([2])
+    expect(screen.getByText('DR 2')).toBeInTheDocument()
+  })
+
   it('defaults to the first open Disaster Response, not a closed one', () => {
     mocks.data = [dr(1, 'Closed'), dr(2, 'Open'), dr(3, 'Open')]
     renderProvider()

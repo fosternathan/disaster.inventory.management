@@ -28,12 +28,14 @@ public class OverviewTests
     public async Task Scenario_173_an_Admin_and_the_center_see_every_DR_and_the_warehouses()
     {
         var db = await SeededAsync();
-        var all = await db.DisasterResponses.CountAsync();
+        var open = await db.DisasterResponses.CountAsync(d => d.Status == DisasterResponseStatus.Open);
+        Assert.True(open < await db.DisasterResponses.CountAsync()); // the sample data has a closed one, which is left out
 
         foreach (var role in new[] { AppRole.Admin, AppRole.Logistics })
         {
             var overview = await OverviewAsync(db, role);
-            Assert.Equal(all, overview.DisasterResponses.Count);
+            Assert.Equal(open, overview.DisasterResponses.Count);
+            Assert.All(overview.DisasterResponses, d => Assert.Equal(DisasterResponseStatus.Open, d.Status));
             Assert.NotEmpty(overview.Warehouses);
             var tornado = overview.DisasterResponses.Single(d => d.DrNumber == SeedScenarios.TornadoDr);
             Assert.True(tornado.Items > 0 && tornado.StaffOnSite > 0 && tornado.Items >= tornado.InStock + tornado.Issued);
@@ -47,7 +49,7 @@ public class OverviewTests
 
         var overview = await OverviewAsync(db, AppRole.DrUser, "dr.user@example.org");
 
-        var mine = await db.DisasterResponseUsers.Where(u => u.UserEmail == "dr.user@example.org").Select(u => u.DisasterResponse!.DrNumber).ToListAsync();
+        var mine = await db.DisasterResponseUsers.Where(u => u.UserEmail == "dr.user@example.org" && u.DisasterResponse!.Status == DisasterResponseStatus.Open).Select(u => u.DisasterResponse!.DrNumber).ToListAsync();
         Assert.Equal(mine.Order(), overview.DisasterResponses.Select(d => d.DrNumber).Order());
         Assert.Empty(overview.Warehouses);
     }

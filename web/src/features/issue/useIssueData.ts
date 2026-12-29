@@ -14,7 +14,7 @@ export function useIssueData(drId: number) {
   // The center's staff also issue from, and take back at, the warehouse.
   const center = isCenterRole(useAuth().user);
   // Every item, not only what is in stock, so a scanned number can be explained.
-  const items = useInventory(drId);
+  const items = useInventory(drId, { includeWarehouse: true });
   const issues = useIssues(drId);
   const people = useStaff(drId);
   const locations = useLocations(drId);

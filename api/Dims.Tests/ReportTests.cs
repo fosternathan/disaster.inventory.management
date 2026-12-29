@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Tests;
 
-// Scenarios 162 to 164 in docs/test-scenarios.md.
+// Scenarios 162 to 164 and 218 in docs/test-scenarios.md.
 public class ReportTests
 {
     private static async Task<(ApplicationDbContext Db, int Tornado)> SeededAsync()
@@ -35,6 +35,24 @@ public class ReportTests
         Assert.DoesNotContain(dashboard.ByStatus, s => s.Name == nameof(ItemStatus.Missing));
         Assert.DoesNotContain(inventory.Rows, r => r[0] == SeedScenarios.SentOutsideItem);
         Assert.True(dashboard.StaffOnSite > 0 && dashboard.ItemsOut > 0);
+    }
+
+    [Fact]
+    public async Task Scenario_218_equipment_the_warehouse_received_back_is_in_none_of_the_DRs_lists()
+    {
+        var (db, tornado) = await SeededAsync();
+        var radio = await db.InventoryItems.SingleAsync(i => i.ItemNumber == SeedScenarios.ReturnedToWarehouseRadio);
+        radio.MaintenanceNote = "Cracked case";
+        await db.SaveChangesAsync();
+        Assert.Equal(tornado, radio.DisasterResponseId); // the record of the DR it was on is kept
+
+        foreach (var key in new[] { "inventory", "maintenance" })
+            Assert.DoesNotContain((await Reports(db).Get(tornado, key, null, null, default)).Value!.Rows, r => r.Contains(radio.ItemNumber));
+        Assert.DoesNotContain((await Reports(db).Get(tornado, "by-type", null, null, default)).Value!.Rows, r => r[0] == "RAD-UHH");
+        Assert.DoesNotContain((await Reports(db).Summary(tornado, default)).Value!.Equipment.Rows, r => r.Contains(radio.ItemNumber));
+        Assert.DoesNotContain((await Reports(db).Dashboard(tornado, default)).Value!.ByLocation, l => l.Name.Contains("Logistics"));
+        // What happened on the DR stays in its history.
+        Assert.Contains((await Reports(db).Get(tornado, "history", null, null, default)).Value!.Rows, r => r.Contains(radio.ItemNumber));
     }
 
     [Theory]

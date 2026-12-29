@@ -115,6 +115,8 @@ export interface InventoryFilter {
   itemTypeId?: number;
   q?: string;
   includeInactive?: boolean;
+  /** Also what this DR sent back and the warehouse has received. Left out otherwise, and always for a DR user. */
+  includeWarehouse?: boolean;
 }
 
 export function useInventory(drId: number | undefined, filter: InventoryFilter = {}) {

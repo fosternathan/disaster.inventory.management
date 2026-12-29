@@ -42,6 +42,21 @@ public class AllDrsTests
     }
 
     [Fact]
+    public async Task Scenario_218_equipment_back_at_the_warehouse_is_listed_only_with_every_DR_for_the_centers_staff()
+    {
+        var db = await SeededAsync();
+        var radio = await db.InventoryItems.SingleAsync(i => i.ItemNumber == SeedScenarios.ReturnedToWarehouseRadio);
+        async Task<bool> ListedAsync(AppRole role, bool includeWarehouse) =>
+            ValueOf(await As(db, role, "dr.user@example.org").Inventory.GetAll(radio.DisasterResponseId, null, null, null, null, null, false, default, includeWarehouse)).Any(i => i.Id == radio.Id);
+
+        Assert.False(await ListedAsync(AppRole.Admin, false));
+        Assert.True(await ListedAsync(AppRole.Logistics, true)); // to issue from the warehouse
+        Assert.False(await ListedAsync(AppRole.DrUser, true));
+        Assert.True(ValueOf(await As(db, AppRole.Admin, "admin@example.org").Inventory.GetAcrossDrs(null, null, null, false, default)).Single(i => i.Id == radio.Id).InWarehouse);
+        Assert.DoesNotContain(ValueOf(await As(db, AppRole.DrUser, "dr.user@example.org").Inventory.GetAcrossDrs(null, null, null, false, default)), i => i.Id == radio.Id);
+    }
+
+    [Fact]
     public async Task Scenario_84_a_DR_user_sees_only_the_DRs_they_are_on_in_the_all_view()
     {
         var db = await SeededAsync();

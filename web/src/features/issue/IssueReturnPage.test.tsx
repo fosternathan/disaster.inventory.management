@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { FluentProvider, webLightTheme } from '@fluentui/react-components'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   canEditEquipment: true,
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   offline: false,
   items: [] as unknown[] | undefined,
   records: [] as unknown[] | undefined,
+  loadRecords: undefined as undefined | (() => Promise<{ data?: unknown[] }>),
   issue: vi.fn(),
   giveBack: vi.fn(),
   addStaff: vi.fn(),
@@ -33,7 +34,7 @@ vi.mock('../equipment/equipment.api', () => ({
   useItemTypes: () => query(mocks.offline ? undefined : [{ id: 5, name: 'CELL-VS', nameRequiredForIssue: true }, { id: 6, name: 'LT-E5470', nameRequiredForIssue: false }]),
 }))
 vi.mock('./issue.api', () => ({
-  useIssues: () => query(mocks.offline ? undefined : mocks.records),
+  useIssues: () => ({ ...query(mocks.offline ? undefined : mocks.records), ...(mocks.loadRecords && { refetch: mocks.loadRecords }) }),
   useGap: () => query(mocks.offline ? undefined : {
     groups: [{ code: 'DST', name: 'Technology' }, { code: 'MC', name: 'Mass Care' }],
     activities: [{ code: 'Comms', name: 'Communications' }, { code: 'Feeding', name: 'Feeding' }],
@@ -60,7 +61,7 @@ const record = (over: object) => ({ id: 40, itemId: 9, itemNumber: 'VZN-0101', d
 beforeEach(() => {
   localStorage.clear()
   vi.clearAllMocks()
-  Object.assign(mocks, { role: 'DrUser', canEditEquipment: true, issuing: true, offline: false, email: 'a@example.org' })
+  Object.assign(mocks, { role: 'DrUser', canEditEquipment: true, issuing: true, offline: false, email: 'a@example.org', loadRecords: undefined })
   mocks.download.mockResolvedValue(undefined)
   mocks.items = [item({}), item({ id: 2, itemNumber: 'PH-0001', serialNumber: 'SN-2', description: 'Phone', itemTypeId: 5 })]
   mocks.records = [record({}), record({ id: 41, itemNumber: 'LT-0009', returnedAtUtc: '2026-12-12T00:00:00Z' })]
@@ -169,6 +170,76 @@ describe('IssueReturnPage', () => {
     expect(within(dialog).getByRole('checkbox', { name: /VZN-0101/ })).toBeChecked()
     await user.click(within(dialog).getByRole('button', { name: 'Return 1 item' }))
     expect(mocks.giveBack).toHaveBeenCalledWith({ issueIds: [40], locationId: 1, comments: '' }, expect.anything())
+  })
+
+  // Scenario 230 in docs/test-scenarios.md.
+  describe('looking for something to return before what is out has loaded', () => {
+    let loaded: (result: { data?: unknown[] }) => void
+    const FIND = 'Scan an item, or type a name or member number'
+    const look = async (saved?: unknown[]) => {
+      const user = userEvent.setup()
+      if (saved) {
+        mocks.records = saved
+        wrap()
+        cleanup()
+      }
+      mocks.records = undefined
+      const load = vi.fn(() => new Promise<{ data?: unknown[] }>((resolve) => { loaded = resolve }))
+      mocks.loadRecords = load
+      const page = wrap()
+      await user.click(screen.getByRole('button', { name: 'Return equipment' }))
+      await scanInto(user, FIND, 'VZN-0101')
+      return { user, load, arrive: (records: unknown[]) => {
+        mocks.records = records
+        page.rerender(<QueryClientProvider client={new QueryClient()}><FluentProvider theme={webLightTheme}><MemoryRouter><IssueReturnPage /></MemoryRouter></FluentProvider></QueryClientProvider>)
+        loaded({ data: records })
+      } }
+    }
+
+    it('waits for the list, then lists the item', async () => {
+      const { user, load, arrive } = await look()
+      expect(screen.getByText('Checking VZN-0101…')).toBeInTheDocument()
+      expect(screen.queryByText(/Nothing is out for/)).toBeNull()
+      await scanInto(user, FIND, 'VZN-0101')
+      expect(load).toHaveBeenCalledTimes(1)
+
+      arrive([record({})])
+
+      expect(await screen.findByRole('checkbox', { name: /VZN-0101/ })).toBeChecked()
+      expect(screen.queryByText(/Checking/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Return 1 item' })).toBeEnabled()
+    })
+
+    it('says nothing is out once the list says so', async () => {
+      const { arrive } = await look()
+      arrive([])
+      expect(await screen.findByText('Nothing is out for VZN-0101.')).toBeInTheDocument()
+    })
+
+    it('says the list did not load, rather than that nothing is out', async () => {
+      await look()
+      loaded({ data: undefined })
+      expect(await screen.findByText(/VZN-0101 could not be checked, because the list of what is out did not load/)).toBeInTheDocument()
+      expect(screen.queryByText(/Nothing is out for/)).toBeNull()
+    })
+
+    it('does not trust a copy saved earlier that lacks the item', async () => {
+      const { arrive } = await look([])
+      expect(screen.getByText('Checking VZN-0101…')).toBeInTheDocument()
+      arrive([record({})])
+      expect(await screen.findByRole('checkbox', { name: /VZN-0101/ })).toBeChecked()
+    })
+
+    it('with no signal and nothing saved, says it could not be checked', async () => {
+      const user = userEvent.setup()
+      mocks.offline = true
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      onTestFinished(() => online.mockRestore())
+      wrap()
+      await user.click(screen.getByRole('button', { name: 'Return equipment' }))
+      await scanInto(user, FIND, 'VZN-0101')
+      expect(await screen.findByText(/VZN-0101 could not be checked/)).toBeInTheDocument()
+    })
   })
 
   it('with no signal, works from the saved copy and queues the issue and the return', async () => {

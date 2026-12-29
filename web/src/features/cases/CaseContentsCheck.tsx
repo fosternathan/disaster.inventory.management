@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Spinner } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { ScanField } from '../../components/ScanField';
 import { getErrorMessage } from '../../api/errors';
 import type { CaseContent, CaseDetail } from '../../api/types';
+import { isOffline } from '../../offline/offlineStore';
 import { useCandidates, useSetContents } from './cases.api';
 import { matchScan } from './matchScan';
 
@@ -26,8 +27,12 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
   const [notes, setNotes] = useState<Record<number, string>>(() => Object.fromEntries(recorded.map((i) => [i.id, i.maintenanceNote])));
   const [message, setMessage] = useState<string | null>(null);
   const [underfilled, setUnderfilled] = useState(false);
+  // Numbers scanned before the items that could be added had loaded.
+  const [checking, setChecking] = useState<string[]>([]);
+  // Goes up when the list is put back as recorded, so a number still being checked is not added to it.
+  const round = useRef(0);
 
-  const scan = (number: string) => {
+  const scan = async (number: string) => {
     setMessage(null);
     const held = matchScan(items, number);
     if (held) {
@@ -36,12 +41,28 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
       setConfirmMissing(false);
       return;
     }
-    const extra = matchScan(candidates.data ?? [], number);
-    if (!extra) { setMessage(`${number} is not in this case and cannot be added to it.`); return; }
-    setItems((list) => [...list, extra]);
+    if (candidates.data) { addExtra(candidates.data, number, setMessage); return; }
+    // Not known yet, which is no reason to refuse it: wait for the list, or ask for it again if it failed.
+    if (checking.includes(number)) return;
+    const started = round.current;
+    setChecking((list) => [...list, number]);
+    const loaded = isOffline() ? undefined : (await candidates.refetch({ cancelRefetch: false })).data;
+    if (started !== round.current) return;
+    setChecking((list) => list.filter((n) => n !== number));
+    // Several can be waiting, so each adds its answer to the others'.
+    const say = (text: string) => setMessage((m) => (m ? `${m} ${text}` : text));
+    if (loaded) addExtra(loaded, number, say);
+    else say(`${number} could not be checked, because the list of items did not load. Check the connection and scan it again.`);
+  };
+
+  /** Takes in something scanned that is not recorded in the case, if it is one of the items that can go in it. */
+  const addExtra = (list: CaseContent[], number: string, say: (text: string) => void) => {
+    const extra = matchScan(list, number);
+    if (!extra) { say(`${number} is not in this case and cannot be added to it.`); return; }
+    setItems((current) => (current.some((i) => i.id === extra.id) ? current : [...current, extra]));
     setNotes((n) => ({ ...n, [extra.id]: extra.maintenanceNote }));
     setFound((f) => new Set(f).add(extra.id));
-    setMessage(`${extra.itemNumber} was ${packing ? 'added to the case' : 'not recorded in this case; it comes out with the rest'}.${extra.sizeFits === false ? ' By its size it looks too big for this case, so check it.' : ''}`);
+    say(`${extra.itemNumber} was ${packing ? 'added to the case' : 'not recorded in this case; it comes out with the rest'}.${extra.sizeFits === false ? ' By its size it looks too big for this case, so check it.' : ''}`);
   };
 
   const waiting = packing && !intact ? items.filter((i) => !found.has(i.id)).length : 0;
@@ -67,9 +88,10 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
       {save.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
       {packing && !box.isBox && (
         <Checkbox label="The seal on this case has not been broken" checked={intact}
-          onChange={(_, d) => { setIntact(!!d.checked); setItems(recorded); setMessage(null); }} />
+          onChange={(_, d) => { setIntact(!!d.checked); setItems(recorded); setMessage(null); round.current++; setChecking([]); }} />
       )}
-      {!intact && <ScanField label={packing ? 'Scan each item in the case' : 'Scan each item as you take it out'} onScan={scan} />}
+      {!intact && <ScanField label={packing ? 'Scan each item in the case' : 'Scan each item as you take it out'} onScan={(n) => void scan(n)} />}
+      {checking.length > 0 && <span role="status">Checking {checking.join(', ')}…</span>}
       {message && <MessageBar intent="info" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{message}</MessageBarBody></MessageBar>}
       {packing && !intact && suggested.length > 0 && (
         <span>Small enough to go in: {suggested.slice(0, 8).map((c) => c.itemNumber).join(', ')}{suggested.length > 8 ? ` and ${suggested.length - 8} more` : ''}.</span>
@@ -97,7 +119,7 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
       <div>
         <Button
           appearance="primary"
-          disabled={waiting > 0 || (packing && inCase.length === 0) || (!packing && lost > 0 && !confirmMissing) || save.isPending}
+          disabled={waiting > 0 || checking.length > 0 || (packing && inCase.length === 0) || (!packing && lost > 0 && !confirmMissing) || save.isPending}
           onClick={() => (packing && box.capacity && inCase.length < box.capacity ? setUnderfilled(true) : send())}
         >
           {packing ? `Confirm contents of ${box.itemNumber}` : `Open case ${box.itemNumber}`}

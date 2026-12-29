@@ -226,6 +226,9 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 225 | When Lodging is down, slow or does not know the DR, its own hotels are still offered with a message | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |
 | 226 | Switched off, Lodging is never called; nobody reads hotels for a DR they may not use | `LodgingHotelsTests` |
 | 227 | While Lodging is on, only an Admin adds or changes a hotel; others still pick one for a person | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |
+| 228 | An item scanned before the list of what can go in a case has loaded is checked once it has, not refused | `wizards.test.tsx` |
+| 229 | A click or the keyboard focus on a button in a grid's row survives the page redrawing | `DataTable.behaviour.test.tsx` |
+| 230 | Equipment looked for in Return equipment before what is out has loaded is checked once it has, not reported as not out | `IssueReturnPage.test.tsx` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

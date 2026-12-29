@@ -51,6 +51,7 @@ Report both results, e.g. "web 24/24, API 5/5".
 - **Do not run `npm ci` while the Vite dev server is running.** It wipes `node_modules`, fails with `EPERM` on Rolldown's native `.node` binary, and leaves `node_modules` half-deleted (then `npm test` fails with `'vitest' is not recognized`). Stop the dev server first, or use `npm install` for a normal refresh.
 - **Vitest globals are off**, so Testing Library's auto-cleanup doesn't run: add `afterEach(() => cleanup())` in component test files, or renders leak between tests ("Found multiple elements…").
 - **jsdom has no `ResizeObserver`**; a stub lives in `web/src/test/setup.ts` — extend that file for other missing browser APIs rather than per-test.
+- **An open dialog stays findable by role**: `web/src/test/setup.ts` stops Fluent's focus manager from hiding the top dialog in jsdom, which it otherwise did after a quarter of a second, so slow machines failed at random. If a dialog "cannot be found", look for the cause; a longer timeout or a retry does not help.
 - **Fluent UI in tests:**
   - Inside a `Dialog`, Popovers and Dropdown listboxes render in portals and the dialog's modalizer marks content `aria-hidden` → query with `{ hidden: true }`.
   - Multiselect `Dropdown` options have role `menuitemcheckbox`, not `option`.

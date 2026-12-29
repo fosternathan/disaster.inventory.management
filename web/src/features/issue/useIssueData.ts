@@ -39,15 +39,19 @@ export function useIssueData(drId: number) {
 
   /** The newest items and issue records the server has, to check a number just entered; the copy in hand with no signal. */
   const lookUp = async () => {
-    if (isOffline()) return { allItems, records };
+    if (isOffline()) return { allItems, records, recordsLoaded: false };
     const [i, r] = await Promise.all([items.refetch({ cancelRefetch: false }), issues.refetch({ cancelRefetch: false })]);
-    return { allItems: i.data ?? allItems, records: r.data ?? records };
+    return { allItems: i.data ?? allItems, records: r.data ?? records, recordsLoaded: !!r.data };
   };
 
   return {
     allItems,
     items: allItems.filter((i) => i.status === 'InStock' && i.isActive),
     records,
+    /** The issue records are the server's, not still loading or a copy saved earlier. */
+    recordsLoaded: !!issues.data,
+    /** There are issue records to go by, if only a saved copy. */
+    recordsKnown: !!(issues.data ?? saved.records),
     lookUp,
     people: people.data ?? saved.people ?? [],
     locations: (locations.data ?? saved.locations ?? []).filter((l) => !l.dateClosed && (center || !l.isLogisticsCenter)),

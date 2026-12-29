@@ -38,6 +38,8 @@ A grid backed by a list query must poll (`refetchInterval: GRID_REFRESH_INTERVAL
 
 **When a grid can't use `DataTable` directly** (e.g. Shipments, if they render case rows with nested item rows — a shape `DataTable` doesn't support), it must still hand-roll the same five features using the same TanStack Table primitives (`useReactTable`, `getCoreRowModel`, `getSortedRowModel`, `getFilteredRowModel`, `columnResizeMode: 'onChange'`, `enableColumnResizing: true`) and the exact toolbar markup above — copy the toolbar and column handling from `DataTable.tsx`. Do not fall back to a lesser pattern (no per-column filter, a `<details>` disclosure for column visibility, a left-aligned/standalone Export button) just because the grid is hierarchical.
 
+A column's `cell` is called as a plain function, so the buttons in a row keep their focus, and a click under way, when the page redraws. It cannot use hooks; put those in a component that it returns.
+
 ## Using the Access app as a reference, and where the web app should exceed it
 
 The legacy source is the Access database: forms and reports are exported under `docs/discovery` (see `object-inventory.md`, and `tools/Export-AccessSource.ps1` to re-export). Use the matching Access form, report or query for the real field set and labels when building or auditing a grid's columns — don't guess column names. The Access grids (datasheets and continuous forms) do not offer per-user column resizing, column show/hide or CSV export; the five grid features above are a deliberate improvement, so don't strip them back to match Access.

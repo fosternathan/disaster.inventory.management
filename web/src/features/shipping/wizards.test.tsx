@@ -2,13 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { FluentProvider, webLightTheme } from '@fluentui/react-components'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { CaseContent, CaseDetail, ShipmentDetail } from '../../api/types'
 
 const mocks = vi.hoisted(() => ({
   role: 'Admin',
   lookup: vi.fn(),
-  candidates: [] as unknown[],
+  candidates: [] as unknown[] | undefined,
+  loadCandidates: vi.fn(),
   setContents: vi.fn(),
   create: vi.fn(),
   ship: vi.fn(),
@@ -31,7 +32,7 @@ vi.mock('../cases/cases.api', () => ({
   lookupCase: (...args: unknown[]) => mocks.lookup(...args),
   useCases: () => ({ data: [] }),
   newBox: (...args: unknown[]) => mocks.newBox(...args),
-  useCandidates: () => ({ data: mocks.candidates, isLoading: false }),
+  useCandidates: () => ({ data: mocks.candidates, isLoading: !mocks.candidates, refetch: mocks.loadCandidates }),
   useSetContents: () => ({ mutate: mocks.setContents, isPending: false, isError: false, error: null }),
 }))
 vi.mock('./shipping.api', () => ({
@@ -115,6 +116,76 @@ describe('SendWizard', () => {
     expect(mocks.create).toHaveBeenCalledWith({ fromLocationId: 1, toLocationId: 2, cases: [{ caseItemId: 40, trackingNumber: '', carrierCode: '' }] })
     expect(mocks.ship).toHaveBeenCalledWith(expect.objectContaining({ shipmentId: 9, cases: [{ caseId: 11, itemIds: [101, 103], leftOutIds: [] }] }))
     expect(mocks.print).toHaveBeenCalledWith(7, 9)
+  })
+
+  // Scenario 228 in docs/test-scenarios.md.
+  describe('scanning a loose item before the list of what can be added has loaded', () => {
+    let loaded: (result: { data?: CaseContent[] }) => void
+    const contents = async () => {
+      const user = userEvent.setup()
+      mocks.candidates = undefined
+      mocks.loadCandidates.mockImplementation(() => new Promise((resolve) => { loaded = resolve }))
+      await toContents(user)
+      const scan = screen.getByLabelText('Scan each item in the case')
+      await user.type(scan, 'P-1{Enter}')
+      await user.type(scan, 'P-2{Enter}')
+      expect(confirm()).toBeEnabled()
+      await user.type(scan, 'P-3{Enter}')
+      return { user, scan }
+    }
+
+    it('waits for the list, then takes the item in', async () => {
+      const { user, scan } = await contents()
+      expect(screen.getByText('Checking P-3…')).toBeInTheDocument()
+      expect(screen.queryByText(/cannot be added to it/)).toBeNull()
+      expect(confirm()).toBeDisabled()
+      await user.type(scan, 'P-3{Enter}')
+      expect(mocks.loadCandidates).toHaveBeenCalledTimes(1)
+      expect(mocks.loadCandidates).toHaveBeenCalledWith({ cancelRefetch: false })
+
+      loaded({ data: [item(103, 'P-3')] })
+
+      expect(await screen.findByText('P-3 was added to the case.')).toBeInTheDocument()
+      expect(screen.queryByText('Checking P-3…')).toBeNull()
+      await user.click(confirm())
+      expect(mocks.setContents.mock.calls[0][0].itemIds).toEqual([101, 102, 103])
+    })
+
+    it('still refuses what cannot go in, once the list says so', async () => {
+      await contents()
+      loaded({ data: [] })
+      expect(await screen.findByText('P-3 is not in this case and cannot be added to it.')).toBeInTheDocument()
+      expect(confirm()).toBeEnabled()
+    })
+
+    it('says the list did not load, rather than refusing the item, and tries again on the next scan', async () => {
+      const { user, scan } = await contents()
+      loaded({ data: undefined })
+      expect(await screen.findByText(/P-3 could not be checked, because the list of items did not load/)).toBeInTheDocument()
+
+      await user.type(scan, 'P-3{Enter}')
+      loaded({ data: [item(103, 'P-3')] })
+      expect(await screen.findByText('P-3 was added to the case.')).toBeInTheDocument()
+    })
+
+    it('does not wait for a list that cannot load with no signal', async () => {
+      const user = userEvent.setup()
+      mocks.candidates = undefined
+      await toContents(user)
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      onTestFinished(() => online.mockRestore())
+      await user.type(screen.getByLabelText('Scan each item in the case'), 'P-3{Enter}')
+      expect(await screen.findByText(/P-3 could not be checked/)).toBeInTheDocument()
+      expect(mocks.loadCandidates).not.toHaveBeenCalled()
+    })
+
+    it('adds nothing to a case whose seal is then said to be unbroken', async () => {
+      const { user } = await contents()
+      await user.click(screen.getByLabelText('The seal on this case has not been broken'))
+      loaded({ data: [item(103, 'P-3')] })
+      await user.click(confirm())
+      expect(mocks.setContents.mock.calls[0][0].itemIds).toEqual([101, 102])
+    })
   })
 
   it('asks before packing fewer than the case holds, and says what stock is left', async () => {

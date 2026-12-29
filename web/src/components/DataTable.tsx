@@ -61,8 +61,8 @@ interface DataTableProps<TData extends RowData> {
   };
 }
 
-/** Shortest grid worth fitting into what is left of the window; with less room than this the page scrolls instead. */
-const SHORTEST = 200;
+/** Shortest grid worth fitting into what is left of the window: its headings, a row or two and the scroll bar. With less room than this the page scrolls instead. */
+const SHORTEST = 120;
 
 /**
  * How tall the grid's box may be so that it ends inside the window. Its sideways scroll bar is at the bottom of the box, so a box that

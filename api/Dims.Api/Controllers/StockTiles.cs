@@ -6,10 +6,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Dims.Api.Controllers;
 
 /// <summary>
-/// One kind of equipment on one Disaster Response. Below is the level its stock is under, or null when there is
-/// enough and the colour is green.
+/// One kind of equipment on one Disaster Response or in one warehouse. Below is the level its stock is under, or null when there is
+/// enough and the colour is green. Issued is null for a warehouse: issued equipment is with a person, not at a location.
 /// </summary>
-public record StockTileDto(int ItemGroupId, string Name, int InStock, int Issued, string Color, int? Below);
+public record StockTileDto(int ItemGroupId, string Name, int InStock, int? Issued, string Color, int? Below);
 
 /// <summary>
 /// The tiles on the Home dashboard and the SitReps screen, one for each item group an Admin has put there. Follows the cloud
@@ -26,8 +26,7 @@ public static class StockTiles
     /// <summary>The tiles of each of these Disaster Responses. The caller has already checked that the user may see them.</summary>
     public static async Task<Dictionary<int, List<StockTileDto>>> ForAsync(IApplicationDbContext db, IReadOnlyCollection<DisasterResponse> drs, bool onSitrep, CancellationToken ct)
     {
-        var groups = await db.ItemGroups.AsNoTracking().Include(g => g.StockLevels)
-            .Where(g => g.IsActive && (onSitrep ? g.ShowOnSitrep : g.ShowOnDashboard)).OrderBy(g => g.Name).ToListAsync(ct);
+        var groups = await GroupsAsync(db, onSitrep, ct);
         var drIds = drs.Select(d => d.Id).ToList();
         var groupIds = groups.Select(g => g.Id).ToList();
         var counts = await db.InventoryItems.AsNoTracking()
@@ -44,7 +43,24 @@ public static class StockTiles
             .ToList());
     }
 
-    private static StockTileDto Tile(ItemGroup group, int inStock, int issued)
+    /// <summary>The dashboard tiles of each of these warehouses: what is in stock there, whichever Disaster Response it last belonged to.</summary>
+    public static async Task<Dictionary<int, List<StockTileDto>>> ForWarehousesAsync(IApplicationDbContext db, IReadOnlyCollection<int> locationIds, CancellationToken ct)
+    {
+        var groups = await GroupsAsync(db, onSitrep: false, ct);
+        var groupIds = groups.Select(g => g.Id).ToList();
+        var counts = await db.InventoryItems.AsNoTracking()
+            .Where(i => i.LocationId != null && locationIds.Contains(i.LocationId.Value) && groupIds.Contains(i.ItemType!.ItemGroupId) && i.IsActive && i.Status == ItemStatus.InStock)
+            .GroupBy(i => new { LocationId = i.LocationId!.Value, i.ItemType!.ItemGroupId })
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => (g.Key.LocationId, g.Key.ItemGroupId), g => g.Count, ct);
+        return locationIds.ToDictionary(id => id, id => groups.Select(g => Tile(g, counts.GetValueOrDefault((id, g.Id)), null)).ToList());
+    }
+
+    private static Task<List<ItemGroup>> GroupsAsync(IApplicationDbContext db, bool onSitrep, CancellationToken ct) =>
+        db.ItemGroups.AsNoTracking().Include(g => g.StockLevels)
+            .Where(g => g.IsActive && (onSitrep ? g.ShowOnSitrep : g.ShowOnDashboard)).OrderBy(g => g.Name).ToListAsync(ct);
+
+    private static StockTileDto Tile(ItemGroup group, int inStock, int? issued)
     {
         var level = (group.StockLevels.Count > 0 ? group.StockLevels : DefaultLevels).Where(l => inStock < l.Below).MinBy(l => l.Below);
         return new StockTileDto(group.Id, group.Name, inStock, issued, level?.Color ?? Ample, level?.Below);

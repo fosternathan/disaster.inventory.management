@@ -223,6 +223,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 208 | An Admin sets which tiles show, their levels and colours, once for every DR; bad levels and other roles are refused | `StockTileTests`, `StockTiles.test.tsx`, `home.spec.ts` |
 | 209 | The dashboard shows every open DR or just one, and refreshes by itself | `Overview.test.tsx`, `home.spec.ts` |
 | 210 | A DR user sees only their own DR's tiles and no SitRep tiles; a closed DR is off the dashboard, and its SitRep tiles show only what it still has | `StockTileTests` |
+| 211 | Each warehouse has the dashboard tiles too, for what is in stock there, seen only by Admin, Full Access and Logistics Fulfillment | `StockTileTests`, `Overview.test.tsx`, `home.spec.ts` |
 | 108 | Barcode labels print for one or many ticked items; a scanner reads back the item number | `code128.test.ts`, `LabelPrintDialog.test.tsx`, `e2e/equipment.spec.ts` |
 | 109 | From All DRs an admin edits, moves, retires and adds items, each in its own DR; a viewer cannot | `equipmentPages.test.tsx` |
 | 110 | An item's history shows its changes and issues with names, for Admin and Logistics Fulfillment | `ItemHistoryTests`, `equipmentPages.test.tsx` |

@@ -11,7 +11,7 @@ public record DrSummaryDto(int Id, string DrNumber, string Name, DisasterRespons
 /// <summary>One item type the dashboard watches, in one Disaster Response.</summary>
 public record TypeStockDto(int ItemTypeId, string Name, string Color, int InStock, int? RestockBelow, bool Restock);
 
-public record WarehouseSummaryDto(int Id, string Name, string City, string State, int InStock, int Cases, int Outbound);
+public record WarehouseSummaryDto(int Id, string Name, string City, string State, int InStock, int Cases, int Outbound, List<StockTileDto>? Tiles = null);
 
 public record OverviewDto(List<DrSummaryDto> DisasterResponses, List<WarehouseSummaryDto> Warehouses);
 
@@ -79,6 +79,7 @@ public class OverviewController(IApplicationDbContext db, IDrAccessScope scope, 
                 db.InventoryItems.Count(i => i.LocationId == l.Id && i.IsActive && i.Status == ItemStatus.InStock && i.ItemType!.IsCase),
                 db.Shipments.Count(s => s.FromLocationId == l.Id && s.ShippedAtUtc != null && s.ReceivedAtUtc == null)))
             .ToListAsync(ct);
-        return new OverviewDto(rows, warehouses);
+        var warehouseTiles = await StockTiles.ForWarehousesAsync(db, warehouses.Select(w => w.Id).ToList(), ct);
+        return new OverviewDto(rows, warehouses.Select(w => w with { Tiles = warehouseTiles[w.Id] }).ToList());
     }
 }

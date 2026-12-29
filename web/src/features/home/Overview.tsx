@@ -17,10 +17,10 @@ import { DashboardTypesDialog } from './DashboardTypesDialog';
 
 interface DrSummary { id: number; drNumber: string; name: string; status: DisasterResponseStatus; items: number; inStock: number; issued: number; onTheWay: number; missing: number; staffOnSite: number; types?: TypeStock[]; tiles?: StockTile[] }
 interface TypeStock { itemTypeId: number; name: string; color: string; inStock: number; restockBelow: number | null; restock: boolean }
-interface WarehouseSummary { id: number; name: string; city: string; state: string; inStock: number; cases: number; outbound: number }
+interface WarehouseSummary { id: number; name: string; city: string; state: string; inStock: number; cases: number; outbound: number; tiles?: StockTile[] }
 export interface OverviewData { disasterResponses: DrSummary[]; warehouses: WarehouseSummary[] }
 
-const cards = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))', gap: 12 } as const;
+const cards = { display: 'flex', flexDirection: 'column', gap: 12 } as const;
 
 /** As many columns as fit, so a wide card is not mostly empty. */
 function Figures({ of }: { of: [string, number][] }) {
@@ -68,7 +68,7 @@ export function Overview() {
         )}
         <LastRefreshed updatedAt={overview.dataUpdatedAt} isRefreshing={overview.isFetching} />
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={cards}>
         {shown.map((d) => (
           <Card key={d.id} role="group" aria-label={`DR ${d.drNumber}`}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -98,6 +98,7 @@ export function Overview() {
           <Card key={w.id} role="group" aria-label={w.name}>
             <Subtitle2>{w.name}</Subtitle2>
             <Text>{[w.city, w.state].filter(Boolean).join(', ')}</Text>
+            <StockTiles tiles={w.tiles ?? []} label={`Equipment tiles of ${w.name}`} />
             <Figures of={[['Items in stock', w.inStock], ['Cases in stock', w.cases], ['Shipments going out', w.outbound]]} />
           </Card>
         ))}

@@ -10,6 +10,8 @@ An Admin sets the tiles under **Settings > Dashboard and SitRep tiles**: which k
 
 API: `GET /api/item-groups`, `PUT /api/item-groups/{id}/tile` (Admin). Scenarios 206 to 210.
 
+Admins, Full Access and Logistics Fulfillment see the same tiles for each warehouse: what is in stock there, against the same levels. Nothing is issued from a shelf, so no issued count is shown.
+
 ## Figures
 
 Under the tiles is a card for every Disaster Response you may see (equipment, in stock, issued, shipments on the way, missing, staff on site) with a button to open its inventory. Admins, Full Access and Logistics Fulfillment also see each warehouse (items and cases in stock, shipments going out).

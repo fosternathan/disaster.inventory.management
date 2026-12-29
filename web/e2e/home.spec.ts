@@ -60,6 +60,9 @@ for (const width of [375, 768, 1280]) {
     const tiles = page.getByRole('list', { name: 'Equipment tiles of DR 466-22' });
     await expect(tiles.getByRole('listitem').filter({ hasText: 'Laptops' })).toContainText('Below 100');
     await expect(page.getByRole('group', { name: 'DR 301-26' })).toHaveCount(0); // closed
+    const shelf = page.getByRole('list', { name: /^Equipment tiles of .*Logistics/ }); // scenario 211
+    await expect(shelf.getByRole('listitem').filter({ hasText: 'Laptops' })).toContainText('Below 100');
+    await expect(shelf).not.toContainText('issued');
     await expect(tiles.getByRole('listitem').filter({ hasText: 'Printers' })).toContainText('Ample');
     await expect(tiles.getByRole('listitem').filter({ hasText: 'Tablets' })).toContainText('Ample');
     await expect(tiles.getByRole('listitem').filter({ hasText: 'Radios' })).toContainText('Out of stock');

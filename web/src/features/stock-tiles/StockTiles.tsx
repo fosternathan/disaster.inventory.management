@@ -38,7 +38,7 @@ export function StockTiles({ tiles, label }: { tiles: StockTile[]; label: string
           </div>
           <div className={styles.lower}>
             <div className={styles.name}>{t.name}</div>
-            <div className={styles.small}>{`${t.issued} issued`}</div>
+            {t.issued !== null && <div className={styles.small}>{`${t.issued} issued`}</div>}
             <div className={styles.small}>{standing(t)}</div>
           </div>
         </li>

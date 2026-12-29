@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Tests;
 
-// Scenarios 206, 207, 208 and 210 in docs/test-scenarios.md.
+// Scenarios 206, 207, 208, 210 and 211 in docs/test-scenarios.md.
 public class StockTileTests
 {
     private static async Task<ApplicationDbContext> SeededAsync()
@@ -61,6 +61,24 @@ public class StockTileTests
         Assert.Equal(("#ffb900", (int?)stock + 1), ((await LaptopsAsync()).Color, (await LaptopsAsync()).Below));
         await groups.SetTile(id, new ItemGroupTileDto(true, true, [new(stock, "#D13438")]), default);
         Assert.Equal(StockTiles.Ample, (await LaptopsAsync()).Color);
+    }
+
+    [Fact]
+    public async Task Scenario_211_a_warehouse_has_the_dashboard_tiles_for_what_is_on_its_shelves()
+    {
+        var db = await SeededAsync();
+        var admin = new TestCurrentUser(AppRole.Admin);
+
+        var overview = (await new OverviewController(db, new DrAccessScope(db, admin), admin).Get(default)).Value!;
+
+        var warehouse = Assert.Single(overview.Warehouses);
+        Assert.Equal(overview.DisasterResponses[0].Tiles!.Select(t => t.Name), warehouse.Tiles!.Select(t => t.Name));
+        foreach (var tile in warehouse.Tiles!)
+            Assert.Equal((await db.InventoryItems.CountAsync(i => i.LocationId == warehouse.Id && i.ItemType!.ItemGroupId == tile.ItemGroupId
+                && i.IsActive && i.Status == ItemStatus.InStock), (int?)null), (tile.InStock, tile.Issued));
+        // The sample cases LFC-C01 and LFC-C02: laptops under both levels, hot spots with no levels.
+        Assert.Equal((3, "#d13438"), (warehouse.Tiles!.Single(t => t.Name == "Laptops").InStock, warehouse.Tiles!.Single(t => t.Name == "Laptops").Color));
+        Assert.Equal((5, StockTiles.Ample), (warehouse.Tiles!.Single(t => t.Name == "Hotspots").InStock, warehouse.Tiles!.Single(t => t.Name == "Hotspots").Color));
     }
 
     [Fact]

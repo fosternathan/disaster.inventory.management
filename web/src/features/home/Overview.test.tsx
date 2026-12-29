@@ -22,12 +22,14 @@ describe('Overview', () => {
   it('shows each Disaster Response and warehouse, and opens a DR', async () => {
     mocks.get.mockResolvedValue({ data: {
       disasterResponses: [{ id: 7, drNumber: '466-22', name: 'Tornado', status: 'Open', items: 12, inStock: 9, issued: 3, onTheWay: 1, missing: 0, staffOnSite: 5, types: [{ itemTypeId: 3, name: 'Laptop', color: '#0f6cbd', inStock: 2, restockBelow: 5, restock: true }] }],
-      warehouses: [{ id: 2, name: 'Fulfillment Center', city: 'Austin', state: 'TX', inStock: 40, cases: 6, outbound: 1 }],
+      warehouses: [{ id: 2, name: 'Fulfillment Center', city: 'Austin', state: 'TX', inStock: 40, cases: 6, outbound: 1, tiles: [{ itemGroupId: 1, name: 'Laptops', inStock: 40, issued: null, color: '#107c10', below: null }] }],
     } })
     render(<QueryClientProvider client={new QueryClient()}><FluentProvider theme={webLightTheme}><MemoryRouter><Overview /></MemoryRouter></FluentProvider></QueryClientProvider>)
 
     expect(await screen.findByRole('group', { name: 'DR 466-22' })).toHaveTextContent('Equipment12')
     expect(screen.getByRole('group', { name: 'Fulfillment Center' })).toHaveTextContent('Items in stock40')
+    // Scenario 211: a warehouse has tiles too, with nothing about issued.
+    expect(screen.getByRole('list', { name: 'Equipment tiles of Fulfillment Center' })).toHaveTextContent(/^40in stockLaptopsAmple$/)
     fireEvent.click(screen.getByRole('button', { name: 'Open the inventory of DR 466-22' }))
     expect(mocks.select).toHaveBeenCalledWith(7)
     // Scenario 185: watched types show with a restock warning, and an Admin sets their colour and level.

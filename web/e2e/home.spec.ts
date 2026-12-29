@@ -79,7 +79,7 @@ test('the dashboard flags low stock of a watched type', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Item colors and restock levels' })).toBeVisible();
 });
 
-// Scenarios 206 to 209: tiles by kind of equipment, their settings, and the filter by Disaster Response.
+// Scenarios 206 to 209 and 217: tiles by kind of equipment, their settings, and the filter by Disaster Response.
 for (const width of [375, 768, 1280]) {
   test(`the dashboard and SitRep tiles fit ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -94,6 +94,9 @@ for (const width of [375, 768, 1280]) {
     await expect(tiles.getByRole('listitem').filter({ hasText: 'Printers' })).toContainText('Ample');
     await expect(tiles.getByRole('listitem').filter({ hasText: 'Tablets' })).toContainText('Ample');
     await expect(tiles.getByRole('listitem').filter({ hasText: 'Radios' })).toContainText('Out of stock');
+    await expect(shelf.getByRole('listitem').filter({ hasText: 'Radios' })).toContainText('1'); // scenario 217: it went back there
+    await expect(shelf.getByRole('listitem').filter({ hasText: 'Satellites' })).toHaveCount(1);
+    await expect(tiles.getByRole('listitem').filter({ hasText: 'Satellites' })).toHaveCount(0); // never on this DR
     await expect(tiles.getByRole('listitem').filter({ hasText: 'GPS' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/tiles-home-${width}.png` });

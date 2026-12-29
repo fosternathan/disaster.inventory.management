@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Dims.Application.Abstractions;
 using Dims.Domain.Entities;
 using Dims.Domain.Enums;
@@ -23,6 +24,41 @@ public static class StockTiles
     /// <summary>A kind with no levels is short only when a Disaster Response has none in stock.</summary>
     private static readonly List<ItemGroupStockLevel> DefaultLevels = [new() { Below = 1, Color = "#d13438" }];
 
+    /// <summary>
+    /// Equipment that is on its Disaster Response: in stock at one of its locations, or issued. What was sent back keeps its old
+    /// Disaster Response after the warehouse receives it, until it ships again, and is the warehouse's stock until then.
+    /// </summary>
+    public static readonly Expression<Func<InventoryItem, bool>> OnDr = i => i.IsActive && !i.NationalControl
+        && (i.Status == ItemStatus.Issued || (i.Status == ItemStatus.InStock && (i.Location == null || !i.Location.IsLogisticsCenter)));
+
+    /// <summary>
+    /// The item types each of these Disaster Responses has, or once had: recorded there, issued there or sent from there. Something
+    /// still on its way does not count.
+    /// </summary>
+    public static async Task<HashSet<(int DrId, int ItemTypeId)>> EverHeldAsync(IApplicationDbContext db, IReadOnlyCollection<int> drIds, CancellationToken ct)
+    {
+        var recorded = await db.InventoryItems.AsNoTracking().Where(i => drIds.Contains(i.DisasterResponseId) && i.Status != ItemStatus.InTransit)
+            .Select(i => new { DrId = i.DisasterResponseId, i.ItemTypeId }).Distinct().ToListAsync(ct);
+        // Equipment sent on, or taken back by the warehouse and sent to another Disaster Response, is recorded there now.
+        var issued = await db.IssueRecords.AsNoTracking().Where(r => drIds.Contains(r.DisasterResponseId))
+            .Select(r => new { DrId = r.DisasterResponseId, r.Item!.ItemTypeId }).Distinct().ToListAsync(ct);
+        var sent = db.ShipmentCases.AsNoTracking().Where(c => c.IsShipped && c.Shipment!.FromLocation!.DisasterResponseId != null
+            && drIds.Contains(c.Shipment.FromDisasterResponseId ?? c.Shipment.DisasterResponseId));
+        var cases = await sent.Select(c => new { DrId = c.Shipment!.FromDisasterResponseId ?? c.Shipment.DisasterResponseId, c.CaseItem!.ItemTypeId }).Distinct().ToListAsync(ct);
+        var packed = await sent.SelectMany(c => c.Items, (c, l) => new { DrId = c.Shipment!.FromDisasterResponseId ?? c.Shipment.DisasterResponseId, l.Item!.ItemTypeId }).Distinct().ToListAsync(ct);
+        return recorded.Concat(issued).Concat(cases).Concat(packed).Select(x => (x.DrId, x.ItemTypeId)).ToHashSet();
+    }
+
+    /// <summary>The dashboard tiles of each of these Disaster Responses: only the kinds it has or once had, so one it never had is not shown as out.</summary>
+    public static async Task<Dictionary<int, List<StockTileDto>>> ForDashboardAsync(
+        IApplicationDbContext db, IReadOnlyCollection<DisasterResponse> drs, IReadOnlySet<(int DrId, int ItemTypeId)> everHeld, CancellationToken ct)
+    {
+        var typeIds = everHeld.Select(h => h.ItemTypeId).Distinct().ToList();
+        var groupOf = await db.ItemTypes.AsNoTracking().Where(t => typeIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.ItemGroupId, ct);
+        var held = everHeld.Select(h => (h.DrId, GroupId: groupOf[h.ItemTypeId])).ToHashSet();
+        return (await ForAsync(db, drs, onSitrep: false, ct)).ToDictionary(d => d.Key, d => d.Value.Where(t => held.Contains((d.Key, t.ItemGroupId))).ToList());
+    }
+
     /// <summary>The tiles of each of these Disaster Responses. The caller has already checked that the user may see them.</summary>
     public static async Task<Dictionary<int, List<StockTileDto>>> ForAsync(IApplicationDbContext db, IReadOnlyCollection<DisasterResponse> drs, bool onSitrep, CancellationToken ct)
     {
@@ -30,8 +66,7 @@ public static class StockTiles
         var drIds = drs.Select(d => d.Id).ToList();
         var groupIds = groups.Select(g => g.Id).ToList();
         var counts = await db.InventoryItems.AsNoTracking()
-            .Where(i => drIds.Contains(i.DisasterResponseId) && groupIds.Contains(i.ItemType!.ItemGroupId) && i.IsActive && !i.NationalControl
-                && (i.Status == ItemStatus.InStock || i.Status == ItemStatus.Issued))
+            .Where(OnDr).Where(i => drIds.Contains(i.DisasterResponseId) && groupIds.Contains(i.ItemType!.ItemGroupId))
             .GroupBy(i => new { i.DisasterResponseId, i.ItemType!.ItemGroupId, i.Status })
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => (g.Key.DisasterResponseId, g.Key.ItemGroupId, g.Key.Status), g => g.Count, ct);

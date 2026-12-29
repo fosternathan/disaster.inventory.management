@@ -95,6 +95,9 @@ public static class SeedScenarios
     public const string WarehouseLaptopCase = "LFC-C01";
     public const string WarehouseHotspotCase = "LFC-C02";
 
+    // A radio that came back from the tornado DR and is on the shelf at the LFC, so that DR has run out of radios
+    public const string ReturnedToWarehouseRadio = "RAD-0001";
+
     // 10. Staff
     public const string DepartedStaffEmail = "jordan.ellis@example.org";
 }

@@ -32,6 +32,20 @@ public class SqlServerTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task The_dashboard_queries_run_on_the_server()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await DatabaseSeeder.SeedAsync(db);
+        var admin = new TestCurrentUser(AppRole.Admin);
+
+        var overview = (await new OverviewController(db, new Dims.Infrastructure.Services.DrAccessScope(db, admin), admin).Get(default)).Value!;
+
+        var tornado = overview.DisasterResponses.Single(d => d.DrNumber == SeedScenarios.TornadoDr);
+        Assert.Equal(0, tornado.Tiles!.Single(t => t.Name == "Radios").InStock);
+        Assert.DoesNotContain(tornado.Tiles!, t => t.Name == "Satellites");
+    }
+
+    [Fact]
     public async Task A_row_version_is_generated_and_changes_on_every_save()
     {
         await using var db = await sql.CreateDatabaseAsync();

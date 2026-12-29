@@ -17,6 +17,34 @@ test('the home dashboard lists DRs and warehouses, and locations are a tree', as
   await expect(page.getByRole('button', { name: /Hide the locations in DR 466-22/ })).toBeVisible();
 });
 
+// Scenario 212
+for (const width of [375, 768, 1280]) {
+  test(`a DR user sees their DR's name in the header and nothing to choose at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await actAs(page, 'DrUser');
+    await page.goto('/');
+    await expect(page.getByRole('group', { name: 'DR 466-22' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Disaster Response', exact: true })).toContainText('466-22');
+    await expect(page.getByRole('combobox')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: /^DR / })).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const account = (await page.getByRole('button', { name: /^Account menu/ }).boundingBox())!;
+    expect(account.x + account.width).toBeLessThanOrEqual(width); // the name does not push it off the screen
+    await page.screenshot({ path: `test-results/dr-user-home-${width}.png` });
+  });
+}
+
+test('an Admin acting as a DR user is held to the DR they last chose', async ({ page }) => {
+  await actAs(page, 'Admin');
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Disaster Response' }).click();
+  await page.getByRole('option', { name: /512-27/ }).click();
+  await page.getByRole('button', { name: /^Account menu/ }).click();
+  await page.getByRole('menuitemradio', { name: 'DR User' }).click();
+  await expect(page.getByRole('group', { name: 'Disaster Response', exact: true })).toContainText('512-27');
+  await expect(page.getByRole('group', { name: /^DR / })).toHaveCount(1);
+});
+
 test('a DR user has no warehouses on the dashboard', async ({ request }) => {
   const overview = (await (await api(request, 'DrUser').get('/overview')).json()) as { warehouses: unknown[] };
   expect(overview.warehouses).toEqual([]);

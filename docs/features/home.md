@@ -1,6 +1,6 @@
 # Home dashboard
 
-Home shows every open Disaster Response you may see, or just the one picked under **Show** (remembered for you). It refreshes every 30 seconds.
+Home shows every open Disaster Response you may see, or just the one picked under **Show** (remembered for you). A DR user sees only the DR named in the header, with nothing to pick. It refreshes every 30 seconds.
 
 ## Tiles
 

@@ -49,11 +49,11 @@ function equipmentRoutes(vendorReturns: boolean) {
 }
 
 export function AppRoutes() {
-  const { user } = useAuth();
+  const { user, canSwitchRole } = useAuth();
   // A scoped user reaches the equipment screens only; every other route (and the administration data) is closed to them.
   if (isEquipmentOnlyRole(user.role)) {
     return (
-      <CurrentDrProvider canViewAll={user.role === 'Logistics'}>
+      <CurrentDrProvider canViewAll={user.role === 'Logistics'} onlyCurrent={user.role === 'DrUser' && canSwitchRole}>
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<HomePage />} />

@@ -4,14 +4,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), select: vi.fn(), save: vi.fn() }))
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ isAdmin: true }) }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), select: vi.fn(), save: vi.fn(), role: 'Admin', current: null as unknown }))
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ isAdmin: mocks.role === 'Admin', user: { role: mocks.role } }) }))
 vi.mock('../equipment/equipment.api', () => ({
   useItemTypes: () => ({ data: [{ id: 3, name: 'Laptop', dashboardColor: '#0f6cbd', restockBelow: 5 }] }),
   useSetItemTypeDashboard: () => ({ mutate: mocks.save, reset: vi.fn() }),
 }))
 vi.mock('../../api/client', () => ({ apiClient: { get: mocks.get } }))
-vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ select: mocks.select }) }))
+vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ select: mocks.select, current: mocks.current }) }))
 
 import { Overview } from './Overview'
 
@@ -45,6 +45,25 @@ describe('Overview', () => {
     mocks.get.mockReset().mockResolvedValue({ data: { disasterResponses: [], warehouses: [] } })
     render(<QueryClientProvider client={new QueryClient()}><FluentProvider theme={webLightTheme}><MemoryRouter><Overview /></MemoryRouter></FluentProvider></QueryClientProvider>)
     expect(await screen.findByText('No Disaster Response is open.')).toBeInTheDocument()
+  })
+
+  // Scenario 212
+  it("shows a DR user the DR in the header only, with nothing to pick", async () => {
+    const dr = { status: 'Open', items: 1, inStock: 1, issued: 0, onTheWay: 0, missing: 0, staffOnSite: 0, types: [], tiles: [] }
+    mocks.role = 'DrUser'
+    mocks.get.mockReset().mockResolvedValue({ data: { warehouses: [], disasterResponses: [{ ...dr, id: 7, drNumber: '466-22', name: 'Tornado' }, { ...dr, id: 8, drNumber: '512-26', name: 'Wildfire' }] } })
+    const show = () => render(<QueryClientProvider client={new QueryClient()}><FluentProvider theme={webLightTheme}><MemoryRouter><Overview /></MemoryRouter></FluentProvider></QueryClientProvider>)
+    mocks.current = { id: 8 }
+    show()
+    expect(await screen.findByRole('group', { name: 'DR 512-26' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'DR 466-22' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Show' })).not.toBeInTheDocument()
+    cleanup()
+    mocks.current = { id: 9 } // a closed one is not on the dashboard
+    show()
+    expect(await screen.findByText('Your Disaster Response is closed.')).toBeInTheDocument()
+    mocks.role = 'Admin'
+    mocks.current = null
   })
 
   // Scenarios 206 and 209 in docs/test-scenarios.md.

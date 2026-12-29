@@ -140,6 +140,24 @@ const useStyles = makeStyles({
       gap: '6px',
     },
   },
+  // The DR of a user who has only one, in place of the box to choose it.
+  drName: {
+    color: tokens.colorNeutralForegroundOnBrand,
+    fontWeight: tokens.fontWeightSemibold,
+    maxWidth: '360px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    '@media (max-width: 600px)': {
+      maxWidth: '110px',
+      whiteSpace: 'normal',
+      display: '-webkit-box',
+      WebkitLineClamp: '2',
+      WebkitBoxOrient: 'vertical',
+      fontSize: tokens.fontSizeBase200,
+      lineHeight: tokens.lineHeightBase200,
+    },
+  },
   avatarButton: {
     padding: 0,
     minWidth: 0,
@@ -433,6 +451,9 @@ export function AppShell() {
                 </Option>
               ))}
             </Dropdown>
+          )}
+          {currentDr?.current && currentDr.options.length === 1 && !currentDr.canViewAll && (
+            <span role="group" aria-label="Disaster Response" className={styles.drName} title={drLabel(currentDr.current)}>{drLabel(currentDr.current)}</span>
           )}
           <NotificationsBell />
           <Menu

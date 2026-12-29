@@ -12,6 +12,7 @@ import {
   Input,
   MessageBar,
   MessageBarBody,
+  Option,
   Spinner,
   Switch,
   Text,
@@ -21,14 +22,18 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useQueryClient } from '@tanstack/react-query';
 import { AddRegular, DeleteRegular, EditRegular } from '@fluentui/react-icons';
 import { DataTable } from '../../components/DataTable';
+import { Dropdown } from '../../components/Dropdown';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { getErrorMessage } from '../../api/errors';
+import { roleLabel } from './users.api';
 import { holds, PERMISSIONS, withPermission, useCreateRole, useDeleteRole, useRoleScreens, useRoles, useUpdateRole, type AppRoleDef, type RoleAccess, type SaveRole, type ScreenDef } from './roles.api';
 
 interface RoleDialogProps {
   /** null = adding a role. */
   editing: AppRoleDef | null;
   screens: ScreenDef[];
+  /** The built-in roles an added role can work like. */
+  bases: AppRoleDef[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   isSubmitting: boolean;
@@ -37,15 +42,18 @@ interface RoleDialogProps {
 }
 
 /** Name, description and what the role may do on each screen. The Administrator role is shown read-only. */
-export function RoleDialog({ editing, screens, open, onOpenChange, isSubmitting, errorMessage, onSave }: RoleDialogProps) {
+export function RoleDialog({ editing, screens, bases, open, onOpenChange, isSubmitting, errorMessage, onSave }: RoleDialogProps) {
   const protectedRole = !!editing?.isProtected;
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
-  const [access, setAccess] = useState<RoleAccess>(() => editing?.access ?? Object.fromEntries(screens.map((s) => [s.key, 'None'])));
+  const [access, setAccess] = useState<RoleAccess>(() => editing?.access ?? bases.find((b) => b.name === 'Viewer')?.access ?? Object.fromEntries(screens.map((s) => [s.key, 'None'])));
+  const [worksLike, setWorksLike] = useState(editing?.worksLike ?? 'Viewer');
+  // A built-in role is its own; what an added one is limited to follows the one it works like.
+  const base = editing?.isBuiltIn ? editing.name : worksLike;
   const [warehouseAccess, setWarehouseAccess] = useState(editing?.warehouseAccess ?? false);
   const [drOnly, setDrOnly] = useState(editing?.drOnly ?? false);
   // The DR user is DR only by definition, and Logistics Fulfillment works every DR.
-  const drOnlySwitchable = !protectedRole && editing?.name !== 'DrUser' && editing?.name !== 'Logistics';
+  const drOnlySwitchable = !protectedRole && base !== 'DrUser' && base !== 'Logistics';
   const warehouseSwitchable = editing?.name === 'Logistics';
   // A built-in role keeps its name.
   const nameLocked = !!editing?.isBuiltIn;
@@ -73,9 +81,26 @@ export function RoleDialog({ editing, screens, open, onOpenChange, isSubmitting,
             <Field label="Description">
               <Input value={description} disabled={protectedRole} maxLength={500} onChange={(_, d) => setDescription(d.value)} />
             </Field>
-            {editing?.name !== 'Logistics' && !protectedRole && (
-              <Field hint={editing?.name === 'DrUser' ? 'The DR User role is always limited to its own Disaster Responses.' : 'They see only the Disaster Responses they are on, and no warehouses or outside places. Put people on a DR from its Users tab; someone on none sees nothing.'}>
-                <Switch label="DR only" checked={drOnly} disabled={!drOnlySwitchable} onChange={(_, d) => setDrOnly(d.checked)} />
+            {!nameLocked && (
+              <Field label="Works like" hint="Sets the most this role can do. The ticks below take away from it.">
+                <Dropdown
+                  value={roleLabel(worksLike)}
+                  selectedOptions={[worksLike]}
+                  onOptionSelect={(_, d) => {
+                    if (!d.optionValue) return;
+                    setWorksLike(d.optionValue);
+                    // A new role starts with that role's ticks; one being changed keeps its own.
+                    const start = bases.find((b) => b.name === d.optionValue);
+                    if (!editing && start) setAccess(start.access);
+                  }}
+                >
+                  {bases.map((b) => <Option key={b.name} value={b.name}>{roleLabel(b.name)}</Option>)}
+                </Dropdown>
+              </Field>
+            )}
+            {base !== 'Logistics' && !protectedRole && (
+              <Field hint={base === 'DrUser' ? 'The DR User role is always limited to its own Disaster Responses.' : 'They see only the Disaster Responses they are on, and no warehouses or outside places. Put people on a DR from its Users tab; someone on none sees nothing.'}>
+                <Switch label="DR only" checked={drOnly || base === 'DrUser'} disabled={!drOnlySwitchable} onChange={(_, d) => setDrOnly(d.checked)} />
               </Field>
             )}
             {editing && drOnlySwitchable && drOnly && !editing.drOnly && editing.peopleCount > 0 && (
@@ -125,7 +150,7 @@ export function RoleDialog({ editing, screens, open, onOpenChange, isSubmitting,
               <Button
                 appearance="primary"
                 disabled={!canSave}
-                onClick={() => onSave({ name: name.trim(), description: description.trim(), access, ...(warehouseSwitchable && { warehouseAccess }), ...(drOnlySwitchable && { drOnly }) })}
+                onClick={() => onSave({ name: name.trim(), description: description.trim(), access, ...(warehouseSwitchable && { warehouseAccess }), ...(drOnlySwitchable && { drOnly }), ...(!nameLocked && { worksLike }) })}
               >
                 {editing ? 'Save' : 'Add Role'}
               </Button>
@@ -190,7 +215,7 @@ export function RolesManager() {
       },
     },
     { accessorKey: 'name', header: 'Role', size: 180 },
-    { id: 'type', accessorFn: (r) => (r.isProtected ? 'Protected' : r.isBuiltIn ? 'Built-in' : 'Added'), header: 'Type', size: 110 },
+    { id: 'type', accessorFn: (r) => (r.isProtected ? 'Protected' : r.isBuiltIn ? 'Built-in' : r.worksLike ? `Added, like ${roleLabel(r.worksLike)}` : 'Added'), header: 'Type', size: 200 },
     { accessorKey: 'peopleCount', header: 'People', size: 90 },
     { id: 'reach', accessorFn: (r) => (r.drOnly ? 'Their DRs only' : 'Every DR'), header: 'Disaster Responses', size: 160 },
     { accessorKey: 'description', header: 'Description', size: 360 },
@@ -228,6 +253,7 @@ export function RolesManager() {
     }
   };
 
+  const bases = (roles.data ?? []).filter((r) => r.isBuiltIn && !r.isProtected);
   const busy = createRole.isPending || updateRole.isPending;
 
   return (
@@ -261,10 +287,10 @@ export function RolesManager() {
       )}
 
       {adding && screens.data && (
-        <RoleDialog editing={null} screens={screens.data} open onOpenChange={(open) => !open && setAdding(false)} isSubmitting={busy} errorMessage={actionError} onSave={(dto) => save(dto, null)} />
+        <RoleDialog editing={null} screens={screens.data} bases={bases} open onOpenChange={(open) => !open && setAdding(false)} isSubmitting={busy} errorMessage={actionError} onSave={(dto) => save(dto, null)} />
       )}
       {editing && screens.data && (
-        <RoleDialog editing={editing} screens={screens.data} open onOpenChange={(open) => !open && setEditing(null)} isSubmitting={busy} errorMessage={actionError} onSave={(dto) => save(dto, editing)} />
+        <RoleDialog editing={editing} screens={screens.data} bases={bases} open onOpenChange={(open) => !open && setEditing(null)} isSubmitting={busy} errorMessage={actionError} onSave={(dto) => save(dto, editing)} />
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 using Dims.Domain.Entities;
+using Dims.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Infrastructure.Persistence;
@@ -54,7 +55,7 @@ public static class RoleSeeder
         var added = 0;
         foreach (var (name, description, access) in BuiltInDefinitions().Where(d => !existing.Contains(d.Name)))
         {
-            var role = new RoleDefinition { Name = name, Description = description, IsBuiltIn = true, WarehouseAccess = name is BuiltInRoles.Admin or BuiltInRoles.Logistics, DrOnly = name == BuiltInRoles.DrUser };
+            var role = new RoleDefinition { Name = name, Description = description, IsBuiltIn = true, WarehouseAccess = name is BuiltInRoles.Admin or BuiltInRoles.Logistics, DrOnly = name == BuiltInRoles.DrUser, WorksLike = Enum.Parse<AppRole>(name) };
             foreach (var screen in Screens.All)
                 role.ScreenAccess.Add(new RoleScreenAccess
                 {

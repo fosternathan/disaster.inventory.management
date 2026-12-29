@@ -15,6 +15,8 @@ export interface AuthUser {
   /** The Microsoft profile photo (object URL), when the account has one. */
   photoUrl?: string;
   role: Role;
+  /** The role's own name, when it is an added role; `role` is then the built-in one it works like. */
+  roleName?: string;
   /** The role reaches only the DRs the person is on: always the DR user, and any role an Admin has made DR only. */
   drOnly?: boolean;
 }
@@ -47,6 +49,7 @@ interface MeResponse {
   actualRole: Role;
   /** The names of the DR-only roles, all of them, because an Admin can act as another role. */
   drOnlyRoles?: string[];
+  roleName?: string;
 }
 
 const NO_ACCESS = 'Your account does not have access to the Disaster Inventory Management System. Ask an administrator to add you on the Users page.';
@@ -76,6 +79,7 @@ async function loadMe(mode: Mode, displayName?: string): Promise<AuthState> {
         displayName: data.displayName || displayName || data.userName,
         email: data.userName,
         role: data.role,
+        roleName: data.roleName,
         photoUrl: mode === 'entra' ? (await getProfilePhotoUrl()) ?? undefined : undefined,
       },
       actualRole: data.actualRole,
@@ -153,8 +157,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setState({ status: 'signedOut' });
     };
-    const drOnly = role === 'DrUser' || (role !== 'Admin' && state.drOnlyRoles.includes(role));
-    return valueFor({ ...state.user, role, drOnly }, setRole, { isEntra: mode === 'entra', canSwitchRole, signOut: () => void signOut() });
+    const roleName = canSwitchRole ? role : state.user.roleName ?? role;
+    const drOnly = role === 'DrUser' || (role !== 'Admin' && state.drOnlyRoles.includes(roleName));
+    return valueFor({ ...state.user, role, roleName, drOnly }, setRole, { isEntra: mode === 'entra', canSwitchRole, signOut: () => void signOut() });
   }, [state, override]);
 
   if (state.status === 'loading') return <p style={{ padding: 24 }}>Signing in...</p>;

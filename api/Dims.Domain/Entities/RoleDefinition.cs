@@ -1,4 +1,5 @@
 using Dims.Domain.Common;
+using Dims.Domain.Enums;
 
 namespace Dims.Domain.Entities;
 
@@ -27,6 +28,12 @@ public class RoleDefinition : AuditableEntity
     /// Logistics Fulfillment, whose work is every Disaster Response; an administrator switches it for the others.
     /// </summary>
     public bool DrOnly { get; set; }
+
+    /// <summary>
+    /// The built-in role an added role starts from. It sets what the role can do at most, which <see cref="ScreenAccess"/> then takes away
+    /// from. Never Administrator. A built-in role works like itself.
+    /// </summary>
+    public AppRole WorksLike { get; set; } = AppRole.Viewer;
 
     public List<RoleScreenAccess> ScreenAccess { get; set; } = [];
 }

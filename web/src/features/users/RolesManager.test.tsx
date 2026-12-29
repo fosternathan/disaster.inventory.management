@@ -137,6 +137,26 @@ describe('RolesManager', () => {
     expect(within(await screen.findByRole('dialog')).queryByRole('switch', { name: /Warehouse/ })).not.toBeInTheDocument()
   })
 
+  // Scenario 216
+  it('starts a new role from the built-in role it works like', async () => {
+    const user = userEvent.setup()
+    mocks.roles = [ADMIN, VIEWER, { ...VIEWER, id: 4, name: 'FullAccess', access: { contracts: 'View,Add,Edit,Delete', settings: 'None' } }]
+    renderManager()
+
+    await user.click(screen.getByRole('button', { name: 'Add Role' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Site Lead')
+    expect(within(dialog).getByRole('checkbox', { name: 'Edit on Contracts' })).not.toBeChecked()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Works like' }))
+    expect(screen.queryByRole('option', { name: 'Administrator' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: 'Full Access' }))
+    expect(within(dialog).getByRole('checkbox', { name: 'Edit on Contracts' })).toBeChecked()
+    await user.click(within(dialog).getByRole('switch', { name: 'DR only' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add Role' }))
+
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Site Lead', worksLike: 'FullAccess', drOnly: true }), expect.anything())
+  })
+
   // Scenario 214
   it('makes a role DR only, warning when people hold it', async () => {
     const user = userEvent.setup()

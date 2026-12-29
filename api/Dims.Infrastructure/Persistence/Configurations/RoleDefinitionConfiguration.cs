@@ -12,6 +12,7 @@ public class RoleDefinitionConfiguration : IEntityTypeConfiguration<RoleDefiniti
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Name).HasMaxLength(50).IsRequired();
         builder.HasIndex(r => r.Name).IsUnique();
+        builder.Property(r => r.WorksLike).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(r => r.Description).HasMaxLength(500).IsRequired();
         builder.Property(r => r.CreatedBy).HasMaxLength(256);
         builder.Property(r => r.ModifiedBy).HasMaxLength(256);

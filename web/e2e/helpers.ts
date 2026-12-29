@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
-export type Role = 'Admin' | 'FullAccess' | 'Viewer' | 'DrUser' | 'Logistics';
+export type Role = 'Admin' | 'FullAccess' | 'Viewer' | 'DrUser' | 'Logistics' | 'DR Reporter';
 
 export const API_URL = process.env.E2E_API_URL ?? 'https://localhost:7233/api';
 
@@ -14,6 +14,7 @@ export const ROLE_EMAILS: Record<Role, string> = {
   Viewer: 'viewer@example.org',
   DrUser: 'dr.user@example.org',
   Logistics: 'logistics@example.org',
+  'DR Reporter': 'dr.reporter@example.org', // an added role
 };
 
 const SESSION_KEY = 'dims.session';

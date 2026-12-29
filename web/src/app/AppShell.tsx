@@ -65,7 +65,7 @@ import { usePreferences } from './PreferencesContext';
 import { BrandMark } from './BrandMark';
 import { GridRefreshIndicator } from './GridRefreshIndicator';
 import { useTestDataActions } from '../features/settings/testData.api';
-import { ROLE_LABELS } from '../features/users/users.api';
+import { roleLabel, ROLE_LABELS } from '../features/users/users.api';
 import { useCurrentDr } from '../features/disaster-responses/CurrentDrContext';
 import { Dropdown } from '../components/Dropdown';
 
@@ -483,7 +483,7 @@ export function AppShell() {
                   <Body1Strong>{user.displayName}</Body1Strong>
                   {user.email && <Caption1>{user.email}</Caption1>}
                   <Caption1>
-                    {ROLE_LABELS[user.role]} · {isEntra ? 'Microsoft account' : 'Email sign-in'}
+                    {roleLabel(user.roleName ?? user.role)} · {isEntra ? 'Microsoft account' : 'Email sign-in'}
                   </Caption1>
                 </div>
                 <MenuDivider />

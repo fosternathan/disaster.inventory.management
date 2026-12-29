@@ -10,6 +10,8 @@ public interface ICurrentUserService
 {
     string UserName { get; }
     AppRole Role { get; }
+    /// <summary>The name of the role: an added role's own name, where <see cref="Role"/> is the built-in one it works like.</summary>
+    string RoleName => Role.ToString();
     bool IsAdmin => Role == AppRole.Admin;
     bool CanEdit => Role is AppRole.Admin or AppRole.FullAccess;
     /// <summary>May change equipment records: the editors, a DR user within the DRs they are assigned to, and Logistics Fulfillment staff.</summary>

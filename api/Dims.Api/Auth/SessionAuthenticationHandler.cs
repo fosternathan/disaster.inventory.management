@@ -35,7 +35,7 @@ public sealed class SessionAuthenticationHandler(
 
         var hash = EmailSignInService.HashToken(token);
         var now = DateTime.UtcNow;
-        var session = await db.UserSessions.AsNoTracking().Include(s => s.AppUser)
+        var session = await db.UserSessions.AsNoTracking().Include(s => s.AppUser).ThenInclude(u => u.AddedRole)
             .FirstOrDefaultAsync(s => s.TokenHash == hash && s.RevokedAtUtc == null && s.ExpiresAtUtc > now, Context.RequestAborted);
         // A user switched to Microsoft-only loses their email sessions at once, like a deactivated user.
         if (session is null || !session.AppUser.IsActive || !session.AppUser.AllowsEmailSignIn) return AuthenticateResult.Fail("The session is no longer valid.");
@@ -46,9 +46,8 @@ public sealed class SessionAuthenticationHandler(
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim("name", user.DisplayName),
             new Claim("preferred_username", user.Email),
-            new Claim(EntraAuth.AppRoleClaim, user.Role.ToString()),
         ], SchemeName);
-        await EntraAuth.AddDrOnlyRolesAsync(identity, db, Context.RequestAborted);
+        await EntraAuth.AddRoleClaimsAsync(identity, user, db, Context.RequestAborted);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 }

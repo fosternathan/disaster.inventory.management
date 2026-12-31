@@ -32,6 +32,10 @@ Loading the sample data resets the tile settings: laptops have two levels (200 a
 
 It also puts every item type back in the catalog's category, brings back removed built-in categories, and adds two that an Admin might have made: **Projectors**, with the item type `PROJ` moved into it from Misc, and **Drones**, still empty. Those two come last; the others are in order of name.
 
+## Situation reports
+
+The tornado DR has three: the oldest has only its text and no saved figures, as reports filed before the other parts have; the other two have every kind of part and their own made-up equipment numbers (41 and 40 laptops), different from what the DR has now, to show that an old report does not change. Morgan Lee arrives in 3 days and Blake Nguyen leaves in 5.
+
 ## An item with a past
 
 `E547-0004`, a laptop on the tornado DR, was on the flood DR first (a loose hinge was typed while packing, then cleared), went back to the Logistics Fulfillment Center, and came to the tornado DR, where it was issued, returned and had its battery replaced (the note says so). `SeedPastAsync` writes that past into the audit log, which its histories are read from.

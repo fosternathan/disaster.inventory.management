@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Dims.Application.Dtos;
 using Dims.Domain.Entities;
 using Dims.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -395,6 +396,10 @@ public static class ScenarioSeeder
         // The sample DR user is on the staff as well: adding a user to a DR adds staff.
         foreach (var user in c.Dr.Users) c.Person("Dana", "Reyes", "Manager", email: user.UserEmail);
         c.Person("Jordan", "Ellis", "ServiceAssociate", active: false, email: SeedScenarios.DepartedStaffEmail);
+        // Coming and going soon, for the SitRep: one flies in, one goes home.
+        var today = DateOnly.FromDateTime(c.Now);
+        c.Person("Morgan", "Lee", "Supervisor", "MassCare").ArrivedOn = today.AddDays(3);
+        blake.DepartedOn = today.AddDays(5);
 
         // 1. Loose items in stock: with a serial number, with only an asset number, one that a count will not find, one retired
         c.Item("LT-E5470", SeedScenarios.LaptopWithSerial, "Laptop: Dell E5470", hq, serial: "SN-E547-0001", asset: "083001", vendor: nhq, price: 1250m, manufacturer: "Dell", model: "E5470");
@@ -507,8 +512,37 @@ public static class ScenarioSeeder
         c.Db.Vehicles.AddRange(
             new Vehicle { DisasterResponse = c.Dr, Make = "Ford", Model = "Transit", ColorCode = "White", PlateNumber = "ORG-1234", PlateState = "KY", KeyNumber = "12", HasGasCard = true, IsRedCross = true },
             new Vehicle { DisasterResponse = c.Dr, Make = "Toyota", Model = "Camry", ColorCode = "Silver", PlateNumber = "RNT-5678", PlateState = "TN", KeyNumber = "7", RentalLocation = "Paducah airport" });
-        for (var d = 2; d >= 0; d--)
-            c.Db.SitReps.Add(new SitRep { DisasterResponse = c.Dr, ReportDate = DateOnly.FromDateTime(c.Now.AddDays(-d)), Summary = $"Day {3 - d}: equipment on hand reconciled; shipments tracked per case." });
+        // The oldest was filed before the figures were kept. The other two have their own, different from what the DR has now.
+        c.Db.SitReps.AddRange(
+            new SitRep { DisasterResponse = c.Dr, ReportDate = today.AddDays(-2), Summary = "Day 1: equipment on hand reconciled; shipments tracked per case." },
+            new SitRep
+            {
+                DisasterResponse = c.Dr,
+                ReportDate = today.AddDays(-1),
+                Summary = "Day 2: equipment on hand reconciled; shipments tracked per case.\nThe Graves County shelter network came up at noon.",
+                Planned = "Set up the disaster kitchen in Wingo.",
+                Problems = "Power at the shelter drops out in the evening.",
+                StaffingNeeds = "One networking associate from Thursday.",
+                InventoryNeeds = "- 10 laptops for the kitchen\n- 2 printers",
+                FiguresJson = Figures(today.AddDays(-1), 41, 12),
+            },
+            new SitRep
+            {
+                DisasterResponse = c.Dr,
+                ReportDate = today,
+                Summary = "Day 3: equipment on hand reconciled; shipments tracked per case.",
+                Planned = "Open the kitchen and move two laptops there.\nReturn the empty phone cases.",
+                Problems = "One laptop could not be found in the last count.",
+                StaffNotes = "Casey Morgan covers Blake Nguyen's work until a new manager arrives.",
+                StaffingNeeds = "A manager to replace Blake Nguyen.",
+                InventoryNeeds = "- 5 hot spots by the weekend\n- Toner for the shelter printer",
+                FiguresJson = Figures(today, 40, 13),
+            });
+
+        string Figures(DateOnly asOf, int laptopsInStock, int laptopsIssued) => System.Text.Json.JsonSerializer.Serialize(new SitRepFigures(
+            asOf, asOf.AddDays(-1), 6, [new("Disaster Services Technology", 5), new("Mass Care", 1)],
+            [], [], [new("Morgan Lee", "Supervisor", "Mass Care", today.AddDays(3))], [new("Blake Nguyen", "Manager", "Disaster Services Technology", today.AddDays(5))],
+            asOf, [new("Laptops", laptopsInStock, laptopsIssued), new("Printers", 3, 1)]));
     }
 
     private static void SeedWildfire(Ctx c, Vendor nhq)
@@ -523,7 +557,7 @@ public static class ScenarioSeeder
         c.Item("PRN-OKI", SeedScenarios.PrinterTransferredToWildfire, "Okidata Laser Printer", hq, serial: "SN-OKI-0003", vendor: nhq).ReceivedVia = $"Transfer from DR {SeedScenarios.TornadoDr}";
         c.Db.Hotels.Add(new Hotel { DisasterResponse = c.Dr, Name = "Redding Inn", AddressLine1 = "1 Hilltop Drive", City = "Redding", State = "CA", Phone = "555-0121" });
         c.Db.Vehicles.Add(new Vehicle { DisasterResponse = c.Dr, Make = "Chevrolet", Model = "Express", ColorCode = "White", PlateNumber = "ORG-9001", PlateState = "CA", IsRedCross = true });
-        c.Db.SitReps.Add(new SitRep { DisasterResponse = c.Dr, ReportDate = DateOnly.FromDateTime(c.Now), Summary = "Opening day: headquarters set up." });
+        c.Db.SitReps.Add(new SitRep { DisasterResponse = c.Dr, ReportDate = DateOnly.FromDateTime(c.Now), Summary = "Opening day: headquarters set up.", Planned = "Open the first shelter.", StaffingNeeds = "Two networking associates." });
     }
 
     private static void SeedFlood(Ctx c, Vendor nhq)

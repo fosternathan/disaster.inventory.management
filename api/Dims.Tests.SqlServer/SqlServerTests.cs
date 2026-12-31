@@ -1,8 +1,11 @@
 using Dims.Api.Controllers;
 using Dims.Application.Dtos;
+using Dims.Domain.Entities;
 using Dims.Domain.Enums;
 using Dims.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using static Dims.Tests.Results;
 
 namespace Dims.Tests.SqlServer;
@@ -158,6 +161,36 @@ public class SqlServerTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task Cases_already_in_inventory_get_the_size_of_their_type_when_the_database_is_updated()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        // As it was before: a type sized by its container only, one sized by an admin, one with neither, and something that is no case.
+        var group = new ItemGroup { Name = "T" };
+        var container = new Container { Name = "T 1520", Length = 20, Width = 16, Depth = 8 };
+        var dr = Seed.DisasterResponse(db);
+        foreach (var type in new[]
+        {
+            new ItemType { Name = "T-CONTAINER", IsCase = true, ItemGroup = group, Container = container },
+            new ItemType { Name = "T-ADMIN", IsCase = true, ItemGroup = group, Container = container, LengthInches = 12, WidthInches = 9, HeightInches = 4.5m },
+            new ItemType { Name = "T-NONE", IsCase = true, ItemGroup = group },
+            new ItemType { Name = "T-THING", ItemGroup = group, LengthInches = 3, WidthInches = 2, HeightInches = 1 },
+        })
+            db.InventoryItems.Add(new InventoryItem { DisasterResponseId = dr.Id, ItemType = type, ItemNumber = type.Name });
+        await db.SaveChangesAsync();
+        var all = db.Database.GetMigrations().ToList();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(all[all.FindIndex(m => m.EndsWith("_CaseDimensions")) - 1]);
+
+        await migrator.MigrateAsync();
+
+        var sizes = await db.InventoryItems.AsNoTracking().ToDictionaryAsync(i => i.ItemNumber, i => (i.LengthInches, i.WidthInches, i.HeightInches));
+        Assert.Equal((20m, 16m, 8m), sizes["T-CONTAINER"]);
+        Assert.Equal((12m, 9m, 4.5m), sizes["T-ADMIN"]);
+        Assert.Equal((null, null, null), sizes["T-NONE"]);
+        Assert.Equal((null, null, null), sizes["T-THING"]);
+    }
+
+    [Fact]
     public async Task The_database_refuses_a_duplicate_item_number_in_one_DR_but_allows_it_in_another()
     {
         await using var db = await sql.CreateDatabaseAsync();
@@ -275,15 +308,15 @@ public class SqlServerTests(SqlServerFixture sql)
         await using var db = sql.NewDatabase();
         var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db.Database);
         await migrator.MigrateAsync("ItemNoteResolution");
-        await CatalogSeeder.EnsureDefaultsAsync(db);
         var a = Seed.DisasterResponse(db, "100-26").Id;
         var b = Seed.DisasterResponse(db, "200-26").Id;
-        var type = await db.ItemTypes.Where(t => !t.IsCase).Select(t => t.Id).FirstAsync();
         // The model is newer than the tables here, so the old rows are written in SQL, from the fixed values below.
 #pragma warning disable EF1002
         const string Audit = "SYSUTCDATETIME(), 'old', SYSUTCDATETIME(), 'old'";
         async Task<int> AddAsync(string table, string columns, string values) =>
             (await db.Database.SqlQueryRaw<int>($"INSERT INTO {table} ({columns}, CreatedAtUtc, CreatedBy, ModifiedAtUtc, ModifiedBy) OUTPUT INSERTED.Id AS Value VALUES ({values}, {Audit})").ToListAsync()).Single();
+        var group = await AddAsync("ItemGroups", "Name, Description, IsActive, ShowOnDashboard, ShowOnSitrep", "'Laptops', '', 1, 0, 0");
+        var type = await AddAsync("ItemTypes", "Name, Description, IsCase, ItemGroupId, Prefix, NameRequiredForIssue, IsActive", $"'LAPTOP', '', 0, {group}, '', 0, 1");
         Task<int> VendorAsync(string dr, string code, string name) => AddAsync("Vendors", "DisasterResponseId, Code, CompanyName, AddressLine1, City, State, ZipCode, IsActive", $"{dr}, '{code}', '{name}', '', '', '', '', 1");
         Task<int> PlaceAsync(string code, string name, int site = 1) => AddAsync("Locations", "Code, Name, AddressLine1, AddressLine2, City, State, ZipCode, IsSite, IsLogisticsCenter, ContactEmail, ContactName, Phone, Notes",
             $"'{code}', '{name}', '', '', 'Redmond', 'WA', '', {site}, 0, 'x@example.org', 'Pat', '555', ''");
@@ -297,14 +330,9 @@ public class SqlServerTests(SqlServerFixture sql)
         var chapter = await PlaceAsync("CHAP", "Chapter");
         var shelf = await PlaceAsync("SHELF", "A national shelf", site: 0);
         foreach (var (dr, place) in new[] { (a, onlyA), (a, both), (b, both) }) await AddAsync("DrOutsidePlaces", "DisasterResponseId, LocationId", $"{dr}, {place}");
-        async Task<int> ItemAsync(int dr, string number, string vendor, string status, string location)
-        {
-            db.InventoryItems.Add(new Dims.Domain.Entities.InventoryItem { DisasterResponseId = dr, ItemTypeId = type, ItemNumber = number, Description = number });
-            await db.SaveChangesAsync();
-            db.ChangeTracker.Clear();
-            await db.Database.ExecuteSqlRawAsync($"UPDATE InventoryItems SET VendorId = {vendor}, Status = '{status}', LocationId = {location} WHERE ItemNumber = '{number}'");
-            return await db.InventoryItems.Where(i => i.ItemNumber == number).Select(i => i.Id).SingleAsync();
-        }
+        Task<int> ItemAsync(int dr, string number, string vendor, string status, string location) => AddAsync("InventoryItems",
+            "DisasterResponseId, ItemTypeId, ItemNumber, Description, VendorId, Status, LocationId, AssetNumber, SerialNumber, Manufacturer, ModelNumber, ReceivedVia, Accessories, MaintenanceNote, IsSealed, NationalControl, IsActive",
+            $"{dr}, {type}, '{number}', '{number}', {vendor}, '{status}', {location}, '', '', '', '', '', '', '', 0, 0, 1");
         await ItemAsync(a, "OWN", $"{shared}", "InStock", "NULL");
         await ItemAsync(b, "BORROWED", $"{shared}", "InStock", "NULL");
         await ItemAsync(b, "NATIONAL", $"{national}", "InStock", "NULL");
@@ -335,5 +363,25 @@ public class SqlServerTests(SqlServerFixture sql)
 
         // And it can be undone.
         await migrator.MigrateAsync("ItemNoteResolution");
+    }
+
+    // Scenario 298
+    [Fact]
+    public async Task Categories_from_before_they_had_an_order_start_in_order_of_name()
+    {
+        await using var db = sql.NewDatabase();
+        var migrator = db.GetService<IMigrator>();
+        var all = db.Database.GetMigrations().ToList();
+        await migrator.MigrateAsync(all[all.FindIndex(m => m.EndsWith("_CategoryOrder")) - 1]);
+        foreach (var name in new[] { "Tablets", "Antennas", "Laptops" })
+            await db.Database.ExecuteSqlAsync($"INSERT INTO ItemGroups (Name, Description, IsActive, ShowOnDashboard, ShowOnSitrep, CreatedAtUtc, CreatedBy, ModifiedAtUtc, ModifiedBy) VALUES ({name}, '', 1, 0, 0, SYSUTCDATETIME(), 'old', SYSUTCDATETIME(), 'old')");
+
+        await db.Database.MigrateAsync();
+
+        var groups = new ItemGroupsController(db);
+        var before = (await groups.GetAll(default)).Value!;
+        Assert.Equal([("Antennas", 10), ("Laptops", 20), ("Tablets", 30)], before.Select(g => (g.Name, g.SortOrder)));
+        Assert.Equal(204, StatusOf(await groups.SetOrder(new ItemGroupOrderDto([before[2].Id, before[0].Id, before[1].Id]), default)));
+        Assert.Equal(["Tablets", "Antennas", "Laptops"], (await groups.GetAll(default)).Value!.Select(g => g.Name));
     }
 }

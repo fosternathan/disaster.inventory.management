@@ -28,13 +28,30 @@ On Equipment > Inventory each case has an **Open case** icon, and its items are 
 
 Issuing anything takes it out of its case and marks that case open.
 
+## Defining, filling and sealing a case
+
+1. **New case** on Equipment > Inventory: a number, a case type and a location. The dimensions come from the case type and can be changed for this case. Saving opens the case.
+2. **Fill it.** The case shows what is in it as **Items** and **Cases** (cases packed inside it), and beside that everything that could go in: loose stock at the same location, what is in another case there, and what is recorded as missing (adding it means it is found). Choose an **Item type** to see only that kind (each type shows how many there are; **Tick all** takes every one shown), or find something by number, serial, asset number or description. Ticks stay when you change the type, so one case can be filled from several types before you press Add. Tick what goes in and press **Add**, or **drag** it onto the case; dragging a ticked one brings everything ticked. A touch screen has no dragging, so phones and tablets use the button. **Remove** takes something out.
+3. **Seal this case** when it is ready. It needs at least one item, and the Shipping permission on the DR. The send wizard still checks the contents, and offers the "seal has not been broken" shortcut for a sealed case.
+
+Adding or removing anything breaks the seal, also from the item form and also of the case something was taken from. **Break the seal** marks a case open without changing what is in it. **Open this case** is for a case that arrived: it scans everything out and leaves the case empty.
+
 ## Cases inside cases
 
 Any case can be packed in another, to any depth, but never inside itself. Case Contents settings limit which case types go in which. The outer case is what moves, ships, is received, returned to a vendor or issued, and everything inside goes with it; issuing takes it all apart. A case that is inside another cannot be sent on its own. Checking a case lists only what is directly in it, so check an inner case from Inventory first. An incoming shipment added by hand can list a case among a case's contents, but not what is inside that one.
 
+## Dimensions of each case
+
+Every case has its own length, width and height in inches (the space inside). A new case, box or expected case starts with its item type's. Change them in the open case (**Change dimensions**) or the item form; the type and other cases do not change. Left blank, they go back to the type's. They show in the Inventory grid, in the send wizard and on the packing list.
+
+- Changing a type's dimensions later does not change cases that already have some. A case with none takes them.
+- Changing a case's type gives it the new type's dimensions.
+- A DR user can change them only on cases that belong to their DR alone (the same rule as [Retiring](#retiring)).
+- Cases that existed before this was added were given their type's dimensions, and a case type with none was given its container's (a Pelican 1520 is 20 x 16 x 8). Types with no container size, such as the cardboard box, have none until an Admin enters them.
+
 ## Sizes and suggestions
 
-Admin > **Case Contents** also records each item type's size in inches (for a case, the space inside). The screen shows which cases are big enough for each type, and packing lists what is small enough to go in and warns about something that looks too big. It is a suggestion only: it compares one thing with an empty case, turned any way square to the sides, and does not add up what is already inside. Sizes are per type, so all cardboard boxes share one size. The catalog ships with no sizes; the test data has made-up ones.
+Admin > **Case Contents** also records each item type's size in inches (for a case, the space inside). The screen shows which cases are big enough for each type, and packing lists what is small enough to go in and warns about something that looks too big. It is a suggestion only: it compares one thing with an empty case, by that case's own dimensions, turned any way square to the sides, and does not add up what is already inside. In the catalog a case type has the size of its container and nothing else has a size; the test data has made-up ones.
 
 ## Retiring
 
@@ -50,7 +67,7 @@ A case or box holds at least one item before it can be sealed or shipped; an emp
 
 ## What fits in a case
 
-Admin > **Case Contents** (`/case-contents`) sets which case types each item type may be packed in. With none ticked it fits any case, and **a cardboard box takes anything**. The defaults come from the catalog; once an admin changes a type, the defaults are no longer added back to it. Items already packed stay. Packing screens, inventory editing and the API all apply the rule.
+Admin > **Case Contents** (`/case-contents`) lists item types on two tabs, **Items** and **Cases**, and sets which case types each item type may be packed in. With none ticked it fits any case, and **a cardboard box takes anything**. The defaults come from the catalog; once an admin changes a type, the defaults are no longer added back to it. Items already packed stay. Packing screens, inventory editing and the API all apply the rule.
 
 ## Sending from the Logistics Fulfillment Center
 

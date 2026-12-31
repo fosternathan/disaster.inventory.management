@@ -35,7 +35,8 @@ public class AccessoriesController(IApplicationDbContext db) : ControllerBase
         if (existing is not null)
             return existing.IsActive ? existing.Name : Conflict($"{existing.Name} was removed from the list. An Admin can bring it back under Lookups.");
 
-        db.LookupValues.Add(new LookupValue { Category = LookupCategory.Accessory, Code = name, Name = name, SortOrder = 100, IsActive = true });
+        var last = await db.LookupValues.Where(l => l.Category == LookupCategory.Accessory).MaxAsync(l => (int?)l.SortOrder, ct) ?? 0;
+        db.LookupValues.Add(new LookupValue { Category = LookupCategory.Accessory, Code = name, Name = name, SortOrder = last + 10, IsActive = true });
         await db.SaveChangesAsync(ct);
         return name;
     }

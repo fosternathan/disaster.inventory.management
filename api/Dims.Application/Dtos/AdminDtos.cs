@@ -25,6 +25,9 @@ public record AuditLogEntryDto(
 
 public record LookupValueDto(int Id, string Category, string Code, string Name, int SortOrder, bool IsActive, bool IsRequired);
 
+/// <summary>Every value of one list, hidden ones too, in the order to show them.</summary>
+public record LookupOrderDto(string Category, List<int>? Ids);
+
 public record UpsertLookupValueDto(string Category, string? Code, string Name, int SortOrder, bool IsActive);
 
 public record ReportDto(int Id, string DisplayName, string EmbedUrl, string Icon, bool AdminOnly, bool ShowOnHome, bool ShowInNav, int SortOrder, string? BuiltInReport = null, bool ShowPowerBiButton = true);

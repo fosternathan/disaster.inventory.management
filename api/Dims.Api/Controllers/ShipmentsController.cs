@@ -424,14 +424,15 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var shipment = await Loaded(drId).AsNoTracking().AsSplitQuery().FirstOrDefaultAsync(s => s.Id == id, ct);
         if (shipment is null) return NotFound();
         var detail = await CurrentDetailAsync(shipment, drId, ct);
-        var itemIds = detail.Cases.SelectMany(c => c.Items.Select(i => i.ItemId)).ToList();
+        var itemIds = detail.Cases.SelectMany(c => c.Items.Select(i => i.ItemId).Append(c.CaseItemId)).ToList();
         var items = await Db.InventoryItems.AsNoTracking().Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
         var dr = await Db.DisasterResponses.AsNoTracking().FirstAsync(d => d.Id == drId, ct);
         var fromDr = shipment.FromLocation is { IsLogisticsCenter: false };
         var list = new PackingList(dr.DrNumber, dr.Name, detail.Shipment.FromName, detail.Shipment.ToName, shipment.ShippedAtUtc, fromDr,
             detail.Cases.Select(c => new PackingListCase(c.CaseItemNumber, c.Description, c.TrackingNumber,
                 c.Items.Select(i => new PackingListItem(i.ItemNumber, i.Description, items.GetValueOrDefault(i.ItemId)?.SerialNumber ?? "",
-                    items.GetValueOrDefault(i.ItemId)?.MaintenanceNote ?? "")).ToList())).ToList(), (await Dims.Application.Branding.Customization.ReadAsync(Db, ct)).Name);
+                    items.GetValueOrDefault(i.ItemId)?.MaintenanceNote ?? "")).ToList(),
+                CaseFit.SizeText(items.GetValueOrDefault(c.CaseItemId)))).ToList(), (await Dims.Application.Branding.Customization.ReadAsync(Db, ct)).Name);
         return File(PackingListDocument.Create(list), "application/pdf", $"packing-list-{dr.DrNumber}-{shipment.Id}.pdf");
     }
 
@@ -627,6 +628,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
             if (!caseType.IsCase) return BadRequest($"{Clean(c.ItemNumber)} must be a case type.");
             if (c.Items is null || c.Items.Count == 0) return BadRequest($"List at least one item in case {Clean(c.ItemNumber)}.");
             var caseItem = NewExpected(drId, Clean(c.ItemNumber), c.ItemTypeId, caseType.Name, serial: null);
+            caseItem.TakeSizeFrom(caseType);
             var shipmentCase = new ShipmentCase { CaseItem = caseItem, TrackingNumber = Clean(c.TrackingNumber), CarrierCode = Clean(c.CarrierCode) };
             foreach (var i in c.Items ?? [])
             {

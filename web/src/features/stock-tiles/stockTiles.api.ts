@@ -6,7 +6,7 @@ import { GRID_REFRESH_INTERVAL_MS } from '../../app/queryClient';
 export interface StockTile { itemGroupId: number; name: string; inStock: number; issued: number | null; color: string; below: number | null }
 
 export interface StockLevel { below: number; color: string }
-export interface ItemGroupTile { id: number; name: string; showOnDashboard: boolean; showOnSitrep: boolean; levels: StockLevel[] }
+export interface ItemGroupTile { id: number; name: string; showOnDashboard: boolean; showOnSitrep: boolean; levels: StockLevel[]; sortOrder: number }
 
 /** The SitReps screen's tiles for one Disaster Response. */
 export function useSitRepTiles(drId: number) {
@@ -34,6 +34,12 @@ export function useAddCategory() {
   return useMutation({ mutationFn: async (name: string) => (await apiClient.post<ItemGroupTile>('/item-groups', { name })).data, onSuccess });
 }
 
+/** Puts the categories in order, on the tiles too; `ids` is every category. Admin only. */
+export function useSetCategoryOrder() {
+  const onSuccess = useCategoriesChanged();
+  return useMutation({ mutationFn: async (ids: number[]) => { await apiClient.put('/item-groups/order', { ids }); }, onSuccess });
+}
+
 /** Moves item types into a category, out of the ones they are in. Admin only. */
 export function useAddItemTypes() {
   const onSuccess = useCategoriesChanged();
@@ -55,7 +61,7 @@ export function useRemoveCategory() {
 export function useSaveItemGroupTile() {
   const onSuccess = useCategoriesChanged();
   return useMutation({
-    mutationFn: async ({ id, showOnDashboard, showOnSitrep, levels }: ItemGroupTile) => {
+    mutationFn: async ({ id, showOnDashboard, showOnSitrep, levels }: Omit<ItemGroupTile, 'sortOrder'>) => {
       await apiClient.put(`/item-groups/${id}/tile`, { showOnDashboard, showOnSitrep, levels });
     },
     onSuccess,

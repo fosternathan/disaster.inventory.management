@@ -21,7 +21,7 @@ All entities are audited (created/modified by and when; field-level audit log) a
 - **Scope**: `DisasterResponse` (number like `466-22`, status, dates, addresses) and `DisasterResponseUser` (who a `DrUser` may reach). `IDrAccessScope` limits every DR-owned query; an unassigned DR returns 404.
 - **Catalog** (global): `ItemGroup`, `Container`, `ItemType` (case or single item, prefix, name required for issue), `ItemTypeValidCase` (which case types hold which item types).
 - **Places and parties**: `Location` (belongs to a DR, or national when `DisasterResponseId` is null, as the Logistics Fulfillment Center; parent location; open/closed dates), `Vendor` (internal when `DisasterResponseId` is null, external to one DR otherwise; `LocationId` is the place equipment sent to it is recorded against), `Staff`.
-- **Equipment**: `InventoryItem` belongs to one DR, has a unique `ItemNumber` per DR, an optional `ParentCaseId`, a maintenance note (`ItemNote` keeps each problem, who fixed it and what was done), a sealed flag (cases), a `Status` (InStock, Issued, InTransit, ReturnedToVendor, Missing) and a `LocationId` that is set only while in stock.
+- **Equipment**: `InventoryItem` belongs to one DR, has a unique `ItemNumber` per DR, an optional `ParentCaseId`, a maintenance note (`ItemNote` keeps each problem, who fixed it and what was done), a sealed flag and its own dimensions (cases; copied from the item type when created), a `Status` (InStock, Issued, InTransit, ReturnedToVendor, Missing) and a `LocationId` that is set only while in stock.
 - **Movement**: `Shipment` (from/to location) has `ShipmentCase` rows (**each with its own tracking number and carrier**) which have `ShipmentCaseItem` rows (received or not). `IssueRecord`, `VendorReturn`, `CountSession` and `CountLine` record the rest.
 - **Operations**: `Hotel` (with `LodgingHotelId` when it was picked from Disaster Lodging Management, unique per DR), `Vehicle`, `SitRep`.
 
@@ -53,7 +53,7 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 | `.../sitreps/{id}/email` | Send a situation report to the DR's addresses |
 | `.../counts/{id}/review` | What finishing a count will change |
 | `.../counts/sheet`, `api/count-sheets`, `api/count-sheets/places` | A count sheet PDF for a DR's location; for any location (Admin, Full Access, Logistics Fulfillment) |
-| `api/item-groups`, `.../{id}`, `.../{id}/item-types`, `.../{id}/tile`, `.../sitreps/tiles` | Equipment categories, the item types in them and tile settings (Admin, `ItemGroupStockLevels`); a DR's SitRep tiles |
+| `api/item-groups`, `.../{id}`, `.../{id}/item-types`, `.../{id}/tile`, `.../order`, `.../sitreps/tiles` | Equipment categories, the item types in them, their order and tile settings (Admin, `ItemGroupStockLevels`); a DR's SitRep tiles |
 | `api/item-types/{id}/dashboard` | A type's dashboard color and restock level |
 | `.../inventory/{id}/history`, `.../history/places`, `.../history/drs`, `.../history/maintenance`, `.../history/issues`, `.../inventory/{id}/notes` | An item's full record |
 | `api/notifications` | In-app notices and marking them read |

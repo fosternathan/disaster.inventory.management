@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Input, Field, MessageBar, MessageBarBody, Spinner } from '@fluentui/react-components';
+import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Input, Field, MessageBar, MessageBarBody, Spinner, Tab, TabList } from '@fluentui/react-components';
 import { BoxMultipleRegular, EditRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
@@ -8,7 +8,8 @@ import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { getErrorMessage } from '../../api/errors';
 import type { ItemType } from '../../api/types';
 import { useItemTypes, useSetItemTypeCases, useSetItemTypeSize } from './equipment.api';
-import { fitsSize, sizeText } from './caseSize';
+import { fitsSize, sizeInputs, sizeProblem as problemWith, sizeText, toSize } from './caseSize';
+import { SizeFields } from './SizeFields';
 
 /** The cardboard box takes anything, so it is never something to choose. */
 const BOX = 'CASE-BOX';
@@ -16,14 +17,12 @@ const BOX = 'CASE-BOX';
 function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemType[]; onClose: () => void }) {
   const save = useSetItemTypeCases();
   const saveSize = useSetItemTypeSize();
-  const [size, setSize] = useState(() => [type.lengthInches, type.widthInches, type.heightInches].map((v) => (v ? String(v) : '')));
+  const [size, setSize] = useState(() => sizeInputs(type));
   const [holds, setHolds] = useState(type.capacity ? String(type.capacity) : '');
   const capacity = holds.trim() ? Number(holds) : null;
   const holdsProblem = capacity !== null && !(Number.isInteger(capacity) && capacity >= 1 && capacity <= 500) ? 'A whole number from 1 to 500.' : '';
-  const measured = size.map((v) => (v.trim() ? Number(v) : null));
-  const sizeProblem = measured.some((v) => v === null) && measured.some((v) => v !== null) ? 'Give all three measurements, or none.'
-    : measured.some((v) => v !== null && !(v > 0 && v <= 500)) ? 'A measurement is more than 0 and at most 500 inches.' : '';
-  const thing = { lengthInches: measured[0], widthInches: measured[1], heightInches: measured[2] };
+  const sizeProblem = problemWith(size);
+  const thing = toSize(size);
   const bigEnough = cases.filter((c) => c.id !== type.id && fitsSize(thing, c));
   const failed = save.error ?? saveSize.error;
   const submit = async () => {
@@ -47,14 +46,8 @@ function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemTy
           <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {failed && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(failed)}</MessageBarBody></MessageBar>}
             <span>{type.description}. With none ticked it fits any case. It always fits a cardboard box.</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-              {['Length', 'Width', 'Height'].map((name, i) => (
-                <Field key={name} label={`${name} (inches)`}>
-                  <Input type="number" min={0} step="0.25" style={{ minWidth: 0 }} input={{ style: { minWidth: 0, width: '100%' } }} value={size[i]} onChange={(_, d) => setSize((s) => s.map((v, at) => (at === i ? d.value : v)))} />
-                </Field>
-              ))}
-            </div>
-            <span>{type.isCase ? 'For a case, the space inside it.' : 'The size of the item.'}{sizeProblem && ` ${sizeProblem}`}</span>
+            <SizeFields value={size} onChange={setSize} />
+            <span>{type.isCase ? 'For a case, the space inside it. New cases of this type start with it; cases that already have dimensions keep theirs.' : 'The size of the item.'}{sizeProblem && ` ${sizeProblem}`}</span>
             {type.isCase && (
               <Field label="How many items it holds" validationMessage={holdsProblem || undefined}>
                 <Input type="number" min={1} value={holds} onChange={(_, d) => setHolds(d.value)} />
@@ -84,6 +77,7 @@ function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemTy
 export function CaseContentsPage() {
   const { data, isLoading, isError, error, dataUpdatedAt, isFetching } = useItemTypes();
   const [editing, setEditing] = useState<ItemType | null>(null);
+  const [show, setShow] = useState<'items' | 'cases'>('items');
   const types = data ?? [];
   const cases = types.filter((t) => t.isCase && t.isActive && t.name !== BOX).sort((a, b) => a.name.localeCompare(b.name));
   const shipsIn = (t: ItemType) => (t.validCaseTypeIds.length === 0 ? 'Any case' : cases.filter((c) => t.validCaseTypeIds.includes(c.id)).map((c) => c.name).join(', '));
@@ -106,8 +100,14 @@ export function CaseContentsPage() {
       {isLoading && <Spinner label="Loading item types..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(error)}</MessageBarBody></MessageBar>}
       {data && (
-        <DataTable columns={columns} data={types.filter((t) => t.isActive)} getRowId={(t) => String(t.id)} initialSorting={[{ id: 'name', desc: false }]}
-          gridId="case-contents" exportFileName="case-contents.csv" updatedAt={dataUpdatedAt} isRefreshing={isFetching} />
+        <>
+        <TabList selectedValue={show} onTabSelect={(_, d) => setShow(d.value as 'items' | 'cases')} style={{ marginBottom: 12 }}>
+          <Tab value="items">Items</Tab>
+          <Tab value="cases">Cases</Tab>
+        </TabList>
+        <DataTable key={show} columns={columns} data={types.filter((t) => t.isActive && t.isCase === (show === 'cases'))} getRowId={(t) => String(t.id)} initialSorting={[{ id: 'name', desc: false }]}
+          gridId="case-contents" exportFileName={show === 'cases' ? 'case-contents-cases.csv' : 'case-contents-items.csv'} updatedAt={dataUpdatedAt} isRefreshing={isFetching} />
+        </>
       )}
       {editing && <ShipsInDialog key={editing.id} type={editing} cases={cases} onClose={() => setEditing(null)} />}
     </div>

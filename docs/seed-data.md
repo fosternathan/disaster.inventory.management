@@ -30,7 +30,7 @@ The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Del
 
 Loading the sample data resets the tile settings: laptops have two levels (200 and 100, so always low), printers one (below 1, so ample) and cell phones one (below 10, so yellow on the tornado DR), the rest none. Radios are on the dashboard only, GPS on the SitRep only.
 
-It also puts every item type back in the catalog's category, brings back removed built-in categories, and adds two that an Admin might have made: **Projectors**, with the item type `PROJ` moved into it from Misc, and **Drones**, still empty.
+It also puts every item type back in the catalog's category, brings back removed built-in categories, and adds two that an Admin might have made: **Projectors**, with the item type `PROJ` moved into it from Misc, and **Drones**, still empty. Those two come last; the others are in order of name.
 
 ## An item with a past
 
@@ -38,7 +38,7 @@ It also puts every item type back in the catalog's category, brings back removed
 
 ## Ready to return
 
-The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `RTV-C01` has not been opened since it arrived, and `RTV-0001` has a cracked screen noted, for the packing list. `BOX-0001` at the tornado HQ is a cardboard box holding a barcode scanner, a webcam and a phone case (`VZN-C90`) with a phone in it. A few item types have made-up sizes in inches. `VZH5-C01` shows a case that cannot go back.
+The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `RTV-C01` has not been opened since it arrived, and `RTV-0001` has a cracked screen noted, for the packing list. `AIHS-C01`, a hot spot case at the tornado HQ, has a broken latch noted. So that DR's Inventory list shows every row color: `E547-C01` sealed, `BOX-0001` not sealed, `AIHS-C01` a case and `RTV-0001` an item that need maintenance. `BOX-0001` at the tornado HQ is a cardboard box holding a barcode scanner, a webcam and a phone case (`VZN-C90`) with a phone in it. A few item types have made-up sizes in inches. Every case has its type's dimensions, except `BOX-0001`, which is 24 x 18 x 16 where its type is 18 x 14 x 12. `VZH5-C01` shows a case that cannot go back.
 
 ## Vendors
 

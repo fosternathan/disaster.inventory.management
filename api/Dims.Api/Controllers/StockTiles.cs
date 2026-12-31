@@ -96,7 +96,7 @@ public static class StockTiles
 
     private static Task<List<ItemGroup>> GroupsAsync(IApplicationDbContext db, bool onSitrep, CancellationToken ct) =>
         db.ItemGroups.AsNoTracking().Include(g => g.StockLevels)
-            .Where(g => g.IsActive && (onSitrep ? g.ShowOnSitrep : g.ShowOnDashboard)).OrderBy(g => g.Name).ToListAsync(ct);
+            .Where(g => g.IsActive && (onSitrep ? g.ShowOnSitrep : g.ShowOnDashboard)).OrderBy(g => g.SortOrder).ThenBy(g => g.Name).ToListAsync(ct);
 
     private static StockTileDto Tile(ItemGroup group, int inStock, int? issued)
     {

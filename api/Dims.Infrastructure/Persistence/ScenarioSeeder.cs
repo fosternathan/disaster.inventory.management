@@ -167,6 +167,9 @@ public static class ScenarioSeeder
             (added.IsActive, added.ShowOnDashboard, added.ShowOnSitrep) = (true, false, false);
             db.ItemGroupStockLevels.RemoveRange(added.StockLevels);
         }
+        // In order of name, except that the two added ones come last.
+        var order = CatalogDefaults.ItemGroups.Select(g => g.Name).Order().Append(SeedScenarios.AddedCategory).Append(SeedScenarios.EmptyCategory).ToList();
+        for (var i = 0; i < order.Count; i++) groups[order[i]].SortOrder = (i + 1) * 10;
         types[SeedScenarios.AddedCategoryType].ItemGroup = groups[SeedScenarios.AddedCategory];
         groups["GPS"].ShowOnDashboard = false;
         groups["Radios"].ShowOnSitrep = false;
@@ -243,6 +246,10 @@ public static class ScenarioSeeder
             if (type.Capacity is null && name != CaseFit.BoxTypeName && Regex.Match(type.Description, @"(\d+) ?PK") is { Success: true } pack)
                 type.Capacity = int.Parse(pack.Groups[1].Value, CultureInfo.InvariantCulture);
         }
+        // Each case has its item type's size, but one box was measured and is bigger than the rest.
+        foreach (var held in db.InventoryItems.Local.Where(i => i.ItemType is { IsCase: true })) held.TakeSizeFrom(held.ItemType!);
+        var bigger = db.InventoryItems.Local.Single(i => i.DisasterResponse == tornado && i.ItemNumber == SeedScenarios.MixedBox);
+        (bigger.LengthInches, bigger.WidthInches, bigger.HeightInches) = SeedScenarios.MixedBoxSize;
         await db.SaveChangesAsync(ct);
         await SeedPastAsync(db, drs[SeedScenarios.FloodDr].Id, lfc.Id, now, ct);
         await LodgeStaffAsync(db, ct);
@@ -469,6 +476,7 @@ public static class ScenarioSeeder
         for (var i = 1; i <= 2; i++) c.Item("LT-E5470", $"RTV-{i:0000}", "Laptop: Dell E5470", hq, parent: rtvCase, serial: $"SN-RTV-{i:0000}", vendor: nhq);
         // 12. A received case nobody has opened yet, and an item with a maintenance issue waiting to go back
         laptopCase.IsSealed = true;
+        hotspotCase.MaintenanceNote = SeedScenarios.CaseMaintenanceIssue;
         c.Db.InventoryItems.Local.Single(i => i.DisasterResponse == c.Dr && i.ItemNumber == "RTV-0001").MaintenanceNote = SeedScenarios.MaintenanceIssue;
         // 13. A box holding things that have no case of their own
         var box = c.Item("CASE-BOX", SeedScenarios.MixedBox, "Cardboard box", hq);

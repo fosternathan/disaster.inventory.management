@@ -263,12 +263,30 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 254 | Existing vendors and outside places become one list; equipment, returns and shipments keep what they point at | `SqlServerTests` |
 | 255 | The menu has one Vendors entry for every role, and an old Outside Places link opens it | `AppRoutes.test.tsx`, `vendors.spec.ts` |
 | 256 | Marking a problem fixed asks what was done and keeps it; it may be left blank (sample: the battery of `E547-0004`) | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 257 | A new case takes its type's dimensions and can be given its own; so do a new box and an expected case | `CaseDimensionTests`, `equipmentPages.test.tsx`, `e2e/cases.spec.ts` |
+| 258 | Changing one case's dimensions leaves its type and other cases alone; blank goes back to the type's; a new type brings its own (sample: `VZN-C01`) | `CaseDimensionTests`, `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 259 | Dimensions are all three, over 0 and at most 500 inches | `CaseDimensionTests`, `CaseDialog.test.tsx` |
+| 260 | A DR user cannot change the dimensions of another DR's case or of national equipment (sample: `RTV-C01`) | `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 261 | Every case has dimensions, existing ones filled in from their type (sample: `BOX-0001` has its own) | `CaseDimensionTests`, `SqlServerTests` |
+| 262 | What fits goes by the case's own dimensions | `CaseDimensionTests` |
+| 263 | A case is defined, filled, sealed and shipped, with its dimensions on the packing list; an empty case is not sealed | `CaseDimensionTests`, `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 264 | Packing or unpacking breaks the seal, also from the item form and of the case something came from | `CaseDimensionTests` |
+| 265 | A case shows the items and the cases in it separately (sample: `BOX-0001`) | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 266 | Several items are found, ticked and added to a case at once | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 267 | Items are dragged onto a case, one or everything ticked | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 268 | Case Contents lists items and cases on their own tabs | `caseContents.test.tsx`, `e2e/shipping.spec.ts` |
+| 269 | What goes in a case is chosen by item type, several types in turn, or every one of a type | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 270 | The Inventory list shows cases in heavier type, with one color when sealed and another when not (sample: `E547-C01`, `BOX-0001`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 271 | Items and cases with a maintenance issue have their own color, also when the case is sealed, and the Condition column says it in words (sample: `RTV-0001`, `AIHS-C01`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
 | 290 | An Admin adds an equipment category, empty and with no tile; a blank, long or taken name is refused | `CategoryTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
 | 291 | Item types are added to a category, leaving the one they were in, and the tiles follow (sample: `PROJ` in Projectors) | `CategoryTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
 | 292 | An empty category is removed, and the same name brings it back (sample: Drones) | `CategoryTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
 | 293 | A category in use is removed only by choosing where its item types go, and no equipment is lost | `CategoryTests`, `SqlServerTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
 | 294 | A restart does not undo what an Admin changed, also when a built-in category was added back in other letters; loading the sample data does | `CategoryTests`, `SqlServerTests` |
 | 295 | Only an Admin changes categories | `CategoryTests`, `e2e/categories.spec.ts` |
+| 296 | Equipment categories are a list under Lookups too: added, filled and removed there (sample: Projectors, Drones) | `LookupsPage.test.tsx`, `e2e/categories.spec.ts` |
+| 297 | An Admin puts any lookup list in order, hidden values too, and dropdowns follow it; a new value goes last; an order read before the list changed is refused (sample: accessories start with Power Supply, not A to Z) | `LookupsControllerTests`, `order.test.ts`, `LookupsPage.test.tsx`, `e2e/categories.spec.ts` |
+| 298 | The equipment categories are put in order, and the tiles and item type lists follow; categories from before start in order of name (sample: Projectors and Drones come last) | `CategoryTests`, `SqlServerTests`, `LookupsPage.test.tsx`, `e2e/categories.spec.ts` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |

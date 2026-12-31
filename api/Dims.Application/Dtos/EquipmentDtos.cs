@@ -32,13 +32,15 @@ public record InventoryItemDto(
     int? ParentCaseId, string? ParentCaseNumber, ItemStatus Status, int? LocationId, string? LocationName, int? VendorId, string? VendorName,
     decimal? PurchasePrice, string ReceivedVia, DateTime? DateInStockUtc, bool IsActive, int ChildCount,
     DateTime CreatedAtUtc, string CreatedBy, DateTime ModifiedAtUtc, string ModifiedBy, string? RowVersion,
-    bool InWarehouse = false, bool CanModify = true, string Accessories = "", bool CanRetire = true, string MaintenanceNote = "");
+    bool InWarehouse = false, bool CanModify = true, string Accessories = "", bool CanRetire = true, string MaintenanceNote = "",
+    decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null, bool IsSealed = false);
 
-/// <summary>Create or edit an item. A new item is in stock: give a location, or a case to pack it in (it then takes the case's location).</summary>
+/// <summary>Create or edit an item. A new item is in stock: give a location, or a case to pack it in (it then takes the case's location).
+/// <c>CaseSize</c> is for a case: left out, a new case takes its type's size and an existing one keeps what it has.</summary>
 public record UpsertInventoryItemDto(
     string ItemNumber, int ItemTypeId, string? AssetNumber = null, string? SerialNumber = null, string? Description = null,
     string? Manufacturer = null, string? ModelNumber = null, int? ParentCaseId = null, int? LocationId = null, int? VendorId = null,
-    decimal? PurchasePrice = null, string? ReceivedVia = null, string? RowVersion = null, string? Accessories = null);
+    decimal? PurchasePrice = null, string? ReceivedVia = null, string? RowVersion = null, string? Accessories = null, CaseSizeDto? CaseSize = null);
 
 public record MoveItemDto(int LocationId);
 

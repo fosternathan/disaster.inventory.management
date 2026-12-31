@@ -2,6 +2,7 @@ using Dims.Api.Auth;
 using Dims.Application.Abstractions;
 using Dims.Application.Dtos;
 using Dims.Domain.Entities;
+using Dims.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
     public async Task<ActionResult<List<ItemTypeDto>>> GetAll(CancellationToken ct)
     {
         var types = await db.ItemTypes.AsNoTracking()
-            .OrderBy(t => t.ItemGroup!.Name).ThenBy(t => t.Name)
+            .OrderBy(t => t.ItemGroup!.SortOrder).ThenBy(t => t.ItemGroup!.Name).ThenBy(t => t.Name)
             .Select(t => new
             {
                 t.Id,
@@ -62,7 +63,8 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
     }
 
     /// <summary>
-    /// The size of an item type in inches (the inside of a case type), used only to suggest what fits. All three, or none to clear it.
+    /// The size of an item type in inches (the inside of a case type): it suggests what fits, and each new case of the type starts
+    /// with it. All three, or none to clear it. Cases that already have a size keep it.
     /// </summary>
     [HttpPut("{id:int}/size")]
     [Authorize(Policy = Policies.Admin)]
@@ -70,15 +72,16 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
     {
         var type = await db.ItemTypes.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (type is null) return NotFound();
-        decimal?[] size = [dto.LengthInches, dto.WidthInches, dto.HeightInches];
-        if (size.Any(v => v is null) && size.Any(v => v is not null)) return BadRequest("Give all three measurements, or none.");
-        if (size.Any(v => v is <= 0 or > 500)) return BadRequest("A measurement is more than 0 and at most 500 inches.");
+        if (CaseFit.SizeProblem(dto.LengthInches, dto.WidthInches, dto.HeightInches) is { } problem) return BadRequest(problem);
         if (dto.Capacity is < 1 or > 500) return BadRequest("A case holds at least 1 and at most 500 items.");
         if (dto.Capacity is not null && !type.IsCase) return BadRequest("Only a case type holds items.");
         type.Capacity = dto.Capacity;
         type.LengthInches = dto.LengthInches;
         type.WidthInches = dto.WidthInches;
         type.HeightInches = dto.HeightInches;
+        // A case keeps the size it has; only one that never had any takes this one.
+        if (type.IsCase && type.LengthInches is not null)
+            foreach (var unsized in await db.InventoryItems.Where(i => i.ItemTypeId == id && i.LengthInches == null).ToListAsync(ct)) unsized.TakeSizeFrom(type);
         await db.SaveChangesAsync(ct);
         return NoContent();
     }

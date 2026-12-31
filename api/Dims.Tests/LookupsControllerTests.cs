@@ -143,4 +143,45 @@ public class LookupsControllerTests
 
         Assert.Equal(4, required);
     }
+
+    // Scenario 297 in docs/test-scenarios.md.
+    [Fact]
+    public async Task Scenario_297_a_list_follows_the_order_an_admin_sets_and_the_other_lists_keep_theirs()
+    {
+        await using var db = TestDbContextFactory.Create();
+        await LookupSeeder.EnsureDefaultsAsync(db);
+        var admin = As(db, AppRole.Admin);
+        async Task<List<LookupValueDto>> ListAsync(string category) => ValueOf(await admin.GetAll(true, default)).Where(l => l.Category == category).ToList();
+        var accessories = await ListAsync("Accessory");
+        Assert.NotEqual(accessories.Select(a => a.Name).Order(), accessories.Select(a => a.Name)); // the built-in order is not A to Z
+        var carriers = await ListAsync("ShippingCarrier");
+        var hidden = await db.LookupValues.SingleAsync(l => l.Id == accessories[1].Id);
+        hidden.IsActive = false;
+        await db.SaveChangesAsync();
+        var wanted = accessories.Select(a => a.Id).Reverse().ToList();
+
+        Assert.Equal(204, StatusOf(await admin.SetOrder(new LookupOrderDto("Accessory", wanted), default)));
+        await LookupSeeder.EnsureDefaultsAsync(db); // a restart keeps it
+
+        Assert.Equal(wanted, (await ListAsync("Accessory")).Select(a => a.Id));
+        Assert.Equal(carriers, await ListAsync("ShippingCarrier"));
+        var offered = accessories.Where(a => a.Id != hidden.Id).Select(a => a.Name).Reverse().ToList();
+        Assert.Equal(offered, (await new AccessoriesController(db).GetAll(default)).Value!);
+    }
+
+    [Fact]
+    public async Task Scenario_297_an_order_that_does_not_name_every_value_of_the_list_once_is_refused()
+    {
+        await using var db = TestDbContextFactory.Create();
+        await LookupSeeder.EnsureDefaultsAsync(db);
+        var admin = As(db, AppRole.Admin);
+        var ids = await db.LookupValues.Where(l => l.Category == LookupCategory.ReturnMethod).OrderBy(l => l.SortOrder).Select(l => l.Id).ToListAsync();
+        var other = await db.LookupValues.Where(l => l.Category == LookupCategory.State).Select(l => l.Id).FirstAsync();
+
+        foreach (var bad in new List<int>?[] { null, ids.Skip(1).ToList(), ids.Append(other).ToList(), ids.Skip(1).Append(other).ToList(), ids.Skip(1).Append(ids[1]).ToList() })
+            Assert.Equal(409, StatusOf(await admin.SetOrder(new LookupOrderDto("ReturnMethod", bad), default)));
+        Assert.Equal(400, StatusOf(await admin.SetOrder(new LookupOrderDto("Nonsense", ids), default)));
+
+        Assert.Equal(ids, await db.LookupValues.Where(l => l.Category == LookupCategory.ReturnMethod).OrderBy(l => l.SortOrder).Select(l => l.Id).ToListAsync());
+    }
 }

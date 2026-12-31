@@ -20,6 +20,9 @@ import { LabelPrintDialog } from './LabelPrintDialog';
 import { useAllDrsInventory, useInventory, useLocations, useMoveInventoryItem, useSaveInventoryItem, useSetInventoryItemActive } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
 import { CountActions } from './CountActions';
+import { ConditionLegend, useConditionRow } from './condition';
+import { conditionText } from './conditionOf';
+import { sizeText, type Sized } from './caseSize';
 import { useDrAccess } from '../disaster-responses/disasterResponses.api';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
 import { ScanField } from '../../components/ScanField';
@@ -46,6 +49,8 @@ export function InventoryPage() {
   const access = useDrAccess(dr?.id);
   // In the All DRs view a row is changed in its own DR, and a new item asks which DR it is for. The API checks each there.
   const canChange = roleCanEdit && (all || access.data?.inventory !== false);
+  // Marking a case sealed is part of shipping, so it goes by that permission.
+  const canSeal = roleCanEdit && (all || access.data?.shipping !== false);
   const drId = dr?.id ?? 0;
   // Admin, Logistics Fulfillment and DR users may read an item's history.
   const canSeeHistory = !!currentDr?.canViewAll || user?.role === 'DrUser';
@@ -58,7 +63,7 @@ export function InventoryPage() {
   const one = useInventory(all ? undefined : dr?.id, filter);
   const everyDr = useAllDrsInventory(all, filter);
   const { data, isLoading, isError, dataUpdatedAt, isFetching } = all ? everyDr : one;
-  const [editing, setEditing] = useState<{ drId: number; id?: number; form?: UpsertInventoryItem } | null>(null);
+  const [editing, setEditing] = useState<{ drId: number; id?: number; form?: UpsertInventoryItem; size?: Sized; newCase?: boolean } | null>(null);
   const [moving, setMoving] = useState<InventoryItem | null>(null);
   const locations = useLocations(moving?.disasterResponseId ?? dr?.id);
   const save = useSaveInventoryItem(editing?.drId ?? drId);
@@ -100,6 +105,7 @@ export function InventoryPage() {
     }
   };
 
+  const rowClassName = useConditionRow();
   const drNumberOf = (id: number) => currentDr?.options.find((o) => o.id === id)?.drNumber ?? '';
   const columns: ColumnDef<InventoryItem>[] = [
     ...(all ? [{ id: 'dr', accessorFn: (i: InventoryItem) => (i.inWarehouse ? 'Warehouse' : drNumberOf(i.disasterResponseId)), header: 'DR' } satisfies ColumnDef<InventoryItem>] : []),
@@ -120,8 +126,10 @@ export function InventoryPage() {
     { id: 'serial', accessorFn: (i) => i.serialNumber, header: 'Serial' },
     { id: 'asset', accessorFn: (i) => i.assetNumber, header: 'Asset' },
     { id: 'status', accessorFn: (i) => ITEM_STATUS_LABELS[i.status], header: 'Status', cell: ({ row }) => <span style={{ display: 'inline-flex', gap: 6 }}><ItemStatusPill status={row.original.status} />{!row.original.isActive && <span>(retired)</span>}</span> },
+    { id: 'condition', accessorFn: conditionText, header: 'Condition' },
     { id: 'location', accessorFn: (i) => i.locationName ?? '', header: 'Location' },
     { id: 'case', accessorFn: (i) => i.parentCaseNumber ?? (i.isCase ? `holds ${i.childCount}` : ''), header: 'In case' },
+    { id: 'size', accessorFn: sizeText, header: 'Dimensions' },
     { id: 'vendor', accessorFn: (i) => i.vendorName ?? '', header: 'Vendor' },
     { id: 'accessories', accessorFn: (i) => i.accessories ?? '', header: 'Accessories' },
     ...(canChange || canSeeHistory || data?.some((i) => i.isCase)
@@ -140,7 +148,7 @@ export function InventoryPage() {
                   <Tooltip content={`History of ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<HistoryRegular />} onClick={() => setHistoryOf(i)} /></Tooltip>
                 )}
                 {canChange && i.canModify !== false && i.canRetire !== false && (
-                  <Tooltip content={`Edit ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); setEditing({ drId: i.disasterResponseId, id: i.id, form: toForm(i) }); }} /></Tooltip>
+                  <Tooltip content={`Edit ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); setEditing({ drId: i.disasterResponseId, id: i.id, form: toForm(i), size: i }); }} /></Tooltip>
                 )}
                 {canChange && i.status === 'InStock' && !i.parentCaseId && (
                   <Tooltip content={`Move ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<ArrowRedoRegular />} onClick={() => { move.reset(); setMoveTo(null); setMoving(i); }} /></Tooltip>
@@ -172,6 +180,7 @@ export function InventoryPage() {
           <>
             <CountActions drId={dr.id} canStart={!all} />
             {canChange && <Button appearance="primary" icon={<AddRegular />} onClick={() => { save.reset(); setEditing({ drId: dr.id }); }}>New item</Button>}
+            {canChange && <Button icon={<AddRegular />} onClick={() => { save.reset(); setEditing({ drId: dr.id, newCase: true }); }}>New case</Button>}
           </>
         )}
       />
@@ -202,10 +211,11 @@ export function InventoryPage() {
       {caseMessage && <MessageBar intent="warning" layout="multiline"><MessageBarBody>{caseMessage}</MessageBarBody></MessageBar>}
       {isLoading && <Spinner label="Loading inventory..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load the inventory. Is the API running?</MessageBarBody></MessageBar>}
-      {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={tree.top} getSubRows={(i) => tree.inside.get(i.id)} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" fitToColumnSizes exportFileName="inventory.csv"
+      {data && <ConditionLegend />}
+      {data && <DataTable rowClassName={rowClassName} updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={tree.top} getSubRows={(i) => tree.inside.get(i.id)} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" fitToColumnSizes exportFileName="inventory.csv"
         selection={{ isSelected: (id) => picked.has(id), set: tick, label: (i) => i.itemNumber }} />}
       {opened && (
-        <CaseDialog key={opened.box.id} drId={opened.drId} box={opened.box} canEdit={canChange && (opened.drId !== drId || access.data?.inventory !== false)} onClose={() => setOpened(null)} />
+        <CaseDialog key={opened.box.id} drId={opened.drId} box={opened.box} canEdit={canChange && (opened.drId !== drId || access.data?.inventory !== false)} canSeal={canSeal} onClose={() => setOpened(null)} />
       )}
       {historyOf && <ItemHistoryDialog item={historyOf} onClose={() => setHistoryOf(null)} />}
       {printing && <LabelPrintDialog items={labels} onClose={() => setPrinting(false)} />}
@@ -215,14 +225,22 @@ export function InventoryPage() {
           key={editing.id ?? 'new'}
           drId={editing.drId}
           drChoices={all && editing.id === undefined ? currentDr?.options : undefined}
-          onDrChange={(id) => { save.reset(); setEditing({ drId: id }); }}
+          onDrChange={(id) => { save.reset(); setEditing({ drId: id, newCase: editing.newCase }); }}
           open
           onOpenChange={(open) => !open && setEditing(null)}
           itemId={editing.id}
           initialValue={editing.form}
+          initialSize={editing.size}
+          newCase={editing.newCase}
           isSubmitting={save.isPending}
           errorMessage={save.isError ? getErrorMessage(save.error) : null}
-          onSubmit={(dto) => save.mutate({ id: editing.id, dto }, { onSuccess: () => setEditing(null) })}
+          onSubmit={(dto) => save.mutate({ id: editing.id, dto }, {
+            onSuccess: (saved) => {
+              setEditing(null);
+              // A case just defined is empty, so go straight to putting things in it.
+              if (editing.newCase) void showCase(saved.disasterResponseId, () => fetchCase(saved.disasterResponseId, saved.id), `${saved.itemNumber} could not be opened.`);
+            },
+          })}
         />
       )}
 

@@ -425,6 +425,7 @@ test.describe('Shipping and receiving', () => {
 
       await actAs(page, 'Admin');
       await page.goto('/case-contents');
+      await page.getByRole('tab', { name: 'Cases' }).click();
       await page.getByRole('button', { name: 'Edit the size and cases for CASE-BOX' }).click();
       await page.getByLabel('Length (inches)').fill('18');
       await page.getByLabel('Width (inches)').fill('14');

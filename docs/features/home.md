@@ -14,10 +14,11 @@ Admins, Full Access and Logistics Fulfillment see the same tiles for each wareho
 
 ## Categories
 
-A kind of equipment is a category, and every item type is in exactly one. An Admin manages them on the same page (`/settings/tiles`):
+A kind of equipment is a category, and every item type is in exactly one. An Admin manages them on the same page (`/settings/tiles`), or under [Lookups](lookups.md) as the **Equipment Category** list:
 
 - **Add category** makes an empty one with no tile. Tick **Dashboard** or **SitRep** on its line to give it a tile.
 - **Items** shows the item types in a category and adds others. "Items" means item types, not single pieces of equipment: every item of a type follows it, on every Disaster Response. Adding a type takes it out of the category it was in, so to take one out, add it to another.
+- The order of the categories, here and on the tiles, is set with **Change order** under [Lookups](lookups.md).
 - **Remove** (the bin) takes a category off the list. If item types are in it, the Admin first chooses the category they move to; the API refuses otherwise. No equipment is deleted. Its tile and levels go. Adding the same name again brings it back empty.
 
 A removed category is switched off, not deleted (`ItemGroup.IsActive`), or `CatalogSeeder` would add the built-in ones back at the next start. If a new release adds an item type to a removed built-in category, that category comes back so the type can be found. Names are compared without regard to case, as the database does. Item types themselves cannot be created in the app.

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dims.Tests;
 
-// Scenarios 290 to 295 in docs/test-scenarios.md.
+// Scenarios 290 to 295 and 298 in docs/test-scenarios.md.
 public class CategoryTests
 {
     private static async Task<(ApplicationDbContext Db, ItemGroupsController Groups)> SeededAsync()
@@ -159,5 +159,45 @@ public class CategoryTests
     {
         foreach (var action in new[] { nameof(ItemGroupsController.Create), nameof(ItemGroupsController.AddItemTypes), nameof(ItemGroupsController.Remove) })
             Assert.Equal(Policies.Admin, PolicyAssert.PolicyOf(typeof(ItemGroupsController), action));
+    }
+
+    [Fact]
+    public async Task Scenario_298_categories_and_their_tiles_and_item_types_follow_the_order_an_admin_sets()
+    {
+        var (db, groups) = await SeededAsync();
+        var admin = new TestCurrentUser(AppRole.Admin);
+        async Task<List<ItemGroupDto>> ListAsync() => (await groups.GetAll(default)).Value!;
+        var before = await ListAsync();
+        Assert.Equal([SeedScenarios.AddedCategory, SeedScenarios.EmptyCategory], before.TakeLast(2).Select(g => g.Name)); // the sample order is not by name
+        var wanted = before.Select(g => g.Id).Reverse().ToList();
+
+        Assert.IsType<NoContentResult>(await groups.SetOrder(new ItemGroupOrderDto(wanted), default));
+
+        var after = await ListAsync();
+        Assert.Equal(wanted, after.Select(g => g.Id));
+        var tiles = (await new OverviewController(db, new DrAccessScope(db, admin), admin).Get(default)).Value!.DisasterResponses
+            .Single(d => d.DrNumber == SeedScenarios.TornadoDr).Tiles!.Select(t => t.Name).ToList();
+        Assert.True(tiles.Count > 1);
+        Assert.Equal(after.Select(g => g.Name).Where(tiles.Contains), tiles);
+        var typeGroups = (await new ItemTypesController(db).GetAll(default)).Value!.Select(t => t.ItemGroupId).ToList();
+        Assert.Equal(wanted.Where(typeGroups.Contains), typeGroups.Distinct());
+        Assert.Equal(typeGroups.Distinct().Count(), typeGroups.Zip(typeGroups.Skip(1)).Count(p => p.First != p.Second) + 1); // each group in one run
+
+        // A new one goes last, and a restart keeps the order.
+        var added = (await groups.Create(new NewItemGroupDto("Aardvarks"), default)).Value!;
+        await CatalogSeeder.EnsureDefaultsAsync(db);
+        Assert.Equal(wanted.Append(added.Id), (await ListAsync()).Select(g => g.Id));
+    }
+
+    [Fact]
+    public async Task Scenario_298_an_order_that_does_not_name_every_category_once_is_refused()
+    {
+        var (_, groups) = await SeededAsync();
+        var ids = (await groups.GetAll(default)).Value!.Select(g => g.Id).ToList();
+
+        foreach (var bad in new List<int>?[] { null, [], ids.Skip(1).ToList(), ids.Append(ids[0]).ToList(), ids.Skip(1).Append(ids[1]).ToList(), ids.Skip(1).Append(-1).ToList() })
+            Assert.IsType<ConflictObjectResult>(await groups.SetOrder(new ItemGroupOrderDto(bad), default));
+
+        Assert.Equal(ids, (await groups.GetAll(default)).Value!.Select(g => g.Id));
     }
 }

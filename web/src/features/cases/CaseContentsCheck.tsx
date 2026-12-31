@@ -7,6 +7,8 @@ import type { CaseContent, CaseDetail } from '../../api/types';
 import { isOffline } from '../../offline/offlineStore';
 import { useCandidates, useSetContents } from './cases.api';
 import { matchScan } from './matchScan';
+import { splitContents } from './splitContents';
+import { sizeText } from '../equipment/caseSize';
 
 /**
  * Says what is in one case. Packing: every item is scanned (or removed, or a new one scanned in), unless the seal was never
@@ -86,6 +88,7 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {save.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
+      {packing && sizeText(box) && <span>{`Dimensions: ${sizeText(box)}`}</span>}
       {packing && !box.isBox && (
         <Checkbox label="The seal on this case has not been broken" checked={intact}
           onChange={(_, d) => { setIntact(!!d.checked); setItems(recorded); setMessage(null); round.current++; setChecking([]); }} />
@@ -98,10 +101,13 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
       )}
       {candidates.isLoading && <Spinner size="tiny" label="Loading..." />}
       {items.length === 0 && <span>Nothing is in this case.</span>}
-      <ul aria-label={`Items in ${box.itemNumber}`} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-        {items.map((i) => (
+      {splitContents(items).filter((g) => g.list.length > 0).map((g) => (
+      <div key={g.name}>
+      <strong>{`${g.name} (${g.list.length})`}</strong>
+      <ul aria-label={`${g.name} in ${box.itemNumber}`} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        {g.list.map((i) => (
           <li key={i.id} style={{ borderTop: '1px solid var(--colorNeutralStroke2)', padding: '6px 0', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-            <span style={{ flex: 1, minWidth: 180 }}>{i.itemNumber} – {i.description}{i.isCase && ' (a case)'}</span>
+            <span style={{ flex: 1, minWidth: 180 }}>{i.itemNumber} – {i.description}</span>
             {!intact && <span>{found.has(i.id) ? '✓ Scanned' : 'Not scanned'}</span>}
             {packing && !intact && <Button size="small" aria-label={`Remove ${i.itemNumber}`} onClick={() => setItems((list) => list.filter((x) => x.id !== i.id))}>Remove</Button>}
             {showMaintenance && (
@@ -112,6 +118,8 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
           </li>
         ))}
       </ul>
+      </div>
+      ))}
       {!packing && lost > 0 && (
         <Checkbox label={`${lost} not scanned: not in the case, mark ${lost === 1 ? 'it' : 'them'} missing`} checked={confirmMissing}
           onChange={(_, d) => setConfirmMissing(!!d.checked)} />

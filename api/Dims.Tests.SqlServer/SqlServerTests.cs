@@ -1,8 +1,11 @@
 using Dims.Api.Controllers;
 using Dims.Application.Dtos;
+using Dims.Domain.Entities;
 using Dims.Domain.Enums;
 using Dims.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using static Dims.Tests.Results;
 
 namespace Dims.Tests.SqlServer;
@@ -123,6 +126,36 @@ public class SqlServerTests(SqlServerFixture sql)
 
         Assert.Equal(["991-27", "992-27"], await db.DisasterResponses.OrderBy(d => d.DrNumber).Select(d => d.DrNumber).ToListAsync());
         Assert.Equal(0, await db.InventoryItems.CountAsync());
+    }
+
+    [Fact]
+    public async Task Cases_already_in_inventory_get_the_size_of_their_type_when_the_database_is_updated()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        // As it was before: a type sized by its container only, one sized by an admin, one with neither, and something that is no case.
+        var group = new ItemGroup { Name = "T" };
+        var container = new Container { Name = "T 1520", Length = 20, Width = 16, Depth = 8 };
+        var dr = Seed.DisasterResponse(db);
+        foreach (var type in new[]
+        {
+            new ItemType { Name = "T-CONTAINER", IsCase = true, ItemGroup = group, Container = container },
+            new ItemType { Name = "T-ADMIN", IsCase = true, ItemGroup = group, Container = container, LengthInches = 12, WidthInches = 9, HeightInches = 4.5m },
+            new ItemType { Name = "T-NONE", IsCase = true, ItemGroup = group },
+            new ItemType { Name = "T-THING", ItemGroup = group, LengthInches = 3, WidthInches = 2, HeightInches = 1 },
+        })
+            db.InventoryItems.Add(new InventoryItem { DisasterResponseId = dr.Id, ItemType = type, ItemNumber = type.Name });
+        await db.SaveChangesAsync();
+        var all = db.Database.GetMigrations().ToList();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(all[all.FindIndex(m => m.EndsWith("_CaseDimensions")) - 1]);
+
+        await migrator.MigrateAsync();
+
+        var sizes = await db.InventoryItems.AsNoTracking().ToDictionaryAsync(i => i.ItemNumber, i => (i.LengthInches, i.WidthInches, i.HeightInches));
+        Assert.Equal((20m, 16m, 8m), sizes["T-CONTAINER"]);
+        Assert.Equal((12m, 9m, 4.5m), sizes["T-ADMIN"]);
+        Assert.Equal((null, null, null), sizes["T-NONE"]);
+        Assert.Equal((null, null, null), sizes["T-THING"]);
     }
 
     [Fact]
@@ -265,14 +298,9 @@ public class SqlServerTests(SqlServerFixture sql)
         var chapter = await PlaceAsync("CHAP", "Chapter");
         var shelf = await PlaceAsync("SHELF", "A national shelf", site: 0);
         foreach (var (dr, place) in new[] { (a, onlyA), (a, both), (b, both) }) await AddAsync("DrOutsidePlaces", "DisasterResponseId, LocationId", $"{dr}, {place}");
-        async Task<int> ItemAsync(int dr, string number, string vendor, string status, string location)
-        {
-            db.InventoryItems.Add(new Dims.Domain.Entities.InventoryItem { DisasterResponseId = dr, ItemTypeId = type, ItemNumber = number, Description = number });
-            await db.SaveChangesAsync();
-            db.ChangeTracker.Clear();
-            await db.Database.ExecuteSqlRawAsync($"UPDATE InventoryItems SET VendorId = {vendor}, Status = '{status}', LocationId = {location} WHERE ItemNumber = '{number}'");
-            return await db.InventoryItems.Where(i => i.ItemNumber == number).Select(i => i.Id).SingleAsync();
-        }
+        Task<int> ItemAsync(int dr, string number, string vendor, string status, string location) => AddAsync("InventoryItems",
+            "DisasterResponseId, ItemTypeId, ItemNumber, Description, VendorId, Status, LocationId, AssetNumber, SerialNumber, Manufacturer, ModelNumber, ReceivedVia, Accessories, MaintenanceNote, IsSealed, NationalControl, IsActive",
+            $"{dr}, {type}, '{number}', '{number}', {vendor}, '{status}', {location}, '', '', '', '', '', '', '', 0, 0, 1");
         await ItemAsync(a, "OWN", $"{shared}", "InStock", "NULL");
         await ItemAsync(b, "BORROWED", $"{shared}", "InStock", "NULL");
         await ItemAsync(b, "NATIONAL", $"{national}", "InStock", "NULL");

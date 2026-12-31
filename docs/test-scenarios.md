@@ -257,6 +257,18 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 248 | Signing in by emailed code with Keep me signed in for 30 days ticked lasts 30 days and survives closing the browser (sample user: `viewer@example.org`) | `EmailSignInTests`, `LoginPage.test.tsx`, `session.test.ts`, `e2e/sign-in.spec.ts` |
 | 249 | Left unticked, the sign-in lasts 8 hours and closing the browser ends it; signing out ends either kind at once | `EmailSignInTests`, `session.test.ts`, `e2e/sign-in.spec.ts` |
 | 256 | Marking a problem fixed asks what was done and keeps it; it may be left blank (sample: the battery of `E547-0004`) | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 257 | A new case takes its type's dimensions and can be given its own; so do a new box and an expected case | `CaseDimensionTests`, `equipmentPages.test.tsx`, `e2e/cases.spec.ts` |
+| 258 | Changing one case's dimensions leaves its type and other cases alone; blank goes back to the type's; a new type brings its own (sample: `VZN-C01`) | `CaseDimensionTests`, `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 259 | Dimensions are all three, over 0 and at most 500 inches | `CaseDimensionTests`, `CaseDialog.test.tsx` |
+| 260 | A DR user cannot change the dimensions of another DR's case or of national equipment (sample: `RTV-C01`) | `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 261 | Every case has dimensions, existing ones filled in from their type (sample: `BOX-0001` has its own) | `CaseDimensionTests`, `SqlServerTests` |
+| 262 | What fits goes by the case's own dimensions | `CaseDimensionTests` |
+| 263 | A case is defined, filled, sealed and shipped, with its dimensions on the packing list; an empty case is not sealed | `CaseDimensionTests`, `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 264 | Packing or unpacking breaks the seal, also from the item form and of the case something came from | `CaseDimensionTests` |
+| 265 | A case shows the items and the cases in it separately (sample: `BOX-0001`) | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 266 | Several items are found, ticked and added to a case at once | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 267 | Items are dragged onto a case, one or everything ticked | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 268 | Case Contents lists items and cases on their own tabs | `caseContents.test.tsx`, `e2e/shipping.spec.ts` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |

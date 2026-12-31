@@ -45,7 +45,8 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         i.Location != null && i.Location.IsLogisticsCenter,
         !(drUser && i.Location != null && i.Location.IsLogisticsCenter), i.Accessories,
         // National equipment (a national vendor, or kept at the center) is not a DR user's to retire.
-        !(drUser && ((i.Location != null && i.Location.IsLogisticsCenter) || (i.Vendor != null && i.Vendor.DisasterResponseId == null))), i.MaintenanceNote));
+        !(drUser && ((i.Location != null && i.Location.IsLogisticsCenter) || (i.Vendor != null && i.Vendor.DisasterResponseId == null))), i.MaintenanceNote,
+        i.LengthInches, i.WidthInches, i.HeightInches));
     }
 
     private const string NotYourItemMessage = "This item is in a warehouse. Only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it.";
@@ -286,6 +287,14 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         if (dto.VendorId is { } vendorId
             && !await Db.Vendors.AsNoTracking().AnyAsync(v => v.Id == vendorId && (v.DisasterResponseId == drId || v.DisasterResponseId == null || v.AlsoOn.Any(a => a.DisasterResponseId == drId)), ct))
             return "Choose a vendor from this Disaster Response or a national vendor.";
+
+        // Putting something in a case, or taking it out, means its seal (and that of any case around it) was broken.
+        if (entity.ParentCaseId != parent?.Id)
+            foreach (var opened in await CaseTree.AroundAsync(Db.InventoryItems, [entity.ParentCaseId, parent?.Id], ct)) opened.IsSealed = false;
+        if (!type.IsCase) entity.TakeSizeFrom(type);
+        else if (dto.CaseSize is { LengthInches: not null } size)
+            (entity.LengthInches, entity.WidthInches, entity.HeightInches) = (size.LengthInches, size.WidthInches, size.HeightInches);
+        else if (dto.CaseSize is not null || entity.ItemTypeId != type.Id) entity.TakeSizeFrom(type);
 
         entity.ItemNumber = Clean(dto.ItemNumber);
         entity.AssetNumber = Clean(dto.AssetNumber);

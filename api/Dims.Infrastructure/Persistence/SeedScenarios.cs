@@ -81,13 +81,15 @@ public static class SeedScenarios
 
     // 13. A cardboard box of mixed items
     public const string MixedBox = "BOX-0001";
+    /// <summary>Its own size inside, bigger than the 18 x 14 x 12 of its item type.</summary>
+    public static readonly (decimal Length, decimal Width, decimal Height) MixedBoxSize = (24, 18, 16);
 
     // 14. A case inside that box, and sample sizes in inches
     public const string CaseInTheBox = "VZN-C90";
     public const string PhoneInTheInnerCase = "VZN-C91";
     public static readonly (string Type, decimal Length, decimal Width, decimal Height)[] SampleSizes =
     [
-        ("CASE-BOX", 18, 14, 12), ("CASE-VZN", 16, 12, 6), ("CASE-LE548", 22, 18, 14),
+        ("CASE-BOX", 18, 14, 12),
         ("CELL-VS", 6, 3, 1), ("BAR", 7, 4, 3), ("CAM-WEB", 4, 3, 3), ("LT-E5480", 14, 10, 1),
     ];
 

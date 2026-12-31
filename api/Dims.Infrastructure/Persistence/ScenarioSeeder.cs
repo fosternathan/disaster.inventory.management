@@ -233,6 +233,10 @@ public static class ScenarioSeeder
             if (type.Capacity is null && name != CaseFit.BoxTypeName && Regex.Match(type.Description, @"(\d+) ?PK") is { Success: true } pack)
                 type.Capacity = int.Parse(pack.Groups[1].Value, CultureInfo.InvariantCulture);
         }
+        // Each case has its item type's size, but one box was measured and is bigger than the rest.
+        foreach (var held in db.InventoryItems.Local.Where(i => i.ItemType is { IsCase: true })) held.TakeSizeFrom(held.ItemType!);
+        var bigger = db.InventoryItems.Local.Single(i => i.DisasterResponse == tornado && i.ItemNumber == SeedScenarios.MixedBox);
+        (bigger.LengthInches, bigger.WidthInches, bigger.HeightInches) = SeedScenarios.MixedBoxSize;
         await db.SaveChangesAsync(ct);
         await SeedPastAsync(db, drs[SeedScenarios.FloodDr].Id, lfc.Id, now, ct);
         await LodgeStaffAsync(db, ct);

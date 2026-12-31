@@ -1,5 +1,8 @@
 namespace Dims.Application.Dtos;
 
+/// <summary>The size of one case inside, in inches. With all three left out it takes its item type's size.</summary>
+public record CaseSizeDto(decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null);
+
 public record NewBoxDto(int LocationId);
 
 public record NewAccessoryDto(string? Name);
@@ -15,7 +18,8 @@ public record CaseContentDto(int Id, string ItemNumber, string Description, stri
 /// <summary>A case and what is recorded as being in it.</summary>
 public record CaseDto(int Id, string ItemNumber, string Description, string SerialNumber, string Status, int? LocationId, string LocationName,
     bool AtLogisticsCenter, bool IsSealed, string DrNumber, List<CaseContentDto> Items,
-    int? ParentCaseId = null, string? ParentCaseNumber = null, bool IsBox = false, int? Capacity = null, int SpareCases = 0);
+    int? ParentCaseId = null, string? ParentCaseNumber = null, bool IsBox = false, int? Capacity = null, int SpareCases = 0,
+    decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null, bool CanResize = true);
 
 /// <summary>
 /// What was found in a case. <c>ItemIds</c> is everything now in it: others are taken out, and any listed that were not in it are

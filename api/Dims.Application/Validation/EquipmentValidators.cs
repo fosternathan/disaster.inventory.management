@@ -1,5 +1,6 @@
 using FluentValidation;
 using Dims.Application.Dtos;
+using Dims.Domain.Enums;
 
 namespace Dims.Application.Validation;
 
@@ -44,6 +45,10 @@ public class UpsertInventoryItemValidator : AbstractValidator<UpsertInventoryIte
         RuleFor(i => i.Description).MaximumLength(100).WithMessage("Description can be at most 100 characters.");
         RuleFor(i => i.AssetNumber).MaximumLength(50).WithMessage("Asset number can be at most 50 characters.");
         RuleFor(i => i.Accessories).MaximumLength(500).WithMessage("Accessories can be at most 500 characters.");
+        RuleFor(i => i.CaseSize).Custom((size, context) =>
+        {
+            if (size is not null && CaseFit.SizeProblem(size.LengthInches, size.WidthInches, size.HeightInches) is { } problem) context.AddFailure(problem);
+        });
     }
 }
 

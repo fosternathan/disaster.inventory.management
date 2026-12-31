@@ -9,6 +9,7 @@ One file per user-visible feature. Add the file, and its scenarios in [../test-s
 | Lookups | Built | [lookups.md](lookups.md) |
 | Settings and the header logo | Built | [settings-and-branding.md](settings-and-branding.md) |
 | Home dashboard for every DR and warehouse | Built | [home.md](home.md) |
+| Equipment categories: add, remove, and put item types in them | Built | [home.md](home.md#categories) |
 | Locations as a tree, shared between DRs | Built | [locations.md](locations.md), [locations-and-vendors.md](locations-and-vendors.md) |
 | Own names, words and color per installation | Built | [customizing.md](customizing.md) |
 | Logs (audit and security) | Built | [logs.md](logs.md) |

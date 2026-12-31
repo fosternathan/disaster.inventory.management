@@ -30,6 +30,8 @@ The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Del
 
 Loading the sample data resets the tile settings: laptops have two levels (200 and 100, so always low), printers one (below 1, so ample) and cell phones one (below 10, so yellow on the tornado DR), the rest none. Radios are on the dashboard only, GPS on the SitRep only.
 
+It also puts every item type back in the catalog's category, brings back removed built-in categories, and adds two that an Admin might have made: **Projectors**, with the item type `PROJ` moved into it from Misc, and **Drones**, still empty.
+
 ## An item with a past
 
 `E547-0004`, a laptop on the tornado DR, was on the flood DR first (a loose hinge was typed while packing, then cleared), went back to the Logistics Fulfillment Center, and came to the tornado DR, where it was issued, returned and had its battery replaced (the note says so). `SeedPastAsync` writes that past into the audit log, which its histories are read from.

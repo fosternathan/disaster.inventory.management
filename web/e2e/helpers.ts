@@ -60,6 +60,7 @@ export function api(request: APIRequestContext, role: Role = 'Admin') {
     get: async (path: string) => request.get(`${API_URL}${path}`, { headers: await authHeaders(request, role) }),
     put: async (path: string, data: unknown) => request.put(`${API_URL}${path}`, { headers: await authHeaders(request, role), data }),
     post: async (path: string, data: unknown) => request.post(`${API_URL}${path}`, { headers: await authHeaders(request, role), data }),
+    delete: async (path: string) => request.delete(`${API_URL}${path}`, { headers: await authHeaders(request, role) }),
   };
 }
 

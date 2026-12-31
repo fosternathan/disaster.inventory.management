@@ -22,12 +22,42 @@ export function useItemGroupTiles() {
   return useQuery({ queryKey: ['item-groups'], queryFn: async () => (await apiClient.get<ItemGroupTile[]>('/item-groups')).data });
 }
 
-export function useSaveItemGroupTile() {
+/** What changes on screen when a category, what is in it or its tile does. */
+function useCategoriesChanged() {
   const client = useQueryClient();
+  return () => Promise.all(['item-groups', 'item-types', 'overview', 'stock-tiles'].map((key) => client.invalidateQueries({ queryKey: [key] })));
+}
+
+/** Adds a category to put item types in. Admin only. */
+export function useAddCategory() {
+  const onSuccess = useCategoriesChanged();
+  return useMutation({ mutationFn: async (name: string) => (await apiClient.post<ItemGroupTile>('/item-groups', { name })).data, onSuccess });
+}
+
+/** Moves item types into a category, out of the ones they are in. Admin only. */
+export function useAddItemTypes() {
+  const onSuccess = useCategoriesChanged();
+  return useMutation({
+    mutationFn: async ({ id, itemTypeIds }: { id: number; itemTypeIds: number[] }) => { await apiClient.post(`/item-groups/${id}/item-types`, { itemTypeIds }); },
+    onSuccess,
+  });
+}
+
+/** Removes a category; `moveTo` is where its item types go, if it has any. Admin only. */
+export function useRemoveCategory() {
+  const onSuccess = useCategoriesChanged();
+  return useMutation({
+    mutationFn: async ({ id, moveTo }: { id: number; moveTo: number | null }) => { await apiClient.delete(`/item-groups/${id}`, { params: moveTo ? { moveTo } : {} }); },
+    onSuccess,
+  });
+}
+
+export function useSaveItemGroupTile() {
+  const onSuccess = useCategoriesChanged();
   return useMutation({
     mutationFn: async ({ id, showOnDashboard, showOnSitrep, levels }: ItemGroupTile) => {
       await apiClient.put(`/item-groups/${id}/tile`, { showOnDashboard, showOnSitrep, levels });
     },
-    onSuccess: () => Promise.all(['item-groups', 'overview', 'stock-tiles'].map((key) => client.invalidateQueries({ queryKey: [key] }))),
+    onSuccess,
   });
 }

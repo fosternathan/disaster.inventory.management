@@ -263,6 +263,12 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 254 | Existing vendors and outside places become one list; equipment, returns and shipments keep what they point at | `SqlServerTests` |
 | 255 | The menu has one Vendors entry for every role, and an old Outside Places link opens it | `AppRoutes.test.tsx`, `vendors.spec.ts` |
 | 256 | Marking a problem fixed asks what was done and keeps it; it may be left blank (sample: the battery of `E547-0004`) | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 290 | An Admin adds an equipment category, empty and with no tile; a blank, long or taken name is refused | `CategoryTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
+| 291 | Item types are added to a category, leaving the one they were in, and the tiles follow (sample: `PROJ` in Projectors) | `CategoryTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
+| 292 | An empty category is removed, and the same name brings it back (sample: Drones) | `CategoryTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
+| 293 | A category in use is removed only by choosing where its item types go, and no equipment is lost | `CategoryTests`, `SqlServerTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
+| 294 | A restart does not undo what an Admin changed, also when a built-in category was added back in other letters; loading the sample data does | `CategoryTests`, `SqlServerTests` |
+| 295 | Only an Admin changes categories | `CategoryTests`, `e2e/categories.spec.ts` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |

@@ -113,6 +113,38 @@ public class SqlServerTests(SqlServerFixture sql)
         Assert.Equal(CatalogCount(), await db.ItemTypes.CountAsync());
     }
 
+    // Scenarios 290 to 293
+    [Fact]
+    public async Task A_category_is_added_filled_and_removed_and_no_equipment_is_lost()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await DatabaseSeeder.SeedAsync(db);
+        var groups = new ItemGroupsController(db);
+        var items = await db.InventoryItems.CountAsync();
+        var laptops = await db.ItemGroups.SingleAsync(g => g.Name == "Laptops");
+        var types = await db.ItemTypes.Where(t => t.ItemGroupId == laptops.Id).Select(t => t.Id).ToListAsync();
+
+        var added = (await groups.Create(new NewItemGroupDto("Computers"), default)).Value!;
+        Assert.Equal(409, StatusOf((await groups.Create(new NewItemGroupDto("COMPUTERS"), default)).Result!));
+        Assert.Equal(204, StatusOf(await groups.AddItemTypes(added.Id, new ItemGroupItemTypesDto(types), default)));
+        Assert.Equal(204, StatusOf(await groups.Remove(laptops.Id, null, default))); // empty now
+        Assert.Equal(409, StatusOf(await groups.Remove(added.Id, null, default)));
+        Assert.Equal(laptops.Id, (await groups.Create(new NewItemGroupDto("Laptops"), default)).Value!.Id);
+        Assert.Equal(204, StatusOf(await groups.Remove(added.Id, laptops.Id, default)));
+
+        Assert.Equal(types.Order(), (await db.ItemTypes.Where(t => t.ItemGroupId == laptops.Id).Select(t => t.Id).ToListAsync()).Order());
+        Assert.Equal(items, await db.InventoryItems.CountAsync());
+
+        // Added back in other letters, a built-in category is still the same one at the next start, and loading the sample data restores it.
+        await groups.Create(new NewItemGroupDto("Computers"), default);
+        Assert.Equal(204, StatusOf(await groups.Remove(laptops.Id, added.Id, default)));
+        await groups.Create(new NewItemGroupDto("laptops"), default);
+        await CatalogSeeder.EnsureDefaultsAsync(db);
+        Assert.Equal("laptops", (await db.ItemGroups.SingleAsync(g => g.Name == "Laptops")).Name);
+        await DatabaseSeeder.SeedAsync(db);
+        Assert.Equal("Laptops", (await db.ItemGroups.SingleAsync(g => g.Name == "Laptops")).Name);
+    }
+
     [Fact]
     public async Task The_training_data_loads_on_SQL_Server_after_the_sample_data()
     {

@@ -53,7 +53,7 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 | `.../sitreps/{id}/email` | Send a situation report to the DR's addresses |
 | `.../counts/{id}/review` | What finishing a count will change |
 | `.../counts/sheet`, `api/count-sheets`, `api/count-sheets/places` | A count sheet PDF for a DR's location; for any location (Admin, Full Access, Logistics Fulfillment) |
-| `api/item-groups`, `.../{id}/tile`, `.../sitreps/tiles` | Tile settings (Admin, `ItemGroupStockLevels`); a DR's SitRep tiles |
+| `api/item-groups`, `.../{id}`, `.../{id}/item-types`, `.../{id}/tile`, `.../sitreps/tiles` | Equipment categories, the item types in them and tile settings (Admin, `ItemGroupStockLevels`); a DR's SitRep tiles |
 | `api/item-types/{id}/dashboard` | A type's dashboard color and restock level |
 | `.../inventory/{id}/history`, `.../history/places`, `.../history/drs`, `.../history/maintenance`, `.../history/issues`, `.../inventory/{id}/notes` | An item's full record |
 | `api/notifications` | In-app notices and marking them read |

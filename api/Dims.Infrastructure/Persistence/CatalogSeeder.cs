@@ -11,7 +11,8 @@ public static class CatalogSeeder
 {
     public static async Task EnsureDefaultsAsync(ApplicationDbContext db, CancellationToken ct = default)
     {
-        var groups = await db.ItemGroups.ToDictionaryAsync(g => g.Name, ct);
+        // Without regard to case, as the database compares them: an admin may have added a category back as "laptops".
+        var groups = await db.ItemGroups.ToDictionaryAsync(g => g.Name, StringComparer.OrdinalIgnoreCase, ct);
         foreach (var (name, dashboard, sitrep) in CatalogDefaults.ItemGroups.Where(g => !groups.ContainsKey(g.Name)))
         {
             var group = new ItemGroup { Name = name, ShowOnDashboard = dashboard, ShowOnSitrep = sitrep };
@@ -41,6 +42,8 @@ public static class CatalogSeeder
                 ItemGroup = groups[d.Group],
                 Container = d.Container is null ? null : containers[d.Container],
             };
+            // A new type must be findable, so it brings back its category if an admin had removed that.
+            type.ItemGroup.IsActive = true;
             db.ItemTypes.Add(type);
             types[d.Name] = type;
         }

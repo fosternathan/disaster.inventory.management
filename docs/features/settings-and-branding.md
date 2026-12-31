@@ -14,9 +14,9 @@ Administration > Settings (Admin only; everyone else sees "Admin access required
 
 If the chosen image fails to load, the header shows a neutral icon.
 
-## Dashboard and SitRep tiles
+## Equipment categories and tiles
 
-Which kinds of equipment have a tile, and their stock levels and colors, on their own page (`/settings/tiles`), opened from its line in the settings grid: see [Home](home.md#tiles).
+The equipment categories, the item types in each, which categories have a tile, and their stock levels and colors, on their own page (`/settings/tiles`), opened from its line in the settings grid: see [Home](home.md#tiles) and [Categories](home.md#categories).
 
 ## Hotels from Disaster Lodging Management
 

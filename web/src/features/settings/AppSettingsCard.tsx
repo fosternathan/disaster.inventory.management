@@ -59,7 +59,7 @@ export function AppSettingsCard() {
     if (!data) return [];
     const all: Row[] = [
       ...data.map((setting) => ({ label: settingLabel(setting), value: setting.value, setting })),
-      { label: 'Dashboard and SitRep tiles', to: '/settings/tiles', value: groups ? `${groups.filter((g) => g.showOnDashboard).length} on the dashboard, ${groups.filter((g) => g.showOnSitrep).length} on the SitRep` : '' },
+      { label: 'Equipment categories and tiles', to: '/settings/tiles', value: groups ? `${groups.length} categories, ${groups.filter((g) => g.showOnDashboard).length} on the dashboard, ${groups.filter((g) => g.showOnSitrep).length} on the SitRep` : '' },
       { label: 'Header logo', to: '/settings/logo', value: branding ? (branding.logoDataUrl ? 'Your own logo' : 'The default logo') : '' },
       { label: 'Names and color', to: '/settings/names', value: branding ? `${branding.appName || DEFAULT_NAME}, ${branding.color || 'built-in color'}` : '' },
     ].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));

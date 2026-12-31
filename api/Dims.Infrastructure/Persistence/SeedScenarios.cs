@@ -106,6 +106,11 @@ public static class SeedScenarios
     // A radio that came back from the tornado DR and is on the shelf at the LFC, so that DR has run out of radios
     public const string ReturnedToWarehouseRadio = "RAD-0001";
 
+    // Categories an admin added to the catalog's own: one with an item type moved into it, and one still empty
+    public const string AddedCategory = "Projectors";
+    public const string AddedCategoryType = "PROJ";
+    public const string EmptyCategory = "Drones";
+
     // 10. Staff
     public const string DepartedStaffEmail = "jordan.ellis@example.org";
 }

@@ -21,16 +21,20 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
     private static readonly UpsertLocationValidator Validator = new();
 
     /// <summary>
-    /// This DR's locations and the warehouse; <c>includeOutside=true</c> adds the outside places listed on the DR, for shipping. An Admin can pass <c>all=true</c> to list every Disaster Response's
-    /// locations, each with its DR number, to see which DR a location is on.
+    /// This DR's locations and the warehouse. <c>includeOutside=true</c> adds the vendors this DR can ship to, for shipping;
+    /// <c>includeNational=true</c> adds the other national locations, for someone with warehouse access. An Admin can pass
+    /// <c>all=true</c> to list every Disaster Response's locations, each with its DR number. Vendors are kept on the Vendors screen.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<List<LocationDto>>> GetAll(int drId, [FromQuery] bool all = false, CancellationToken ct = default, [FromQuery] bool includeOutside = false)
+    public async Task<ActionResult<List<LocationDto>>> GetAll(int drId, [FromQuery] bool all = false, CancellationToken ct = default, [FromQuery] bool includeOutside = false, [FromQuery] bool includeNational = false)
     {
         if (!await CanUseDrAsync(drId, ct)) return NotFound();
         if (all && !currentUser.IsAdmin) return StatusCode(StatusCodes.Status403Forbidden, "Only an Admin can list every Disaster Response's locations.");
-        var query = Db.Locations.AsNoTracking().Where(l => all || (l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId)))
-            || (l.DisasterResponseId == null && (l.IsLogisticsCenter || (includeOutside && Db.DrOutsidePlaces.Any(p => p.LocationId == l.Id && p.DisasterResponseId == drId)))));
+        var national = includeNational && await scope.HasWarehouseAccessAsync(ct);
+        var sendable = Db.PlacesOfVendorsFor(drId);
+        var query = Db.Locations.AsNoTracking().Where(l => ((all || national) && l.DisasterResponseId == null && !Db.Vendors.Any(v => v.LocationId == l.Id))
+            || (all && l.DisasterResponseId != null) || (l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId)))
+            || (l.DisasterResponseId == null && (l.IsLogisticsCenter || (includeOutside && sendable.Contains(l.Id)))));
         // Item counts are for this DR, except in the all-DRs view where each location counts everything stored there.
         var found = await query
             .OrderByDescending(l => l.IsLogisticsCenter).ThenBy(l => l.DisasterResponse!.DrNumber).ThenBy(l => l.Code)
@@ -120,16 +124,16 @@ public class LocationsController(IApplicationDbContext db, IDrAccessScope scope,
 
     /// <summary>
     /// The location to change. A DR's own users and editors reach the locations of that DR; warehouse access adds the national locations; an
-    /// Admin reaches every location, whichever DR it is on.
+    /// Admin reaches every location, whichever DR it is on. Where a vendor is, is changed on the vendor.
     /// </summary>
     private async Task<Location?> FindEditableAsync(int id, int drId, CancellationToken ct)
     {
         var national = await scope.HasWarehouseAccessAsync(ct);
         return await Db.Locations.Include(l => l.AlsoOn).FirstOrDefaultAsync(
-            l => l.Id == id && (l.DisasterResponseId == drId || currentUser.IsAdmin || (national && l.DisasterResponseId == null)), ct);
+            l => l.Id == id && !Db.Vendors.Any(v => v.LocationId == l.Id) && (l.DisasterResponseId == drId || currentUser.IsAdmin || (national && l.DisasterResponseId == null)), ct);
     }
 
-    /// <summary>Sets which other DRs use a DR's location; null leaves them as they are. National places have their own lists.</summary>
+    /// <summary>Sets which other DRs use a DR's location; null leaves them as they are. A national one is not on a DR.</summary>
     private async Task<ActionResult?> ShareAsync(Location entity, List<int>? drIds, CancellationToken ct)
     {
         if (drIds is null || entity.DisasterResponseId is null) return null;

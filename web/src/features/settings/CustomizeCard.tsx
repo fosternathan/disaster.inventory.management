@@ -7,7 +7,7 @@ import { useBranding, useSaveCustomization } from './branding.api';
 
 export const MENU_ENTRIES: [string, string][] = [
   ['/', 'Home'], ['/inventory', 'Inventory'], ['/shipping-receiving', 'Shipping and Receiving'], ['/issue-return', 'Issue and Return'],
-  ['/vendor-returns', 'Outside Places'], ['/counts', 'Counts'], ['/missing-stock', 'Missing Stock'], ['/locations', 'Locations'], ['/vendors', 'Vendors'],
+  ['/counts', 'Counts'], ['/missing-stock', 'Missing Stock'], ['/locations', 'Locations'], ['/vendors', 'Vendors'],
   ['/staff', 'Staff'], ['/dr-team', 'DR Team'], ['/vehicles', 'Vehicles'], ['/hotels', 'Hotels'], ['/sitreps', 'SitReps'], ['/reports', 'Reports'],
   ['/disaster-responses', 'Disaster Responses'], ['/settings', 'Settings'], ['/users', 'Users and Roles'], ['/lookups', 'Lookups'],
   ['/case-contents', 'Case Contents'], ['/logs', 'Logs'],

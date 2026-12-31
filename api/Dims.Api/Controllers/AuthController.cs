@@ -17,7 +17,7 @@ namespace Dims.Api.Controllers;
 public class AuthController(EmailSignInService signIn) : ControllerBase
 {
     public record RequestCodeDto(string? Email);
-    public record SignInWithCodeDto(string? Email, string? Code, bool RememberMe = false);
+    public record SignInWithCodeDto(string? Email, string? Code);
 
     /// <summary>The signed-in session. The token is shown only here; the browser keeps it and sends it as a Bearer token.</summary>
     public record SessionDto(string Token, DateTime ExpiresAtUtc, string DisplayName, string Email, string Role);
@@ -34,12 +34,12 @@ public class AuthController(EmailSignInService signIn) : ControllerBase
         return Accepted(new { message = CodeRequestedMessage });
     }
 
-    /// <summary>Exchanges a correct, unexpired code for a session. A wrong code uses up one of the code's attempts. RememberMe keeps the session for 30 days.</summary>
+    /// <summary>Exchanges a correct, unexpired code for a session. A wrong code uses up one of the code's attempts.</summary>
     [HttpPost("email/sign-in")]
     [EnableRateLimiting(RateLimiting.Heavy)]
     public async Task<ActionResult<SessionDto>> SignInWithCode(SignInWithCodeDto dto, CancellationToken ct)
     {
-        var result = await signIn.SignInWithCodeAsync(dto.Email ?? string.Empty, dto.Code ?? string.Empty, ClientIp(), ct, dto.RememberMe);
+        var result = await signIn.SignInWithCodeAsync(dto.Email ?? string.Empty, dto.Code ?? string.Empty, ClientIp(), ct);
         if (result is null) return BadRequest("The code is incorrect or has expired. Request a new code and try again.");
         return ToSession(result);
     }

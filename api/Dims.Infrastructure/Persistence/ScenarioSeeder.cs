@@ -182,13 +182,13 @@ public static class ScenarioSeeder
         var drs = await db.DisasterResponses.Include(d => d.Users).ToDictionaryAsync(d => d.DrNumber, ct);
         SeedTornado(new Ctx(db, types, drs[SeedScenarios.TornadoDr], lfc, now), nhq, misc);
         SeedWildfire(new Ctx(db, types, drs[SeedScenarios.WildfireDr], lfc, now), nhq);
-        // A tornado location and vendor that the wildfire DR uses too.
+        // A tornado location that the wildfire DR uses too, and an external vendor on each DR that the other does not see.
         var yard = new Location { DisasterResponse = drs[SeedScenarios.TornadoDr], Code = SeedScenarios.SharedPlace, Name = "Shared Staging Yard", City = "Joplin", State = "MO", IsSite = true };
         yard.AlsoOn.Add(new DrOutsidePlace { DisasterResponse = drs[SeedScenarios.WildfireDr] });
-        var rentals = new Vendor { DisasterResponse = drs[SeedScenarios.TornadoDr], Code = "SHR", CompanyName = "Regional Radio Rentals", City = "Tulsa", State = "OK" };
-        rentals.AlsoOn.Add(new DrVendor { DisasterResponse = drs[SeedScenarios.WildfireDr] });
         db.Locations.Add(yard);
-        db.Vendors.Add(rentals);
+        db.Vendors.AddRange(
+            new Vendor { DisasterResponse = drs[SeedScenarios.TornadoDr], Code = SeedScenarios.TornadoVendor, CompanyName = "Regional Radio Rentals", City = "Tulsa", State = "OK" },
+            new Vendor { DisasterResponse = drs[SeedScenarios.WildfireDr], Code = SeedScenarios.WildfireVendor, CompanyName = "Sierra Generator Rentals", City = "Redding", State = "CA" });
         await db.SaveChangesAsync(ct);
         // Notes and a notification, on the tornado DR.
         var tornadoId = drs[SeedScenarios.TornadoDr].Id;
@@ -352,6 +352,17 @@ public static class ScenarioSeeder
         await db.SaveChangesAsync(ct);
     }
 
+    private static Vendor Sendable(DisasterResponse? dr, string code, string name, string city, string state) => new()
+    {
+        DisasterResponse = dr,
+        Code = code,
+        CompanyName = name,
+        City = city,
+        State = state,
+        CanShipTo = true,
+        Location = new Location { Code = code, Name = name, City = city, State = state, IsSite = true },
+    };
+
     private static void SeedTornado(Ctx c, Vendor nhq, Vendor misc)
     {
         var opened = new DateOnly(2021, 12, 13);
@@ -431,21 +442,12 @@ public static class ScenarioSeeder
         var shipD = c.Ship(hq, c.Lfc, shippedDaysAgo: 1, receivedDaysAgo: null);
         c.Pack(shipD, returnCase, SeedScenarios.ReturnTracking, "Ups", shipped: true, received: false);
 
-        // Outside places, and an item already sent to one.
-        var microsoft = new Location
-        {
-            Code = SeedScenarios.OutsideVendorPlace,
-            Name = "Microsoft",
-            City = "Redmond",
-            State = "WA",
-            IsSite = true,
-            ContactName = "Pat Jordan",
-            Phone = "555-0142",
-            ContactEmail = "returns@example.org"
-        };
-        c.Db.Locations.AddRange(microsoft, new Location { Code = SeedScenarios.OutsideChapterPlace, Name = "Springfield Chapter", City = "Springfield", State = "IL", IsSite = true });
-        c.Db.DrOutsidePlaces.Add(new DrOutsidePlace { DisasterResponse = c.Dr, Location = microsoft });
-        c.Item("LT-E5480", SeedScenarios.SentOutsideItem, "Laptop: Dell E5480", null, ItemStatus.ReturnedToVendor, serial: "SN-OUT-0001").Location = microsoft;
+        // Vendors equipment is sent to: an internal one every DR can use, with an item already there, and a chapter only this DR sends to.
+        var microsoft = Sendable(null, SeedScenarios.OutsideVendorPlace, "Microsoft", "Redmond", "WA");
+        (microsoft.ContactName, microsoft.Phone, microsoft.ContactEmail) = ("Pat Jordan", "555-0142", "returns@example.org");
+        (microsoft.Location!.ContactName, microsoft.Location.Phone, microsoft.Location.ContactEmail) = (microsoft.ContactName, microsoft.Phone, microsoft.ContactEmail);
+        c.Db.Vendors.AddRange(microsoft, Sendable(c.Dr, SeedScenarios.OutsideChapterPlace, "Springfield Chapter", "Springfield", "IL"));
+        c.Item("LT-E5480", SeedScenarios.SentOutsideItem, "Laptop: Dell E5480", null, ItemStatus.ReturnedToVendor, serial: "SN-OUT-0001").Location = microsoft.Location;
 
         // 8. Vendor returns, one per method
         var p1 = c.Item("PRN-OKI", SeedScenarios.PrinterReturnedFedExShipManager, "Okidata Laser Printer", null, ItemStatus.ReturnedToVendor, vendor: nhq, serial: "SN-OKI-0001");

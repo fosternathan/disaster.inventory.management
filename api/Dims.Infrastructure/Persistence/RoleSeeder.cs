@@ -35,7 +35,7 @@ public static class RoleSeeder
         drUser["home"] = AccessLevels.View;
         drUser["vendor-returns"] = AccessLevels.View;
 
-        // Logistics Fulfillment Center staff: the same across every DR, and outside places.
+        // Logistics Fulfillment Center staff: the same across every DR, and equipment sent to vendors.
         var logistics = new Dictionary<string, string>(drUser) { ["vendor-returns"] = AccessLevels.Everything };
 
         return

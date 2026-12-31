@@ -106,6 +106,11 @@ public class VendorConfiguration : IEntityTypeConfiguration<Vendor>
     public void Configure(EntityTypeBuilder<Vendor> b)
     {
         b.ToTable("Vendors"); b.Audited();
+        b.Property(e => e.ContactName).HasMaxLength(100);
+        b.Property(e => e.Phone).HasMaxLength(30);
+        b.Property(e => e.ContactEmail).HasMaxLength(320);
+        b.HasIndex(e => e.LocationId).IsUnique();
+        b.HasOne(e => e.Location).WithMany().HasForeignKey(e => e.LocationId).OnDelete(DeleteBehavior.Restrict);
         b.Property(e => e.Code).HasMaxLength(20).IsRequired();
         b.Property(e => e.CompanyName).HasMaxLength(200).IsRequired();
         b.Property(e => e.AddressLine1).HasMaxLength(255);

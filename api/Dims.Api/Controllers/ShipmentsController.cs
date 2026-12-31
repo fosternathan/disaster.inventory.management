@@ -48,10 +48,10 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
 
     private static bool IsOutside(Location? place) => place is { DisasterResponseId: null, IsLogisticsCenter: false };
 
-    /// <summary>Sending from the center, or away to an outside place, is for the center's staff.</summary>
+    /// <summary>Sending from the center, or away to a vendor, is for the center's staff.</summary>
     private bool MaySend(Location? from, Location? to) => MaySend(from) && (!IsOutside(to) || ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole));
 
-    /// <summary>Nobody at an outside place receives in the app: what is sent there arrives at once and leaves the DR's inventory.</summary>
+    /// <summary>Nobody at a vendor receives in the app: what is sent there arrives at once and leaves the DR's inventory.</summary>
     private static void Depart(Shipment shipment)
     {
         foreach (var c in shipment.Cases)
@@ -185,8 +185,9 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         if (FirstError(CreateValidator, dto) is { } error) return BadRequest(error);
 
         var from = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.FromLocationId && ((l.DisasterResponseId == drId || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId))) || l.IsLogisticsCenter), ct);
+        var sendable = Db.PlacesOfVendorsFor(drId);
         var to = await Db.Locations.FirstOrDefaultAsync(l => l.Id == dto.ToLocationId && (l.DisasterResponseId == drId || l.IsLogisticsCenter
-            || Db.DrOutsidePlaces.Any(p => p.LocationId == l.Id && p.DisasterResponseId == drId)), ct);
+            || (l.DisasterResponseId != null && l.AlsoOn.Any(a => a.DisasterResponseId == drId)) || sendable.Contains(l.Id)), ct);
         // Straight to another open DR: for the center's staff only, and only from this DR's own shelves.
         if (to is null && ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole) && from is { IsLogisticsCenter: false } && (dto.ExpectedCases?.Count ?? 0) == 0)
             to = await OtherDrLocations(drId).FirstOrDefaultAsync(l => l.Id == dto.ToLocationId, ct);
@@ -602,7 +603,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var ids = movingIds.ToList();
         var packed = await Db.InventoryItems.Where(i => i.ParentCaseId != null && ids.Contains(i.ParentCaseId.Value)).ToListAsync(ct);
         foreach (var item in packed.Where(i => !movingIds.Contains(i.Id))) item.ParentCaseId = null;
-        var foreignVendors = (await Db.Vendors.AsNoTracking().Where(v => v.DisasterResponseId != null && v.DisasterResponseId != drId && !v.AlsoOn.Any(a => a.DisasterResponseId == drId))
+        var foreignVendors = (await Db.Vendors.AsNoTracking().Where(v => v.DisasterResponseId != null && v.DisasterResponseId != drId)
             .Select(v => v.Id).ToListAsync(ct)).ToHashSet();
         foreach (var item in moving)
         {

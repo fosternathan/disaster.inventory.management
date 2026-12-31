@@ -26,24 +26,16 @@ public class SharedPlacesTests
         return new LocationsController(db, new DrAccessScope(db, current), current, NullLogger<LocationsController>.Instance);
     }
 
-    private static VendorsController Vendors(ApplicationDbContext db, AppRole role = AppRole.Admin, string user = "admin@example.org")
-    {
-        var current = new TestCurrentUser(role, user);
-        return new VendorsController(db, new DrAccessScope(db, current), current, NullLogger<VendorsController>.Instance);
-    }
-
     [Fact]
-    public async Task Scenario_183_a_shared_location_and_vendor_show_on_each_DR_listed()
+    public async Task Scenario_183_a_shared_location_shows_on_each_DR_listed()
     {
         var (db, tornado, wildfire) = await SeededAsync();
 
         var there = (await Locations(db).GetAll(wildfire, ct: default)).Value!;
         var yard = Assert.Single(there, l => l.Code == SeedScenarios.SharedPlace);
         Assert.Equal([wildfire], yard.AlsoOnDrIds!);
-        Assert.Contains((await Vendors(db).GetAll(wildfire, default)).Value!, v => v.Code == "SHR");
 
-        // Only the DR that owns it changes it, and it can stop sharing.
-        Assert.IsType<NotFoundResult>((await Vendors(db).Update(wildfire, (await db.Vendors.SingleAsync(v => v.Code == "SHR")).Id, new UpsertVendorDto("SHR", "Renamed"), default)).Result);
+        // The DR that owns it can stop sharing.
         await Locations(db).Update(tornado, yard.Id, new UpsertLocationDto(yard.Code, yard.Name, AlsoOnDrIds: []), default);
         Assert.DoesNotContain((await Locations(db).GetAll(wildfire, ct: default)).Value!, l => l.Code == SeedScenarios.SharedPlace);
     }

@@ -147,7 +147,6 @@ public static class DatabaseSeeder
         db.CountSessions.RemoveRange(await db.CountSessions.ToListAsync(ct));
         db.VendorReturns.RemoveRange(await db.VendorReturns.ToListAsync(ct));
         db.DrOutsidePlaces.RemoveRange(await db.DrOutsidePlaces.ToListAsync(ct));
-        db.DrVendors.RemoveRange(await db.DrVendors.ToListAsync(ct));
         db.ItemNotes.RemoveRange(await db.ItemNotes.ToListAsync(ct));
         db.Notifications.RemoveRange(await db.Notifications.ToListAsync(ct));
         db.NotificationReads.RemoveRange(await db.NotificationReads.ToListAsync(ct));
@@ -166,10 +165,12 @@ public static class DatabaseSeeder
         db.Vehicles.RemoveRange(await db.Vehicles.ToListAsync(ct));
         db.SitReps.RemoveRange(await db.SitReps.ToListAsync(ct));
         await db.SaveChangesAsync(ct);
+        // A vendor points at the place equipment is sent to it.
+        db.Vendors.RemoveRange(await db.Vendors.ToListAsync(ct));
+        await db.SaveChangesAsync(ct);
         db.Locations.RemoveRange(await db.Locations.Where(l => l.ParentLocationId != null).ToListAsync(ct));
         await db.SaveChangesAsync(ct);
         db.Locations.RemoveRange(await db.Locations.ToListAsync(ct));
-        db.Vendors.RemoveRange(await db.Vendors.ToListAsync(ct));
         await db.SaveChangesAsync(ct);
         db.DisasterResponses.RemoveRange(await db.DisasterResponses.ToListAsync(ct));
         db.AuditLog.RemoveRange(await db.AuditLog.ToListAsync(ct));

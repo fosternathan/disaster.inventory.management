@@ -29,6 +29,14 @@ public class UpsertVendorValidator : AbstractValidator<UpsertVendorDto>
         RuleFor(v => v.Code).MaximumLength(20).WithMessage("Code can be at most 20 characters.");
         RuleFor(v => v.CompanyName).Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Company name is required.");
         RuleFor(v => v.CompanyName).MaximumLength(200).WithMessage("Company name can be at most 200 characters.");
+        RuleFor(v => v.AddressLine1).Must(a => (a?.Trim().Length ?? 0) <= 255).WithMessage("Address can be at most 255 characters.");
+        RuleFor(v => v.City).Must(c => (c?.Trim().Length ?? 0) <= 100).WithMessage("City can be at most 100 characters.");
+        RuleFor(v => v.State).Must(s => (s?.Trim().Length ?? 0) <= 2).WithMessage("Use two letters for the state.");
+        RuleFor(v => v.ZipCode).Must(z => (z?.Trim().Length ?? 0) <= 10).WithMessage("ZIP code can be at most 10 characters.");
+        RuleFor(v => v.ContactName).Must(n => (n?.Trim().Length ?? 0) <= 100).WithMessage("Contact name can be at most 100 characters.");
+        RuleFor(v => v.Phone).Must(p => (p?.Trim().Length ?? 0) <= 30).WithMessage("Phone can be at most 30 characters.");
+        RuleFor(v => v.Email).Must(e => string.IsNullOrWhiteSpace(e) || (e.Trim().Length <= 320 && System.Text.RegularExpressions.Regex.IsMatch(e.Trim(), @"^[^\s@]+@[^\s@]+\.[^\s@]+$")))
+            .WithMessage("Enter a valid email address.");
     }
 }
 

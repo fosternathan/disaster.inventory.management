@@ -263,6 +263,13 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 254 | Existing vendors and outside places become one list; equipment, returns and shipments keep what they point at | `SqlServerTests` |
 | 255 | The menu has one Vendors entry for every role, and an old Outside Places link opens it | `AppRoutes.test.tsx`, `vendors.spec.ts` |
 | 256 | Marking a problem fixed asks what was done and keeps it; it may be left blank (sample: the battery of `E547-0004`) | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 280 | A SitRep is written in parts (what happened, planned, problems, staff notes, staffing needs, inventory needs) and read back in order without the empty ones | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 281 | Its staff summary counts who is on the DR and lists who came, went, is coming and is leaving, from their dates | `SitRepReportTests`, `SqlServerTests`, `staffing.spec.ts` |
+| 282 | A filed report keeps its staff and equipment when people and equipment move or its text is edited, until asked to replace them | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 283 | A previous report opens as it was filed; one from before the figures were kept says so (sample: the tornado DR's three reports) | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 284 | A previous report prints as a PDF, and is emailed whole with that PDF; a Viewer opens and prints only | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 285 | A long report runs over several pages, and bullets pasted from Word print (no sample data needed) | `SitRepReportTests` |
+| 286 | Another DR's report cannot be opened, printed or sent, and DR users and Logistics cannot open any | `SitRepReportTests`, `staffing.spec.ts` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |

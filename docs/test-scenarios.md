@@ -230,7 +230,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 215 | The tile settings, the logo, and the names and color each have their own page, opened from a line in the settings grid that says what is set; Admin only | `AppSettingsCard.test.tsx`, `home.spec.ts`, `branding.spec.ts` |
 | 216 | An added role works like a built-in one (never Administrator), is given to people on the Users tab, and holds them to its own ticks and DR only switch; changes reach them at once, and a held role cannot be deleted (sample: `dr.reporter@example.org`, DR Reporter) | `AddedRoleTests`, `RolesManager.test.tsx`, `UsersPage.test.tsx`, `home.spec.ts` |
 | 217 | A DR's dashboard and SitRep numbers leave out equipment on its way or received back at the warehouse, and a kind the DR has never had gets no dashboard tile; one that ran out keeps it (sample: radio `RAD-0001` went back, satellites were never there) | `StockTileTests`, `SqlServerTests`, `home.spec.ts` |
-| 218 | Equipment the warehouse has received back is not in its old DR's inventory or reports; Admin and Logistics find it under All DRs as "Warehouse", and the center can still issue it (sample: radio `RAD-0001`) | `AllDrsTests`, `ReportTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 218 | Equipment the warehouse has received back is not in its old DR's inventory or reports; Admin and Logistics find it under All DRs with the DR blank, and the center can still issue it (sample: radio `RAD-0001`) | `AllDrsTests`, `ReportTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 220 | An Admin turns on hotels from Lodging Management with an https address; others cannot see or change it | `LodgingHotelsTests`, `LodgingCard.test.tsx`, `lodging.spec.ts` |
 | 221 | Test connection says whether Lodging accepted this app's key, or why not, and never shows the key | `LodgingHotelsTests`, `LodgingCard.test.tsx`, `lodging.spec.ts` |
 | 222 | The Hotel list offers the DR's hotels from Lodging, without the ones already here. Sample data: Holiday Inn Express on `466-22` came from Lodging | `LodgingHotelsTests`, `staffing.test.tsx`, `lodging.spec.ts` |
@@ -278,6 +278,12 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 269 | What goes in a case is chosen by item type, several types in turn, or every one of a type | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
 | 270 | The Inventory list shows cases in heavier type, with one color when sealed and another when not (sample: `E547-C01`, `BOX-0001`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
 | 271 | Items and cases with a maintenance issue have their own color, also when the case is sealed, and the Condition column says it in words (sample: `RTV-0001`, `AIHS-C01`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 310 | The Inventory screen groups equipment on tabs (All, Items, Cases, Needs maintenance, Retired) that say how much each holds | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 311 | Retired equipment shows only on the Retired tab, and can be brought back there (sample: `E547-0009`, `VZN-C99`) | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 312 | Clicking an item number shows its details and its history together, with Edit (sample: `E547-0004`) | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 313 | A Viewer sees an item's details without its price or history | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 314 | Dimensions, vendor and accessories start hidden in the list and can be turned on | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 315 | The sample data has items and cases for every tab, and a laptop with every detail filled in (`E547-0004`) | `ScenarioSeedTests` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Tooltip,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, Link, MessageBar, MessageBarBody, Option, Spinner, Tab, TabList, Tooltip,
 } from '@fluentui/react-components';
-import { AddRegular, ArchiveRegular, ArrowRedoRegular, BoxRegular, ChevronDownRegular, ChevronRightRegular, EditRegular, ArrowUndoRegular, HistoryRegular, LockClosedRegular, OpenRegular, PrintRegular } from '@fluentui/react-icons';
+import { AddRegular, BoxRegular, ChevronDownRegular, ChevronRightRegular, PrintRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
 import { Dropdown } from '../../components/Dropdown';
 import { PageHeader } from '../../components/PageHeader';
+import { useTerms } from '../../app/brandingStore';
 import { ItemStatusPill } from '../../components/Pills';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { ConfirmationsNotice } from '../missing/ConfirmationsNotice';
@@ -15,7 +16,9 @@ import { getErrorMessage } from '../../api/errors';
 import { ITEM_STATUS_LABELS } from '../../api/labels';
 import type { InventoryItem, ItemStatus, UpsertInventoryItem } from '../../api/types';
 import { InventoryItemDialog } from './InventoryItemDialog';
-import { ItemHistoryDialog } from './ItemHistoryDialog';
+import { INVENTORY_TABS, onTab, type InventoryTab } from './inventoryTabs';
+import { ItemDialog } from './ItemDialog';
+import { ItemRowActions } from './ItemRowActions';
 import { LabelPrintDialog } from './LabelPrintDialog';
 import { useAllDrsInventory, useInventory, useLocations, useMoveInventoryItem, useSaveInventoryItem, useSetInventoryItemActive } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
@@ -54,11 +57,12 @@ export function InventoryPage() {
   const drId = dr?.id ?? 0;
   // Admin, Logistics Fulfillment and DR users may read an item's history.
   const canSeeHistory = !!currentDr?.canViewAll || user?.role === 'DrUser';
-  const [historyOf, setHistoryOf] = useState<InventoryItem | null>(null);
+  const [viewing, setViewing] = useState<InventoryItem | null>(null);
+  const say = useTerms();
   const [status, setStatus] = useState<ItemStatus | ''>('');
   const [search, setSearch] = useState('');
-  const [showRetired, setShowRetired] = useState(false);
-  const filter = useMemo(() => ({ status: status || undefined, q: search.trim() || undefined, includeInactive: showRetired || undefined }), [status, search, showRetired]);
+  const [tab, setTab] = useState<InventoryTab>('all');
+  const filter = useMemo(() => ({ status: status || undefined, q: search.trim() || undefined, includeInactive: tab === 'retired' || undefined }), [status, search, tab]);
   // All DRs (Admin and Logistics Fulfillment): every DR's items in one list.
   const one = useInventory(all ? undefined : dr?.id, filter);
   const everyDr = useAllDrsInventory(all, filter);
@@ -84,13 +88,14 @@ export function InventoryPage() {
   // The latest copy of each ticked item when it is in the list, in item number order.
   const labels = [...picked.values()].map((p) => data?.find((i) => i.id === p.id) ?? p).sort((a, b) => a.itemNumber.localeCompare(b.itemNumber, undefined, { numeric: true }));
 
-  // Items in a case sit under it. One whose case is filtered out of the list stays at the top, with "In case" saying where it is.
+  // Items in a case sit under it. One whose case is not on this tab, or is filtered out, stays at the top, with "In case" saying where it is.
   const tree = useMemo(() => {
-    const listed = new Set((data ?? []).map((i) => i.id));
+    const rows = onTab(data ?? [], tab);
+    const listed = new Set(rows.map((i) => i.id));
     const inside = new Map<number, InventoryItem[]>();
-    for (const i of data ?? []) if (i.parentCaseId && listed.has(i.parentCaseId)) inside.set(i.parentCaseId, [...(inside.get(i.parentCaseId) ?? []), i]);
-    return { top: (data ?? []).filter((i) => !i.parentCaseId || !listed.has(i.parentCaseId)), inside };
-  }, [data]);
+    for (const i of rows) if (i.parentCaseId && listed.has(i.parentCaseId)) inside.set(i.parentCaseId, [...(inside.get(i.parentCaseId) ?? []), i]);
+    return { top: rows.filter((i) => !i.parentCaseId || !listed.has(i.parentCaseId)), inside };
+  }, [data, tab]);
 
   // Looking in a case and opening it. A case is read in its own DR; a scanned one in the current DR, or on the center's shelf.
   const [opened, setOpened] = useState<{ drId: number; box: CaseDetail } | null>(null);
@@ -105,10 +110,13 @@ export function InventoryPage() {
     }
   };
 
+  const edit = (i: InventoryItem) => { save.reset(); setEditing({ drId: i.disasterResponseId, id: i.id, form: toForm(i), size: i }); };
+  // The latest copy, so a problem marked fixed in the window shows as fixed there.
+  const shown = viewing && (data?.find((i) => i.id === viewing.id) ?? viewing);
   const rowClassName = useConditionRow();
   const drNumberOf = (id: number) => currentDr?.options.find((o) => o.id === id)?.drNumber ?? '';
   const columns: ColumnDef<InventoryItem>[] = [
-    ...(all ? [{ id: 'dr', accessorFn: (i: InventoryItem) => (i.inWarehouse ? 'Warehouse' : drNumberOf(i.disasterResponseId)), header: 'DR' } satisfies ColumnDef<InventoryItem>] : []),
+    ...(all ? [{ id: 'dr', accessorFn: (i: InventoryItem) => (i.inWarehouse ? '' : drNumberOf(i.disasterResponseId)), header: 'DR' } satisfies ColumnDef<InventoryItem>] : []),
     {
       id: 'itemNumber', accessorFn: (i) => i.itemNumber, header: 'Item number',
       cell: ({ row }) => (
@@ -117,7 +125,9 @@ export function InventoryPage() {
             <Button appearance="subtle" size="small" aria-expanded={row.getIsExpanded()} icon={row.getIsExpanded() ? <ChevronDownRegular /> : <ChevronRightRegular />}
               aria-label={`${row.getIsExpanded() ? 'Hide' : 'Show'} the items in ${row.original.itemNumber}`} onClick={row.getToggleExpandedHandler()} />
           )}
-          {row.original.itemNumber}
+          <Tooltip content={canSeeHistory ? 'See its details and history' : 'See its details'} relationship="description">
+            <Link as="button" style={{ color: 'inherit', fontWeight: 'inherit', textDecorationLine: 'underline', textAlign: 'start' }} onClick={() => setViewing(row.original)}>{row.original.itemNumber}</Link>
+          </Tooltip>
         </span>
       ),
     },
@@ -132,39 +142,17 @@ export function InventoryPage() {
     { id: 'size', accessorFn: sizeText, header: 'Dimensions' },
     { id: 'vendor', accessorFn: (i) => i.vendorName ?? '', header: 'Vendor' },
     { id: 'accessories', accessorFn: (i) => i.accessories ?? '', header: 'Accessories' },
-    ...(canChange || canSeeHistory || data?.some((i) => i.isCase)
+    ...(canChange || data?.some((i) => i.isCase)
       ? [{
-          id: 'actions', size: 212, header: '', enableSorting: false, enableColumnFilter: false,
+          id: 'actions', size: 140, header: '', enableSorting: false, enableColumnFilter: false,
           cell: ({ row }) => {
             const i = row.original;
             return (
-              <div style={{ display: 'flex', gap: 4 }}>
-                {i.isCase && (
-                  <Tooltip content={`Open case ${i.itemNumber}`} relationship="label">
-                    <Button appearance="subtle" icon={<OpenRegular />} onClick={() => void showCase(i.disasterResponseId, () => fetchCase(i.disasterResponseId, i.id), `${i.itemNumber} could not be opened.`)} />
-                  </Tooltip>
-                )}
-                {canSeeHistory && (
-                  <Tooltip content={`History of ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<HistoryRegular />} onClick={() => setHistoryOf(i)} /></Tooltip>
-                )}
-                {canChange && i.canModify !== false && i.canRetire !== false && (
-                  <Tooltip content={`Edit ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); setEditing({ drId: i.disasterResponseId, id: i.id, form: toForm(i), size: i }); }} /></Tooltip>
-                )}
-                {canChange && i.status === 'InStock' && !i.parentCaseId && (
-                  <Tooltip content={`Move ${i.itemNumber}`} relationship="label"><Button appearance="subtle" icon={<ArrowRedoRegular />} onClick={() => { move.reset(); setMoveTo(null); setMoving(i); }} /></Tooltip>
-                )}
-                {!canChange ? null : i.canModify !== false && i.canRetire !== false ? (
-                  <Tooltip content={i.isActive ? `Retire ${i.itemNumber}` : `Bring back ${i.itemNumber}`} relationship="label">
-                    <Button appearance="subtle" icon={i.isActive ? <ArchiveRegular /> : <ArrowUndoRegular />} disabled={setActive.isPending} onClick={() => setActive.mutate({ drId: i.disasterResponseId, id: i.id, active: !i.isActive })} />
-                  </Tooltip>
-                ) : (
-                  <Tooltip content={i.canModify === false
-                    ? 'This item is in a warehouse: only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it.'
-                    : 'National equipment: only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it.'} relationship="label">
-                    <span aria-label={i.canModify === false ? `${i.itemNumber} is in a warehouse` : `${i.itemNumber} is national equipment`} style={{ display: 'inline-flex', alignItems: 'center', padding: '0 8px' }}><LockClosedRegular /></span>
-                  </Tooltip>
-                )}
-              </div>
+              <ItemRowActions item={i} canChange={canChange} busy={setActive.isPending}
+                onOpenCase={() => void showCase(i.disasterResponseId, () => fetchCase(i.disasterResponseId, i.id), `${i.itemNumber} could not be opened.`)}
+                onEdit={() => edit(i)}
+                onMove={() => { move.reset(); setMoveTo(null); setMoving(i); }}
+                onSetActive={(active) => setActive.mutate({ drId: i.disasterResponseId, id: i.id, active })} />
             );
           },
         } satisfies ColumnDef<InventoryItem>]
@@ -186,8 +174,13 @@ export function InventoryPage() {
       />
       {notice}
       <ConfirmationsNotice />
-      {all && <MessageBar intent="info"><MessageBarBody>Showing every Disaster Response.</MessageBarBody></MessageBar>}
       {setActive.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(setActive.error)}</MessageBarBody></MessageBar>}
+      <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as InventoryTab)} aria-label="Equipment to show" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
+        {INVENTORY_TABS.map(([value, label]) => (
+          // Retired equipment is only read for its own tab, so it is not counted before.
+          <Tab key={value} value={value}>{say(label)}{data && (value !== 'retired' || tab === 'retired') && ` (${onTab(data, value).length})`}</Tab>
+        ))}
+      </TabList>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end', margin: '0 0 16px' }}>
         <Field label="Search" style={{ minWidth: 220 }}><Input value={search} placeholder="Item, serial, asset or description" onChange={(_, d) => setSearch(d.value)} /></Field>
         <Field label="Status" style={{ minWidth: 180 }}>
@@ -201,23 +194,32 @@ export function InventoryPage() {
             <ScanField label="Scan a case to open" onScan={(n) => void showCase(dr.id, () => lookupCase(dr.id, n), `No case has the number ${n}.`)} />
           </div>
         )}
-        <Button appearance={showRetired ? 'primary' : 'secondary'} onClick={() => setShowRetired((v) => !v)}>{showRetired ? 'Hide retired' : 'Show retired'}</Button>
-      </div>
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <Button icon={<PrintRegular />} disabled={labels.length === 0} onClick={() => setPrinting(true)}>Print labels</Button>
-        <span>{labels.length === 0 ? 'Tick items to print their barcode labels.' : `${labels.length} ticked`}</span>
-        {labels.length > 0 && <Button appearance="subtle" onClick={() => setTicked({ scope, items: new Map() })}>Clear</Button>}
       </div>
       {caseMessage && <MessageBar intent="warning" layout="multiline"><MessageBarBody>{caseMessage}</MessageBarBody></MessageBar>}
       {isLoading && <Spinner label="Loading inventory..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load the inventory. Is the API running?</MessageBarBody></MessageBar>}
-      {data && <ConditionLegend />}
-      {data && <DataTable rowClassName={rowClassName} updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={tree.top} getSubRows={(i) => tree.inside.get(i.id)} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" fitToColumnSizes exportFileName="inventory.csv"
+      {data && (
+        <div style={{ display: 'flex', gap: '8px 24px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 12 }}>
+          <div>
+            {all && <div>Showing every Disaster Response.</div>}
+            <ConditionLegend />
+          </div>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span>{labels.length === 0 ? 'Tick items to print their barcode labels.' : `${labels.length} ticked`}</span>
+            {labels.length > 0 && <Button appearance="subtle" onClick={() => setTicked({ scope, items: new Map() })}>Clear</Button>}
+            <Button icon={<PrintRegular />} disabled={labels.length === 0} onClick={() => setPrinting(true)}>Print labels</Button>
+          </div>
+        </div>
+      )}
+      {data && <DataTable rowClassName={rowClassName} updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={tree.top} getSubRows={(i) => tree.inside.get(i.id)} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" initialHidden={['size', 'vendor', 'accessories']} fitToColumnSizes exportFileName="inventory.csv"
         selection={{ isSelected: (id) => picked.has(id), set: tick, label: (i) => i.itemNumber }} />}
       {opened && (
         <CaseDialog key={opened.box.id} drId={opened.drId} box={opened.box} canEdit={canChange && (opened.drId !== drId || access.data?.inventory !== false)} canSeal={canSeal} onClose={() => setOpened(null)} />
       )}
-      {historyOf && <ItemHistoryDialog item={historyOf} onClose={() => setHistoryOf(null)} />}
+      {shown && (
+        <ItemDialog item={shown} drNumber={drNumberOf(shown.disasterResponseId)} canSeeHistory={canSeeHistory} canSeePrice={roleCanEdit} onClose={() => setViewing(null)}
+          onEdit={canChange && shown.canModify !== false && shown.canRetire !== false ? () => { setViewing(null); edit(shown); } : undefined} />
+      )}
       {printing && <LabelPrintDialog items={labels} onClose={() => setPrinting(false)} />}
 
       {editing && (

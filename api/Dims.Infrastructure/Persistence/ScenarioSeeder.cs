@@ -388,6 +388,7 @@ public static class ScenarioSeeder
         c.Item("LT-E5470", SeedScenarios.LaptopAssetOnly, "Laptop: Dell E5470", hq, asset: "083002", vendor: nhq, price: 1250m, manufacturer: "Dell", model: "E5470");
         var missing = c.Item("LT-E5470", SeedScenarios.LaptopMissingAfterCount, "Laptop: Dell E5470", hq, serial: "SN-E547-0003", vendor: nhq, price: 1250m, manufacturer: "Dell", model: "E5470");
         c.Item("LT-E5470", SeedScenarios.RetiredLaptop, "Laptop: Dell E5470 (retired)", closet, serial: "SN-E547-0009", vendor: nhq, active: false, manufacturer: "Dell", model: "E5470");
+        c.Item("CASE-VZN", SeedScenarios.RetiredCase, "Phone case, cracked shell", closet, vendor: verizon, active: false, manufacturer: "Pelican", model: "1520");
 
         // 2. A case holding ten phones; the first three are issued
         var phoneCase = c.Item("CASE-VZN", SeedScenarios.PhoneCase, "Verizon Smartphone - 10PK", hq, vendor: verizon, price: 6165.50m, manufacturer: "Pelican", model: "1520");
@@ -403,7 +404,8 @@ public static class ScenarioSeeder
         c.Issue(phones[2], casey, hq, daysAgo: 2, accessories: "Charger");
 
         // 3. Issued, then returned: back in stock with a closed issue record
-        var returned = c.Item("LT-E5470", SeedScenarios.LaptopIssuedAndReturned, "Laptop: Dell E5470", hq, serial: "SN-E547-0004", vendor: nhq, price: 1250m, manufacturer: "Dell", model: "E5470");
+        var returned = c.Item("LT-E5470", SeedScenarios.LaptopIssuedAndReturned, "Laptop: Dell E5470", hq, serial: "SN-E547-0004", asset: "083004", vendor: nhq, price: 1250m, manufacturer: "Dell", model: "E5470");
+        returned.ReceivedVia = "Shipment";
         c.Issue(returned, drew, hq, daysAgo: 9, returnedDaysAgo: 4);
 
         // Issued, then taken back by the warehouse: no longer on the DR, though it is still recorded there until it ships again

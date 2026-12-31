@@ -66,6 +66,24 @@ public class ScenarioSeedTests
     }
 
     [Fact]
+    public async Task Scenario_315_every_inventory_tab_has_sample_equipment_and_one_laptop_has_every_detail()
+    {
+        await using var db = await SeededAsync();
+        var tornado = await db.InventoryItems.Include(i => i.ItemType).Where(i => i.DisasterResponse!.DrNumber == TornadoDr).ToListAsync();
+
+        foreach (var isCase in new[] { true, false })
+        {
+            Assert.Contains(tornado, i => i.IsActive && i.ItemType!.IsCase == isCase && i.MaintenanceNote == "");
+            Assert.Contains(tornado, i => i.IsActive && i.ItemType!.IsCase == isCase && i.MaintenanceNote != "");
+            Assert.Contains(tornado, i => !i.IsActive && i.ItemType!.IsCase == isCase);
+        }
+        var laptop = await ItemAsync(db, TornadoDr, LaptopIssuedAndReturned);
+        Assert.All(new[] { laptop.SerialNumber, laptop.AssetNumber, laptop.Manufacturer, laptop.ModelNumber, laptop.Accessories, laptop.ReceivedVia }, Assert.NotEmpty);
+        Assert.NotNull(laptop.VendorId);
+        Assert.NotNull(laptop.PurchasePrice);
+    }
+
+    [Fact]
     public async Task Scenario_2_a_case_holds_ten_phones_and_the_issued_ones_have_left_it()
     {
         await using var db = await SeededAsync();

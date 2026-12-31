@@ -132,16 +132,17 @@ describe('InventoryPage', () => {
     wrap(<InventoryPage />)
     expect(screen.getByText('E547-0001')).toBeInTheDocument()
     expect(screen.getAllByText('In stock').length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: 'Move E547-0001' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Move VZN-0101' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Move PKD-1' })).not.toBeInTheDocument()
+    for (const [number, movable] of [['E547-0001', true], ['VZN-0101', false], ['PKD-1', false]] as const) {
+      fireEvent.click(screen.getByRole('button', { name: `More for ${number}`, hidden: true }))
+      expect(screen.queryAllByRole('menuitem', { name: `Move ${number}`, hidden: true })).toHaveLength(movable ? 1 : 0)
+    }
   })
 
-  it('passes the search text and the retired switch to the query', async () => {
+  it('passes the search text to the query, and asks for retired equipment only on its tab', async () => {
     const user = userEvent.setup()
     wrap(<InventoryPage />)
     await user.type(screen.getByPlaceholderText(/Item, serial/), 'SN1')
-    await user.click(screen.getByRole('button', { name: 'Show retired' }))
+    await user.click(screen.getByRole('tab', { name: /^Retired/ }))
     expect(mocks.lastInventoryFilter).toEqual({ status: undefined, q: 'SN1', includeInactive: true })
   })
 
@@ -149,7 +150,7 @@ describe('InventoryPage', () => {
     mocks.canEditEquipment = false
     wrap(<InventoryPage />)
     expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Move E547-0001' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More for E547-0001' })).not.toBeInTheDocument()
   })
 
   it('opens the new item form and keeps Save disabled until there is a number, a type and a location', async () => {
@@ -162,10 +163,11 @@ describe('InventoryPage', () => {
     expect(within(dialog).getByRole('button', { name: 'Save', hidden: true })).toBeDisabled()
   })
 
-  it('retires an item with one click', async () => {
+  it('retires an item from its More menu', async () => {
     const user = userEvent.setup()
     wrap(<InventoryPage />)
-    await user.click(screen.getByRole('button', { name: 'Retire E547-0001' }))
+    await user.click(screen.getByRole('button', { name: 'More for E547-0001' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Retire E547-0001' }))
     expect(mocks.setActive).toHaveBeenCalledWith({ drId: 7, id: 1, active: false })
   })
 
@@ -194,17 +196,20 @@ describe('InventoryPage', () => {
     expect(screen.getByText(/Showing every Disaster Response/)).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /^DR/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit E547-0001' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Retire E547-0001' }))
+    await user.click(screen.getByRole('button', { name: 'More for E547-0001' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Retire E547-0001' }))
     expect(mocks.setActive).toHaveBeenCalledWith({ drId: 8, id: 1, active: false })
     mocks.all = false
     mocks.access = undefined
   })
 
-  it('shows equipment back at the warehouse as on no DR in the All DRs view', () => { // scenario 218
+  it('leaves the DR blank for equipment back at the warehouse in the All DRs view', () => { // scenario 218
     mocks.all = true
     mocks.inventory = [item({ inWarehouse: true })]
     wrap(<InventoryPage />)
-    expect(screen.getByRole('cell', { name: 'Warehouse' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /^DR/ })).toBeInTheDocument()
+    expect(screen.queryByRole('cell', { name: '466-22' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('cell', { name: 'Warehouse' })).not.toBeInTheDocument()
     mocks.all = false
   })
 
@@ -222,14 +227,66 @@ describe('InventoryPage', () => {
     const user = userEvent.setup()
     mocks.all = true
     wrap(<InventoryPage />)
-    await user.click(screen.getByRole('button', { name: 'History of E547-0001' }))
+    await user.click(screen.getByRole('button', { name: 'E547-0001' }))
     expect(await screen.findByText('To Alex Rivera at HQ')).toBeInTheDocument()
     mocks.all = false
   })
 
-  it('offers no history to other roles', () => {
+  it('shows other roles the details of an item without its history', async () => { // scenario 313
+    const user = userEvent.setup()
+    mocks.canEditEquipment = false
+    mocks.inventory = [item({ purchasePrice: 1250, vendorName: 'Dell Direct' })]
     wrap(<InventoryPage />)
-    expect(screen.queryByRole('button', { name: 'History of E547-0001' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'E547-0001' }))
+    const details = await screen.findByRole('region', { name: 'Details' })
+    expect(details).toHaveTextContent('Dell Direct')
+    expect(details).not.toHaveTextContent('Purchase price')
+    expect(screen.queryByRole('region', { name: 'History' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+  })
+
+  // Scenarios 310 and 311.
+  it('groups the equipment on tabs that say how much each holds', async () => {
+    const user = userEvent.setup()
+    mocks.inventory = [
+      item({ id: 1, itemNumber: 'LOOSE' }), item({ id: 9, itemNumber: 'BOX', isCase: true, childCount: 1 }),
+      item({ id: 2, itemNumber: 'PACKED', parentCaseId: 9, parentCaseNumber: 'BOX', maintenanceNote: 'Cracked' }), item({ id: 3, itemNumber: 'OLD', isActive: false }),
+    ]
+    wrap(<InventoryPage />)
+    const listed = () => ['LOOSE', 'BOX', 'PACKED', 'OLD'].filter((n) => screen.queryByRole('button', { name: n }))
+    expect(listed()).toEqual(['LOOSE', 'BOX', 'PACKED'])
+    await user.click(screen.getByRole('tab', { name: 'Items (2)' }))
+    expect(listed()).toEqual(['LOOSE', 'PACKED'])
+    await user.click(screen.getByRole('tab', { name: 'Cases (1)' }))
+    expect(listed()).toEqual(['BOX'])
+    await user.click(screen.getByRole('tab', { name: 'Needs maintenance (1)' }))
+    expect(listed()).toEqual(['PACKED'])
+    await user.click(screen.getByRole('tab', { name: 'Retired' }))
+    expect(listed()).toEqual(['OLD'])
+    expect(screen.getByRole('tab', { name: 'Retired (1)' })).toBeInTheDocument()
+  })
+
+  // Scenario 312.
+  it('shows the details of an item beside its history, and edits it from there', async () => {
+    const user = userEvent.setup()
+    mocks.role = 'DrUser'
+    mocks.inventory = [item({ manufacturer: 'Dell', modelNumber: 'E5470', vendorName: 'Dell Direct', purchasePrice: 1250, accessories: 'Mouse' })]
+    wrap(<InventoryPage />)
+    await user.click(screen.getByRole('button', { name: 'E547-0001' }))
+    const details = await screen.findByRole('region', { name: 'Details' })
+    for (const text of ['Dell', 'E5470', 'Dell Direct', '$1,250.00', 'Mouse', 'SN1', 'HQ', '466-22']) expect(details).toHaveTextContent(text)
+    expect(details).not.toHaveTextContent('In case')
+    expect(within(screen.getByRole('region', { name: 'History' })).getByText('To Alex Rivera at HQ')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(await screen.findByText('Edit item')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Details' })).not.toBeInTheDocument()
+  })
+
+  it('leaves the columns the details cover out of the list to start with', () => { // scenario 314
+    wrap(<InventoryPage />)
+    expect(screen.queryByRole('columnheader', { name: /^Vendor/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /^Serial/ })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('10 of 13 columns shown')).toBeInTheDocument()
   })
 
   it('stays read only for a viewer in the All DRs view', () => {
@@ -475,7 +532,7 @@ describe('item record', () => {
     mocks.canEditEquipment = true
     mocks.all = true
     wrap(<InventoryPage />)
-    await user.click(screen.getAllByRole('button', { name: /^History of / })[0])
+    await user.click(screen.getByRole('button', { name: 'E547-0001' }))
     await user.click(await screen.findByRole('tab', { name: 'Locations' }, { timeout: 5000 }))
     expect(screen.getByText('HQ – Headquarters')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Notes' }))
@@ -496,7 +553,7 @@ describe('item histories', () => {
     const user = userEvent.setup()
     mocks.all = true
     wrap(<InventoryPage />)
-    await user.click(screen.getAllByRole('button', { name: /^History of / })[0])
+    await user.click(screen.getByRole('button', { name: 'E547-0001' }))
     await user.click(await screen.findByRole('tab', { name: tab }, { timeout: 5000 }))
     return user
   }

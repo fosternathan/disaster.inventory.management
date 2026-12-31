@@ -34,6 +34,10 @@ Loading the sample data resets the tile settings: laptops have two levels (200 a
 
 `E547-0004`, a laptop on the tornado DR, was on the flood DR first (a loose hinge was typed while packing, then cleared), went back to the Logistics Fulfillment Center, and came to the tornado DR, where it was issued, returned and had its battery replaced (the note says so). `SeedPastAsync` writes that past into the audit log, which its histories are read from.
 
+## Inventory tabs
+
+The tornado DR has items and cases for every tab of the Inventory screen: `RTV-0001` and `AIHS-C01` need maintenance, and `E547-0009` (a laptop) and `VZN-C99` (a phone case) are retired. `E547-0004` has every detail filled in.
+
 ## Ready to return
 
 The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `RTV-C01` has not been opened since it arrived, and `RTV-0001` has a cracked screen noted, for the packing list. `AIHS-C01`, a hot spot case at the tornado HQ, has a broken latch noted. So that DR's Inventory list shows every row color: `E547-C01` sealed, `BOX-0001` not sealed, `AIHS-C01` a case and `RTV-0001` an item that need maintenance. `BOX-0001` at the tornado HQ is a cardboard box holding a barcode scanner, a webcam and a phone case (`VZN-C90`) with a phone in it. A few item types have made-up sizes in inches. Every case has its type's dimensions, except `BOX-0001`, which is 24 x 18 x 16 where its type is 18 x 14 x 12. `VZH5-C01` shows a case that cannot go back.

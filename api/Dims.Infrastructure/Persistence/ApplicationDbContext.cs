@@ -262,6 +262,13 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
                         continue;
                 }
 
+                // A report's saved figures are a block of JSON with people's names; the log says only that they were taken.
+                if (entry.Entity is SitRep && property.Metadata.Name == nameof(SitRep.FiguresJson))
+                {
+                    oldValue = string.IsNullOrEmpty(oldValue) ? oldValue : "(figures)";
+                    newValue = string.IsNullOrEmpty(newValue) ? newValue : "(figures)";
+                }
+
                 // Secret settings (SMTP password, API token) and the logo image are audited without their values.
                 if (entry.Entity is AppSetting setting && property.Metadata.Name == nameof(AppSetting.Value) && AppSettingKeys.IsValueHidden(setting.Key))
                 {

@@ -30,6 +30,10 @@ The Logistics Fulfillment Center starts with two cases to send: `LFC-C01` (3 Del
 
 Loading the sample data resets the tile settings: laptops have two levels (200 and 100, so always low), printers one (below 1, so ample) and cell phones one (below 10, so yellow on the tornado DR), the rest none. Radios are on the dashboard only, GPS on the SitRep only.
 
+## Situation reports
+
+The tornado DR has three: the oldest has only its text and no saved figures, as reports filed before the other parts have; the other two have every kind of part and their own made-up equipment numbers (41 and 40 laptops), different from what the DR has now, to show that an old report does not change. Morgan Lee arrives in 3 days and Blake Nguyen leaves in 5.
+
 ## An item with a past
 
 `E547-0004`, a laptop on the tornado DR, was on the flood DR first (a loose hinge was typed while packing, then cleared), went back to the Logistics Fulfillment Center, and came to the tornado DR, where it was issued, returned and had its battery replaced (the note says so). `SeedPastAsync` writes that past into the audit log, which its histories are read from.

@@ -10,7 +10,8 @@ vi.mock('../../api/client', () => ({ apiClient: api }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../disaster-responses/CurrentDrContext', () => ({ useCurrentDr: () => ({ current: { id: 7, drNumber: '466-22' }, options: [] }) }))
 
-import { HotelsPage, SitRepsPage, StaffPage, VehiclesPage } from './StaffingPages'
+import { localToday, SitRepsPage } from './SitRepsPage'
+import { HotelsPage, StaffPage, VehiclesPage } from './StaffingPages'
 
 const data: Record<string, unknown> = {
   roster: [{ id: 1, firstName: 'Alex', lastName: 'Rivera', memberNumber: '1001', groupCode: 'DST', activityCode: '', positionCode: '', hotelId: 4, vehicleId: null, itemsOut: 2 }],
@@ -25,13 +26,14 @@ const data: Record<string, unknown> = {
   vehicles: [{ id: 6, make: 'Ford', model: 'Transit', plateNumber: 'ORG-1', hasGasCard: true, isRedCross: false, drivers: '' }],
   'sitreps/tiles': [{ itemGroupId: 1, name: 'Laptops', inStock: 4, issued: 2, color: '#d13438', below: 5 }],
   sitreps: [{ id: 8, reportDate: '2026-12-01', summary: 'Opened.', createdBy: 'x' }],
+  'sitreps/8': { sections: [{ title: 'What happened since the last report', lines: ['Opened the shelter.', 'Then the kitchen.'] }, { title: 'Staff', lines: ['On the DR on 12/01/2026: 6', '- Mass Care: 6'] }] },
 }
 const wrap = (page: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FluentProvider theme={webLightTheme}><MemoryRouter>{page}</MemoryRouter></FluentProvider></QueryClientProvider>)
 
 describe('Staffing screens', () => {
   beforeEach(() => {
     auth.canEditEquipment = true
-    api.get.mockReset().mockImplementation((url: string) => Promise.resolve({ data: data[url.replace('/disaster-responses/7/', '')] }))
+    api.get.mockReset().mockImplementation((url: string) => Promise.resolve({ data: url.includes('/figures?date=') ? [{ title: 'Staff', lines: [`On the DR on ${url.split('=')[1]}: 9`] }] : url.endsWith('/pdf') ? new Blob(['%PDF']) : data[url.replace('/disaster-responses/7/', '')], headers: { 'content-disposition': 'attachment; filename=sitrep-466-22-20261201.pdf' } }))
     for (const call of [api.put, api.post, api.delete]) call.mockReset().mockResolvedValue({ data: {} })
   })
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -125,6 +127,74 @@ describe('Staffing screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send', hidden: true }))
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
     expect(api.post).toHaveBeenLastCalledWith('/disaster-responses/7/sitreps/8/email')
+  })
+
+  // Scenario 280 in docs/test-scenarios.md.
+  it('writes a report in parts, showing the staff that will be added for its date', async () => {
+    wrap(<SitRepsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'New report' }))
+    expect(await screen.findByText(`On the DR on ${localToday()}: 9`)).toBeInTheDocument()
+    const type = (name: RegExp, value: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    type(/^What happened since the last report/, 'Two shelters open.')
+    type(/^What is being planned/, 'A kitchen.')
+    type(/^Problems and concerns/, 'Power.')
+    type(/^Staff notes/, 'Tired.')
+    type(/^Staffing needs/, 'A manager.')
+    type(/^Anticipated inventory needs/, 'Ten phones.')
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-12-02' } })
+    expect(await screen.findByText('On the DR on 2026-12-02: 9')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/disaster-responses/7/sitreps', {
+      reportDate: '2026-12-02', summary: 'Two shelters open.', planned: 'A kitchen.', problems: 'Power.', staffNotes: 'Tired.', staffingNeeds: 'A manager.', inventoryNeeds: 'Ten phones.',
+    }))
+  })
+
+  // Scenario 282 in docs/test-scenarios.md.
+  it('leaves the filed staff and equipment alone unless asked to replace them', async () => {
+    wrap(<SitRepsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit report of 2026-12-01' }))
+    expect(api.get.mock.calls.some(([url]) => String(url).includes('figures'))).toBe(false)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Replace the staff and equipment/ }))
+    expect(await screen.findByText('On the DR on 2026-12-01: 9')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/disaster-responses/7/sitreps/8', expect.objectContaining({ refreshFigures: true })))
+  })
+
+  // Scenarios 283 and 284 in docs/test-scenarios.md.
+  it('opens a previous report to read, print, send and edit', async () => {
+    api.post.mockResolvedValue({ data: { to: ['leads@example.org'] } })
+    const url = vi.fn(() => 'blob:x')
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: url, revokeObjectURL: vi.fn() }))
+    const names: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download) })
+    wrap(<SitRepsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open report of 2026-12-01' }))
+    expect(await screen.findByText(/Opened the shelter\.\s+Then the kitchen\./)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Staff' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }))
+    await waitFor(() => expect(names).toEqual(['sitrep-466-22-20261201.pdf']))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText('Sent the 2026-12-01 report to leads@example.org.')).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledWith('/disaster-responses/7/sitreps/8/email')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(await screen.findByRole('textbox', { name: /^What happened/ })).toHaveValue('Opened.')
+  })
+
+  it('lets someone who cannot edit open and print a report, and nothing more', async () => {
+    auth.canEditEquipment = false
+    wrap(<SitRepsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open report of 2026-12-01' }))
+    expect(await screen.findByRole('button', { name: 'Print' })).toBeInTheDocument()
+    for (const name of ['Send', 'Edit']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    cleanup()
+    wrap(<SitRepsPage />)
+    await screen.findByRole('button', { name: 'Open report of 2026-12-01' })
+    for (const name of [/^Send/, /^Edit/, /^Delete/, /^New/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  })
+
+  it('dates a new report by the clock on the device', () => {
+    expect(localToday(new Date(2026, 11, 31, 23, 30))).toBe('2026-12-31')
   })
 
   // Scenario 207 in docs/test-scenarios.md.

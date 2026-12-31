@@ -416,11 +416,19 @@ public class Vehicle : AuditableEntity
     public string RentalLocation { get; set; } = string.Empty;
 }
 
-/// <summary>A situation report: the day's narrative for the Disaster Response.</summary>
+/// <summary>A situation report: the day's narrative for the Disaster Response, with its staff and equipment as they were then.</summary>
 public class SitRep : AuditableEntity
 {
     public int DisasterResponseId { get; set; }
     public DisasterResponse? DisasterResponse { get; set; }
     public DateOnly ReportDate { get; set; }
+    /// <summary>What happened since the last report.</summary>
     public string Summary { get; set; } = string.Empty;
+    public string Planned { get; set; } = string.Empty;
+    public string Problems { get; set; } = string.Empty;
+    public string StaffNotes { get; set; } = string.Empty;
+    public string StaffingNeeds { get; set; } = string.Empty;
+    public string InventoryNeeds { get; set; } = string.Empty;
+    /// <summary>The staff and equipment figures as filed (SitRepFigures as JSON); empty on a report from before they were kept.</summary>
+    public string FiguresJson { get; set; } = string.Empty;
 }

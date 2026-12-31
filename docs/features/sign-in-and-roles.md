@@ -2,7 +2,9 @@
 
 Users sign in with **Microsoft (Entra ID)**, when `ENTRA_SIGNIN_ENABLED` is true, or with an **emailed one-time code** (the same flow as Lodging Ops). The first administrator comes from `BOOTSTRAP_ADMIN_EMAIL`. Sessions expire; an expired session returns the user to sign-in (`dims:session-expired`).
 
-**How long an emailed-code sign-in lasts.** 8 hours (`Auth:SessionHours`), and only until the browser is closed. With **Keep me signed in for 30 days** ticked, the server keeps the session for 30 days and it survives closing the browser, so the box is not for a shared computer. Signing out, deactivating the user or switching them to Microsoft-only sign-in ends either kind at once. Microsoft sign-in does not use the box. Tests: `EmailSignInTests`, `LoginPage.test.tsx`, `session.test.ts`, `e2e/sign-in.spec.ts`. Scenarios 248 and 249.
+**How long an emailed-code sign-in lasts.** 8 hours from signing in (`Auth:SessionHours`), and only until the browser is closed, so each person on a shared computer signs in for themselves. Signing out, deactivating the user or switching them to Microsoft-only sign-in ends it at once. Sign-ins that an earlier version kept for 30 days end after 8 hours too.
+
+**Remember my email address on this computer.** Ticked, the address is filled in the next time the sign-in page opens in that browser; it never signs anyone in, and a new code is still needed. The address is kept in the browser only, after a successful sign-in, and unticking the box forgets it. One address is kept: the next person to sign in with the box ticked replaces it. Tests: `EmailSignInTests`, `ApiPipelineTests`, `LoginPage.test.tsx`, `session.test.ts`, `e2e/sign-in.spec.ts`. Scenarios 248 and 249.
 
 | Role | Can do |
 |---|---|

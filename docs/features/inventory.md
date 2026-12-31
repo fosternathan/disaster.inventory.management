@@ -36,15 +36,15 @@ The history button opens everything recorded about an item, across every DR it h
 | **Timeline** | Everything: added and changed fields, issues and returns, shipments and counts | `history` |
 | **Locations** | Each place it has been, from when until when, who put it there, and what came next when it left (issued, in transit, missing) | `history/places` |
 | **Disaster Responses** | Each DR it has been on, from when until when, who made the change, and how it ended. Time in a warehouse, at an outside place, under national control or retired is not time on a DR | `history/drs` |
-| **Maintenance** | Each problem, who reported it and when, on which DR, and who closed it and when. **Add problem** records one, and **Mark fixed** closes it | `history/maintenance` |
+| **Maintenance** | Each problem, who reported it and when, on which DR, and who closed it and when. **Add problem** records one. **Mark fixed** asks what was done (optional, at most 500 characters), closes it and keeps the answer | `history/maintenance` |
 | **Issues and returns** | Who had it, where, who issued it and took it back, accessories and comments | `history/issues` |
 | **Notes** | Anything people wrote about it. A note ticked **It needs maintenance** is a problem on the Maintenance tab too | `notes` |
 
-The newest open problem is the item's current maintenance issue. A problem typed while packing or opening a case has no note: it is **Cleared** when somebody blanks it or marks it fixed, and **Replaced** when somebody types another over it. Blanking it while packing also marks the item's open maintenance notes fixed.
+The newest open problem is the item's current maintenance issue. A problem typed while packing or opening a case has no note: marking it fixed gives it one, dated when it was typed. It is **Cleared** when somebody blanks it, and **Replaced** when somebody types another over it. Blanking it while packing also marks the item's open maintenance notes fixed.
 
 **How far back it goes.** The location and DR histories, and problems typed while packing, are read from the audit log, so they start when the item was first recorded in DIMS and need nothing extra to be entered. What happened before that (in the Access database) is not there. An item sent to another DR as a new record starts a new history.
 
-Scenarios 110, 111, 189 and 240 to 247.
+Scenarios 110, 111, 189 and 240 to 248.
 
 ## Notifications
 

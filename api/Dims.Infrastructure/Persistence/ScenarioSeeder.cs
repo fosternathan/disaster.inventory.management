@@ -294,6 +294,7 @@ public static class ScenarioSeeder
             IsMaintenance = true,
             ResolvedAtUtc = now.AddDays(-2),
             ResolvedBy = "seed",
+            Resolution = SeedScenarios.PastMaintenanceDone,
         };
         db.ItemNotes.Add(noted);
         await db.SaveChangesAsync(ct);

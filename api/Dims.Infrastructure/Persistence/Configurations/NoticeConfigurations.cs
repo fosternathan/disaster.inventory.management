@@ -62,6 +62,7 @@ public sealed class ItemNoteConfiguration : IEntityTypeConfiguration<ItemNote>
     {
         builder.Property(n => n.Text).HasMaxLength(1000).IsRequired();
         builder.Property(n => n.ResolvedBy).HasMaxLength(256);
+        builder.Property(n => n.Resolution).HasMaxLength(500);
         builder.HasIndex(n => n.ItemId);
         builder.HasOne(n => n.Item).WithMany().HasForeignKey(n => n.ItemId).OnDelete(DeleteBehavior.Cascade);
     }

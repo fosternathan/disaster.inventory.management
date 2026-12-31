@@ -176,7 +176,7 @@ for (const width of [375, 768, 1280]) {
     await expect(dialog.getByRole('listitem').nth(1)).toContainText('Back at Logistics Fulfillment Center');
     await page.screenshot({ path: `test-results/history-drs-${width}.png` });
     await dialog.getByRole('tab', { name: 'Maintenance' }).click();
-    await expect(dialog.getByRole('listitem').filter({ hasText: 'Battery does not hold a charge' })).toContainText('Fixed');
+    await expect(dialog.getByRole('listitem').filter({ hasText: 'Battery does not hold a charge' })).toContainText('What was done: Replaced the battery');
     await expect(dialog.getByRole('listitem').filter({ hasText: 'Hinge is loose' })).toContainText('Cleared');
     await page.screenshot({ path: `test-results/history-maintenance-${width}.png` });
     await dialog.getByRole('tab', { name: 'Issues and returns' }).click();
@@ -193,7 +193,7 @@ test('a problem typed while packing is in the maintenance history and can be mar
   const dr = await drId(request, '466-22');
   const [laptop] = (await (await api(request).get(`/disaster-responses/${dr}/inventory?q=RTV-0002`)).json()) as Item[];
   const path = `/disaster-responses/${dr}/inventory/${laptop.id}`;
-  type Problem = { noteId: number | null; problem: string; ended: string };
+  type Problem = { noteId: number | null; problem: string; ended: string; done: string };
   const problems = async () => (await (await api(request).get(`${path}/history/maintenance`)).json()) as Problem[];
   const box = (await (await api(request).get(`/disaster-responses/${dr}/inventory?q=RTV-C01`)).json()) as Item[];
   const inside = (await (await api(request).get(`/disaster-responses/${dr}/inventory?q=RTV-0`)).json()) as Item[];
@@ -205,10 +205,33 @@ test('a problem typed while packing is in the maintenance history and can be mar
   });
   expect(packed.status()).toBe(200);
   expect((await problems()).find((p) => p.problem === problem)).toMatchObject({ noteId: null, ended: '' });
-  expect((await api(request).post(`${path}/notes/fixed`, {})).status()).toBe(204);
-  expect((await problems()).find((p) => p.problem === problem)!.ended).toBe('Cleared');
+  expect((await api(request).post(`${path}/notes/fixed`, { done: 'E2E new hinge' })).status()).toBe(204);
+  expect((await problems()).filter((p) => p.problem === problem)).toEqual([expect.objectContaining({ ended: 'Fixed', done: 'E2E new hinge' })]);
   expect((await api(request, 'Viewer').get(`${path}/history/maintenance`)).status()).toBe(403);
 });
+
+// Scenario 248: marking a problem fixed asks what was done and keeps it.
+for (const width of [375, 768, 1280]) {
+  test(`marking a problem fixed keeps what was done at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await actAs(page, 'Admin');
+    await page.goto('/inventory');
+    await page.getByPlaceholder('Item, serial, asset or description').fill('E547-0001');
+    await page.getByRole('button', { name: 'History of E547-0001' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('tab', { name: 'Maintenance' }).click();
+    const problem = `E2E fan ${width} ${Date.now()}`;
+    await dialog.getByLabel('New problem').fill(problem);
+    await dialog.getByRole('button', { name: 'Add problem' }).click();
+    const row = dialog.getByRole('listitem').filter({ hasText: problem });
+    await row.getByRole('button', { name: 'Mark fixed' }).click();
+    await row.getByLabel('What was done').fill('Cleaned the fan');
+    await page.screenshot({ path: `test-results/mark-fixed-${width}.png` });
+    await row.getByRole('button', { name: 'Save as fixed' }).click();
+    await expect(row).toContainText('What was done: Cleaned the fan');
+    await expect(row.getByRole('button', { name: 'Mark fixed' })).toHaveCount(0);
+  });
+}
 
 // Scenarios 198 to 200 in docs/test-scenarios.md.
 test('a count sheet downloads for a location', async ({ page }) => {

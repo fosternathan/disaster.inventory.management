@@ -254,6 +254,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 245 | Its issue and return history has the accessories and comments | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 246 | Every item in the sample data has every history, agreeing with where it is and what is wrong with it now | `ItemHistoryTests` |
 | 247 | The DR and maintenance histories are refused to a Viewer, to Full Access and to a user of another DR | `ItemHistoryTests`, `equipment.spec.ts` |
+| 248 | Marking a problem fixed asks what was done and keeps it; it may be left blank (sample: the battery of `E547-0004`) | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |

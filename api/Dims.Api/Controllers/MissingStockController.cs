@@ -61,7 +61,7 @@ public class MissingStockController(IApplicationDbContext db, ICurrentUserServic
         {
             if (await db.InventoryItems.AnyAsync(i => i.DisasterResponseId == drId && i.ItemNumber == item.ItemNumber, ct))
                 return Conflict($"Item number {item.ItemNumber} is already used in that Disaster Response. Renumber the missing item first.");
-            if (item.Vendor?.DisasterResponseId is { } owner && owner != drId && !await db.DrVendors.AnyAsync(v => v.VendorId == item.VendorId && v.DisasterResponseId == drId, ct)) item.VendorId = null;
+            if (item.Vendor?.DisasterResponseId is { } owner && owner != drId) item.VendorId = null;
             item.DisasterResponseId = drId;
         }
         // It turned up on its own: not in a case, and whatever was recorded inside it is still to be found.

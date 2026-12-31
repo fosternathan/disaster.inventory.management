@@ -6,6 +6,6 @@
 
 **Admins can edit every location**, including the warehouse and other DRs' locations (everyone else only this DR's own, plus national ones with warehouse access). The grid has a **DR** column (the DR number, or "All DRs" for the national warehouse). The screen lists the current DR's locations and the national ones; the API can still list every DR's (`GET .../locations?all=true`, Admin only). Codes and parents are checked against the DR the location is really on. Code (up to 8 characters, stored upper case, unique in the DR), name, address, an optional parent ("Inside"), whether it is a site or a storage spot, opened and closed dates, notes, and how many items it holds. A parent cannot be itself or one of its own sub-locations. A location holding equipment cannot be closed or deleted; one used by shipments, issues, counts or other locations cannot be deleted (close it).
 
-**Vendors** (`/vendors`): national vendors (shared, not editable here) and the DR's own. Code (unique across both), company, address, active flag. Vendors are deactivated, not deleted; an inactive vendor is no longer offered when adding equipment.
+**Vendors**, internal and external, are in [vendors.md](vendors.md). The places equipment is sent to them at are not listed here.
 
 Scenarios 11, 22 to 25.

@@ -237,28 +237,39 @@ export interface UpsertLocation {
   notes?: string;
 }
 
+/** An internal vendor has no DR and every DR uses it; an external one belongs to the DR named, and only that DR sees it. */
 export interface Vendor {
-  alsoOnDrIds?: number[] | null;
   id: number;
   disasterResponseId: number | null;
+  drNumber: string | null;
+  isInternal: boolean;
   code: string;
   companyName: string;
   addressLine1: string;
   city: string;
   state: string;
   zipCode: string;
+  contactName: string;
+  phone: string;
+  email: string;
   isActive: boolean;
+  canShipTo: boolean;
 }
 
+/** `isInternal` and `canShipTo` are sent only by people who may set them; left out, they stay as they are. */
 export interface UpsertVendor {
-  alsoOnDrIds?: number[] | null;
   code: string;
   companyName: string;
   addressLine1?: string;
   city?: string;
   state?: string;
   zipCode?: string;
+  contactName?: string;
+  phone?: string;
+  email?: string;
   isActive: boolean;
+  isInternal?: boolean;
+  canShipTo?: boolean;
 }
 
 export interface ItemType {

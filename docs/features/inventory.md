@@ -35,7 +35,7 @@ The history button opens everything recorded about an item, across every DR it h
 |---|---|---|
 | **Timeline** | Everything: added and changed fields, issues and returns, shipments and counts | `history` |
 | **Locations** | Each place it has been, from when until when, who put it there, and what came next when it left (issued, in transit, missing) | `history/places` |
-| **Disaster Responses** | Each DR it has been on, from when until when, who made the change, and how it ended. Time in a warehouse, at an outside place, under national control or retired is not time on a DR | `history/drs` |
+| **Disaster Responses** | Each DR it has been on, from when until when, who made the change, and how it ended. Time in a warehouse, at a vendor, under national control or retired is not time on a DR | `history/drs` |
 | **Maintenance** | Each problem, who reported it and when, on which DR, and who closed it and when. **Add problem** records one. **Mark fixed** asks what was done (optional, at most 500 characters), closes it and keeps the answer | `history/maintenance` |
 | **Issues and returns** | Who had it, where, who issued it and took it back, accessories and comments | `history/issues` |
 | **Notes** | Anything people wrote about it. A note ticked **It needs maintenance** is a problem on the Maintenance tab too | `notes` |

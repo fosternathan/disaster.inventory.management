@@ -65,7 +65,7 @@ public class DrOnlyRoleTests
         Assert.Equal(AppRole.FullAccess, full.EquipmentRole);
         Assert.Equal(403, Status((await new MissingStockController(db, limited, NullLogger<MissingStockController>.Instance).GetAll(default)).Result));
         Assert.Equal(403, Status((await new CountSheetsController(db, limited).Places(default)).Result));
-        Assert.Equal(403, Status((await new OutsidePlacesController(db, limited, NullLogger<OutsidePlacesController>.Instance).GetAll(default)).Result));
+        Assert.Equal(403, Status((await new VendorReturnsController(db, limited, NullLogger<VendorReturnsController>.Instance).GetAll(default)).Result));
         Assert.NotNull((await new CountSheetsController(db, full).Places(default)).Value);
         Assert.True(limited.CanEdit); // still edits, on its own DR
     }

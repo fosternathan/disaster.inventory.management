@@ -11,9 +11,13 @@ public record UpsertLocationDto(
     int? ParentLocationId = null, bool IsSite = true, DateOnly? DateOpened = null, DateOnly? DateClosed = null, string? Notes = null,
     bool IsNational = false, bool IsWarehouse = false, string? ContactEmail = null, List<int>? AlsoOnDrIds = null);
 
-public record VendorDto(int Id, int? DisasterResponseId, string Code, string CompanyName, string AddressLine1, string City, string State, string ZipCode, bool IsActive, List<int>? AlsoOnDrIds = null);
+/// <summary>An internal vendor has no DR and every DR uses it; an external one belongs to the DR named.</summary>
+public record VendorDto(int Id, int? DisasterResponseId, string? DrNumber, bool IsInternal, string Code, string CompanyName, string AddressLine1, string City, string State, string ZipCode,
+    string ContactName, string Phone, string Email, bool IsActive, bool CanShipTo);
 
-public record UpsertVendorDto(string Code, string CompanyName, string? AddressLine1 = null, string? City = null, string? State = null, string? ZipCode = null, bool IsActive = true, List<int>? AlsoOnDrIds = null);
+/// <summary>Null for <c>IsInternal</c> or <c>CanShipTo</c> leaves it as it is; a new vendor is then external and not shipped to.</summary>
+public record UpsertVendorDto(string Code, string CompanyName, string? AddressLine1 = null, string? City = null, string? State = null, string? ZipCode = null, bool IsActive = true,
+    string? ContactName = null, string? Phone = null, string? Email = null, bool? IsInternal = null, bool? CanShipTo = null);
 
 public record ItemTypeDto(
     int Id, string Name, string Description, bool IsCase, int ItemGroupId, string ItemGroupName, string? ContainerName, string Prefix,

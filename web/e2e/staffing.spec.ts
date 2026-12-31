@@ -95,6 +95,22 @@ test('a SitRep is written in parts, keeps its staff, and is opened, printed and 
   await remove();
 });
 
+// Scenarios 287 and 288, on the seeded tornado DR.
+test('what is on the way and who is here are at the top, and a closed section stays closed', async ({ page }) => {
+  await actAs(page, 'Admin');
+  await page.goto('/sitreps');
+  const shipments = page.getByRole('button', { name: 'Inventory on the way' });
+  await expect(page.getByText(/CPK-C01: 2 Router - Cellular; from Logistics Fulfillment Center/)).toBeVisible();
+  await expect(page.getByText(/- Alex Rivera, Chief/)).toBeVisible();
+  const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/me/preferences/'));
+  await shipments.click();
+  await expect(shipments).toHaveAttribute('aria-expanded', 'false');
+  await saved;
+  await page.reload();
+  await expect(page.getByText(/- Alex Rivera, Chief/)).toBeVisible();
+  await expect(shipments).toHaveAttribute('aria-expanded', 'false');
+});
+
 for (const width of [375, 768, 1280]) {
   test(`a Viewer opens the sample reports as they were filed at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

@@ -285,6 +285,8 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 284 | A previous report prints as a PDF, and is emailed whole with that PDF; a Viewer opens and prints only | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
 | 285 | A long report runs over several pages, and bullets pasted from Word print (no sample data needed) | `SitRepReportTests` |
 | 286 | Another DR's report cannot be opened, printed or sent, and DR users and Logistics cannot open any | `SitRepReportTests`, `staffing.spec.ts` |
+| 287 | A SitRep starts with the cases on their way to and from the DR, then the current staff by name; one saved before those were kept still opens (sample: `CPK-C01` coming, `E548-C01` going) | `SitRepReportTests`, `SqlServerTests`, `staffing.spec.ts` |
+| 288 | The same is shown live above the list; every section opens and closes, and one that is closed stays closed next time | `staffing.test.tsx`, `staffing.spec.ts` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |

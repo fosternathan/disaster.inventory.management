@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { GRID_REFRESH_INTERVAL_MS } from '../../app/queryClient';
 import { apiClient } from '../../api/client';
 
 /** One part of a report, in the words the PDF and the email use too. */
@@ -17,7 +18,7 @@ export function useSitRep(drId: number, id: number | undefined) {
 /** The staff and equipment a report of this date would be filed with now. */
 export function useSitRepFigures(drId: number, date: string, enabled: boolean) {
   return useQuery({
-    queryKey: ['staffing', drId, 'sitreps/figures', date], enabled: enabled && date !== '',
+    queryKey: ['staffing', drId, 'sitreps/figures', date], enabled: enabled && date !== '', refetchInterval: GRID_REFRESH_INTERVAL_MS,
     queryFn: async () => (await apiClient.get<SitRepSection[]>(`${base(drId)}/figures?date=${date}`)).data,
   });
 }

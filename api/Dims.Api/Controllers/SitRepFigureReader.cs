@@ -9,7 +9,7 @@ namespace Dims.Api.Controllers;
 
 /// <summary>
 /// Works out the staff and equipment part of a situation report. The staff come from the arrival and departure dates on the staff
-/// screen; the equipment is what the SitRep tiles show. The caller has already checked that the user may see the Disaster Response.
+/// screen; the equipment is what the SitRep tiles show; what is on the way is every case shipped to or from it and not yet received. The caller has already checked that the user may see the Disaster Response.
 /// </summary>
 public static class SitRepFigureReader
 {
@@ -50,13 +50,32 @@ public static class SitRepFigureReader
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var countedOn = Math.Abs(today.DayNumber - date.DayNumber) <= 1 ? date : today;
 
+        var cases = await db.ShipmentCases.AsNoTracking()
+            .Where(c => c.IsShipped && !c.IsReceived && c.Shipment!.ReceivedAtUtc == null && (c.Shipment.DisasterResponseId == drId || c.Shipment.FromDisasterResponseId == drId))
+            .OrderBy(c => c.Shipment!.ShippedAtUtc).ThenBy(c => c.Id)
+            .Select(c => new
+            {
+                c.CaseItem!.ItemNumber,
+                c.TrackingNumber,
+                c.Shipment!.ShippedAtUtc,
+                From = c.Shipment.FromLocation!.Name,
+                To = c.Shipment.ToLocation!.Name,
+                Coming = c.Shipment.ToLocation.DisasterResponseId == drId,
+                Types = c.Items.Select(i => i.Item!.ItemType!.Description != "" ? i.Item.ItemType.Description : i.Item.ItemType.Name).ToList(),
+            }).AsSplitQuery().ToListAsync(ct);
+        List<SitRepCase> Cases(bool coming) => cases.Where(c => c.Coming == coming).Select(c => new SitRepCase(c.ItemNumber, c.Types.Count,
+            string.Join(", ", c.Types.GroupBy(t => t).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}")),
+            coming ? c.From : c.To, c.ShippedAtUtc is { } sent ? DateOnly.FromDateTime(sent) : null, c.TrackingNumber)).ToList();
+
         return new SitRepFigures(date, since, here.Count,
-            here.GroupBy(s => s.Group.Length > 0 ? s.Group : "No group").OrderBy(g => g.Key).Select(g => new SitRepGroup(g.Key, g.Count())).ToList(),
+            here.GroupBy(s => s.Group.Length > 0 ? s.Group : "No group").OrderBy(g => g.Key)
+                .Select(g => new SitRepGroup(g.Key, g.Count(), g.Select(s => s.Position.Length > 0 ? $"{s.Name}, {s.Position}" : s.Name).ToList())).ToList(),
             arrived.Select(s => new SitRepPerson(s.Name, s.Position, s.Group, s.ArrivedOn!.Value)).ToList(),
             left.Select(s => new SitRepPerson(s.Name, s.Position, s.Group, s.DepartedOn!.Value)).ToList(),
             arriving.Select(s => new SitRepPerson(s.Name, s.Position, s.Group, s.ArrivedOn!.Value)).ToList(),
             leaving.Select(s => new SitRepPerson(s.Name, s.Position, s.Group, s.DepartedOn!.Value)).ToList(),
-            countedOn, tiles.Select(t => new SitRepEquipment(t.Name, t.InStock, t.Issued ?? 0)).ToList());
+            countedOn, tiles.Select(t => new SitRepEquipment(t.Name, t.InStock, t.Issued ?? 0)).ToList(),
+            Cases(coming: true), Cases(coming: false));
     }
 
     public static string ToJson(SitRepFigures figures) => JsonSerializer.Serialize(figures);

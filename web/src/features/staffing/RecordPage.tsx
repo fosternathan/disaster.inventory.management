@@ -1,5 +1,5 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
-import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Textarea } from '@fluentui/react-components';
+import { cloneElement, Fragment, useState, type ReactElement, type ReactNode } from 'react';
+import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, Label, MessageBar, MessageBarBody, Option, Spinner, Textarea } from '@fluentui/react-components';
 import { AddRegular, DeleteRegular, EditRegular, OpenRegular } from '@fluentui/react-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -34,6 +34,10 @@ export interface FieldSpec {
   pick?: (value: string) => Record<string, unknown>;
   /** Shown under the field. */
   hint?: string;
+  /** A long text under a heading that opens and closes. */
+  collapsible?: boolean;
+  /** Something of the page's own after this field. row is null for a new one. */
+  after?: (props: { drId: number; row: Row | null; form: Record<string, unknown>; set: (key: string, value: unknown) => void }) => ReactNode;
 }
 export type Row = Record<string, unknown> & { id: number };
 
@@ -57,8 +61,6 @@ export interface RecordPageProps {
   rowAction?: { label: string; icon: ReactElement; run: (drId: number, row: Row) => Promise<string> };
   /** A dialog to read one row in, opened from the grid by anyone who sees the page. onEdit is missing for someone who cannot edit. */
   view?: (props: { drId: number; row: Row; onClose: () => void; onEdit?: () => void }) => ReactNode;
-  /** Shown under the fields of the form. row is null for a new one. */
-  belowFields?: (props: { drId: number; row: Row | null; form: Record<string, unknown>; set: (key: string, value: unknown) => void }) => ReactNode;
 }
 
 /** Runs a page's row action and shows how it went. */
@@ -97,8 +99,22 @@ function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | 
               const text = f.picked ? f.picked(form) : String(form[f.key] ?? '');
               const choices = typeof f.choices === 'function' ? f.choices(form) : f.choices ?? [];
               if (f.type === 'check') return <Checkbox key={f.key} className="full" label={f.label} checked={Boolean(form[f.key])} onChange={(_, d) => set(f.key, Boolean(d.checked))} />;
+              const longText = (
+                <Textarea value={text} rows={f.rows ?? 6} maxLength={f.max} resize="vertical" onChange={(_, d) => set(f.key, d.value)} />
+              );
+              if (f.collapsible) return (
+                <Accordion key={f.key} className="full" collapsible defaultOpenItems={f.key}>
+                  <AccordionItem value={f.key}>
+                    <AccordionHeader><Label required={f.required}>{f.label}</Label></AccordionHeader>
+                    <AccordionPanel>
+                      <Field hint={f.hint} required={f.required}>{cloneElement(longText, { 'aria-label': f.label })}</Field>
+                    </AccordionPanel>
+                  </AccordionItem>
+                </Accordion>
+              );
               return (
-                <Field key={f.key} label={f.label} required={f.required} hint={f.hint} className={f.type === 'long' ? 'full' : undefined}>
+                <Fragment key={f.key}>
+                <Field label={f.label} required={f.required} hint={f.hint} className={f.type === 'long' ? 'full' : undefined}>
                   {f.type === 'choice' ? (
                     <Dropdown value={choices.find((c) => c.value === text)?.label ?? ''} selectedOptions={[text]}
                       disabled={f.needs !== undefined && !form[f.needs]}
@@ -106,15 +122,14 @@ function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | 
                       <Option key="none" value="" text="None">None</Option>
                       {choices.map((c) => <Option key={c.value} value={c.value} text={c.label}>{c.label}</Option>)}
                     </Dropdown>
-                  ) : f.type === 'long' ? (
-                    <Textarea value={text} rows={f.rows ?? 6} maxLength={f.max} resize="vertical" onChange={(_, d) => set(f.key, d.value)} />
-                  ) : (
+                  ) : f.type === 'long' ? longText : (
                     <Input type={f.type === 'date' ? 'date' : 'text'} value={text} maxLength={f.max} onChange={(_, d) => set(f.key, f.type === 'date' ? d.value || null : d.value)} />
                   )}
                 </Field>
+                {f.after && <div className="full">{f.after({ drId, row, form, set })}</div>}
+                </Fragment>
               );
             })}
-            {props.belowFields && <div className="full">{props.belowFields({ drId, row, form, set })}</div>}
           </DialogContent>
           <DialogActions>
             {/* What is sent is what is saved, so it waits until there is nothing unsaved. */}

@@ -24,9 +24,9 @@ When an Admin has turned it on ([Settings](settings-and-branding.md#hotels-from-
 
 `/api/disaster-responses/{drId}/roster` (and `/options`), `/hotels`, `/vehicles`, `/sitreps`: GET, POST, PUT, and DELETE for all but the roster. `GET .../sitreps/{id}` is one report as filed, `/pdf` prints it, `/email` (POST) sends it, and `GET .../sitreps/figures?date=` is the staff and equipment a report of that date would be filed with now. `GET .../hotels/lodging` lists the Lodging hotels that can be picked; the roster takes one as `lodgingHotelId`. `GET .../hotels/rules` says whether the caller may add and change hotels.
 
-## Equipment tiles
+## Above the reports
 
-Above the reports are tiles of what the DR has now, for the kinds of equipment an Admin has put on the SitRep. They work like the [dashboard's](home.md#tiles) and refresh every 30 seconds, but a kind the DR has never had is shown too, as out of stock. A closed DR shows only the kinds it still has. The tiles always show now; a report has the numbers from when it was filed.
+**Inventory on the way** and **Current staff** show above the list as they are now, refreshed every 30 seconds, with the **Equipment** tiles below them. These are tiles of what the DR has now, for the kinds of equipment an Admin has put on the SitRep. They work like the [dashboard's](home.md#tiles) and refresh every 30 seconds, but a kind the DR has never had is shown too, as out of stock. A closed DR shows only the kinds it still has. The tiles always show now; a report has the numbers from when it was filed.
 
 ## Situation reports
 
@@ -41,15 +41,18 @@ Above the reports are tiles of what the DR has now, for the kinds of equipment a
 
 Each holds up to 4000 characters. A part left empty is left out of the report.
 
-The app adds two parts itself, and shows them under the form before saving:
+The app adds three parts itself, at the top of the report, and shows them in the form before saving:
 
-- **Staff**, from the arrival and departure dates on the Staff screen: how many are on the DR and in which group, who arrived and who left since the last report, and who is arriving and leaving in the next 7 days. The first report looks back 7 days. Someone is gone on the day they depart. To list someone as coming, add them to the staff with a future arrival date; to list them as leaving, fill in their departure date ahead of time.
+- **Inventory on the way**: each case shipped to the DR, or from it, and not yet received, with what is in it by kind, where it comes from or goes to, the day it was sent and its tracking number. What goes to a vendor counts as arrived when it is sent, so it is not listed. A shipment that has not left yet is not listed either.
+- **Current staff**, by name and position under each group, from the arrival and departure dates on the Staff screen: how many are on the DR and in which group, who arrived and who left since the last report, and who is arriving and leaving in the next 7 days. The first report looks back 7 days. Someone is gone on the day they depart. To list someone as coming, add them to the staff with a future arrival date; to list them as leaving, fill in their departure date ahead of time.
 - **Equipment**: in stock and issued, for the kinds on the SitRep tiles.
 
-These are saved with the report, so an old one still reads as it did when filed. Editing the text does not change them. Tick **Replace the staff and equipment in this report with what they are now** to take them again; equipment is always counted now, and is headed with the day it was counted. Reports filed before this was built say that staff numbers were not kept.
+These are saved with the report, so an old one still reads as it did when filed. Editing the text does not change them. Tick **Replace the staff and equipment in this report with what they are now** to take them again; equipment is always counted now, and is headed with the day it was counted. Reports filed before this was built say that staff numbers were not kept; a few filed soon after have numbers without names or shipments.
 
 **Open** on a report's row shows the whole report, whatever its date. **Print** there downloads it as a PDF; anyone who sees the screen can. The PDF's fonts cover Western European letters; others print as "?".
 
+Every section, in a report, in the form and above the list, opens and closes by its heading. Except for the text boxes in the form, a section you close stays closed for you there next time. The PDF and the email always have everything.
+
 ## Sending a SitRep
 
-An Admin sets the SitRep email addresses on the DR's Details tab. **Send** on a report's row, or in the opened report, emails the whole report to them, with the PDF attached. It names the staff who are coming and going, with their position and group, but not their contact details.
+An Admin sets the SitRep email addresses on the DR's Details tab. **Send** on a report's row, or in the opened report, emails the whole report to them, with the PDF attached. It names everyone on the DR and who is coming and going, with their position and group, but not their contact details.

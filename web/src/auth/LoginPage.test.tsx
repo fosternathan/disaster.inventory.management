@@ -47,11 +47,11 @@ describe('LoginPage', () => {
     await user.type(await screen.findByRole('textbox', { name: /Six-digit code/ }), '123456')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(mocks.post).toHaveBeenLastCalledWith('/auth/email/sign-in', { email: 'viewer@example.org', code: '123456' })
+    expect(mocks.post).toHaveBeenLastCalledWith('/auth/email/sign-in', { email: 'viewer@example.org', code: '123456', rememberMe: false })
     expect(onSessionStarted).toHaveBeenCalledWith('lo_session', false)
   })
 
-  it('passes Remember me through when it is ticked', async () => {
+  it('asks the server to keep the session when Keep me signed in is ticked', async () => {
     const user = userEvent.setup()
     mocks.post
       .mockResolvedValueOnce({ status: 202, data: {} })
@@ -61,9 +61,10 @@ describe('LoginPage', () => {
     await user.type(screen.getByRole('textbox', { name: /Email address/ }), 'viewer@example.org')
     await user.click(screen.getByRole('button', { name: 'Email me a code' }))
     await user.type(await screen.findByRole('textbox', { name: /Six-digit code/ }), '123456')
-    await user.click(screen.getByRole('checkbox', { name: 'Remember me on this computer' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Keep me signed in for 30 days' }))
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
+    expect(mocks.post).toHaveBeenLastCalledWith('/auth/email/sign-in', { email: 'viewer@example.org', code: '123456', rememberMe: true })
     expect(onSessionStarted).toHaveBeenCalledWith('lo_session', true)
   })
 

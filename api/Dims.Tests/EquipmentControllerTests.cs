@@ -135,7 +135,7 @@ public class EquipmentControllerTests
     // ---- Vendors ----
 
     [Fact]
-    public async Task Scenario_25_vendors_include_national_ones_and_only_the_DRs_own_can_be_edited()
+    public async Task Scenario_25_vendors_include_internal_ones_and_a_DR_user_edits_only_the_DRs_own()
     {
         var (db, tornado, _) = await SeededAsync();
         var national = await db.Vendors.Where(v => v.DisasterResponseId == null).Select(v => v.Id).FirstAsync();
@@ -145,7 +145,7 @@ public class EquipmentControllerTests
 
         Assert.Contains(list, v => v.Code == "NHQ" && v.CompanyName == "Logistics National Headquarters" && v.DisasterResponseId == null);
         Assert.Contains(list, v => v.Code == "VZW");
-        Assert.Equal(404, StatusOf(await Vendors(db).Update(tornado, national, new UpsertVendorDto("NHQ", "Changed"), default)));
+        Assert.Equal(404, StatusOf(await Vendors(db, AppRole.DrUser).Update(tornado, national, new UpsertVendorDto("NHQ", "Changed"), default)));
         Assert.Equal(200, StatusOf(await Vendors(db).Update(tornado, own, new UpsertVendorDto("VZW", "Verizon Wireless Inc", IsActive: false), default)));
         Assert.Equal(409, StatusOf(await Vendors(db).Create(tornado, new UpsertVendorDto("nhq", "Duplicate of a national one"), default)));
     }

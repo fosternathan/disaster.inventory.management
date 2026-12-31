@@ -99,7 +99,7 @@ export function RoleDialog({ editing, screens, bases, open, onOpenChange, isSubm
               </Field>
             )}
             {base !== 'Logistics' && !protectedRole && (
-              <Field hint={base === 'DrUser' ? 'The DR User role is always limited to its own Disaster Responses.' : 'They see only the Disaster Responses they are on, and no warehouses or outside places. Put people on a DR from its Users tab; someone on none sees nothing.'}>
+              <Field hint={base === 'DrUser' ? 'The DR User role is always limited to its own Disaster Responses.' : 'They see only the Disaster Responses they are on, and no warehouses or equipment sent to vendors. Put people on a DR from its Users tab; someone on none sees nothing.'}>
                 <Switch label="DR only" checked={drOnly || base === 'DrUser'} disabled={!drOnlySwitchable} onChange={(_, d) => setDrOnly(d.checked)} />
               </Field>
             )}

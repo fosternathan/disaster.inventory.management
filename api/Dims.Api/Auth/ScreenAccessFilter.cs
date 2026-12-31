@@ -25,7 +25,7 @@ public sealed class ScreenAccessFilter(ICurrentUserService currentUser, IApplica
         ["ShipperImport"] = "shipping-receiving",
         ["Issues"] = "issue-return",
         ["IssueDocuments"] = "issue-return",
-        ["OutsidePlaces"] = "vendor-returns",
+        ["VendorReturns"] = "vendor-returns",
         ["Counts"] = "counts",
         ["CountSheets"] = "counts",
         ["Locations"] = "locations",

@@ -52,7 +52,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 22 | Locations list the DR's own plus the national center, with item counts | `Scenario_22_...` |
 | 23 | A location code is unique in the DR (case-insensitive); a parent cannot loop | `Scenario_23_...` |
 | 24 | A location holding equipment cannot be closed or deleted; an unused one can; the national center cannot be edited from a DR | `Scenario_24_...`, `An_unused_location...` |
-| 25 | Vendors: national plus the DR's own; only the DR's own are editable; codes are unique across both | `Scenario_25_...` |
+| 25 | Vendors: the internal ones plus the DR's own; a DR user edits only the DR's own; a code is not repeated in a DR's list | `Scenario_25_...` |
 | 26 | Inventory filters by status, location, type, text and retired | `Scenario_26_...`; e2e `inventory filters...` |
 | 27 | A case lists its children and counts them | `Scenario_27_...` |
 | 28 | Lookup by item, serial or asset number (what a scanner reads) | `Scenario_28_...` |
@@ -167,9 +167,9 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 152 | Equipment is issued at the warehouse, listed there and returned there | `NationalControlTests`, `issue.spec.ts` |
 | 153 | Issued equipment moves to national control and leaves the DR's inventory | `NationalControlTests`, `IssueReturnPage.test.tsx`, `issue.spec.ts` |
 | 154 | An Admin creates a DR user while adding them to a DR; a DR Lead cannot create accounts | `DrNewUserTests`, `DisasterResponseUsersPanel.test.tsx`, `disaster-responses.spec.ts` |
-| 155 | A DR ships only to outside places listed on it; new DRs list none | `OutsidePlaceTests`, `outside.test.tsx`, `outside.spec.ts` |
-| 156 | What is shipped to an outside place leaves the DR's inventory | `OutsidePlaceTests`, `outside.spec.ts` |
-| 157 | Only the center brings equipment back into a DR | `OutsidePlaceTests`, `outside.test.tsx`, `outside.spec.ts` |
+| 155 | A DR ships only to internal vendors and its own external ones, and only while they are active and can be sent to | `VendorListTests`, `vendors.spec.ts` |
+| 156 | What is shipped to a vendor leaves the DR's inventory | `VendorListTests`, `vendors.spec.ts` |
+| 157 | Only the center brings equipment back into a DR | `VendorListTests`, `vendors.test.tsx`, `vendors.spec.ts` |
 | 158 | A GAP assignment carries a hotel and a vehicle until the person leaves | `StaffingTests`, `staffing.test.tsx`, `staffing.spec.ts` |
 | 159 | Another DR's hotel is refused; deleting a hotel clears it from staff | `StaffingTests`, `staffing.test.tsx` |
 | 160 | A situation report is written, changed and listed newest first | `StaffingTests`, `staffing.test.tsx`, `staffing.spec.ts` |
@@ -187,7 +187,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 172 | The long edit screens keep their buttons on screen | `home.spec.ts` |
 | 173 | Home: an Admin and the center see every open DR and the warehouses, and no closed one | `OverviewTests`, `HomePage.test.tsx`, `home.spec.ts` |
 | 174 | Home: a DR user sees only their own DR and no warehouse | `OverviewTests` |
-| 175 | An outside place keeps a contact name, phone and email | `OverviewTests`, `outside.test.tsx`, `outside.spec.ts` |
+| 175 | A vendor keeps a contact name, phone and email, and the place shipped to follows it | `VendorListTests`, `vendors.test.tsx`, `vendors.spec.ts` |
 | 176 | A shipment exports a shipper file that the import reads | `ShipperImportTests`, `import.spec.ts` |
 | 177 | Locations are a tree of DRs and places on no DR | `locationTree.test.ts`, `home.spec.ts` |
 | 178 | Items are added to and removed from a case on the Inventory screen | `CaseDialog.test.tsx`, `cases.spec.ts` |
@@ -195,7 +195,7 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 180 | A SitRep is emailed to the DR's SitRep addresses, from the grid or the report | `SitRepEmailTests`, `staffing.test.tsx`, `staffing.spec.ts` |
 | 181 | A DR user, lead or not, cannot place missing stock in another DR | `MissingStockTests` |
 | 182 | A count shows what does not match, then marks and clears missing stock | `CountsReviewTests`, `equipmentPages.test.tsx` |
-| 183 | A DR's location or vendor can be put on other DRs, and only its own DR changes it | `SharedPlacesTests`, `equipmentPages.test.tsx`, `locations.spec.ts` |
+| 183 | A DR's location can be put on other DRs, and only its own DR changes it | `SharedPlacesTests`, `equipmentPages.test.tsx`, `locations.spec.ts` |
 | 184 | A DR user cannot share, and sees nothing that is not shared with their DR | `SharedPlacesTests`, `locations.spec.ts` |
 | 185 | A watched item type shows its color on the dashboard and warns when a DR is low | `RestockTests`, `Overview.test.tsx`, `home.spec.ts` |
 | 186 | No restock warnings for a DR that is not restocking or is within its stop days of closing | `RestockTests` |
@@ -256,6 +256,12 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 247 | The DR and maintenance histories are refused to a Viewer, to Full Access and to a user of another DR | `ItemHistoryTests`, `equipment.spec.ts` |
 | 248 | Remember my email address fills in the address next time and never signs anyone in; unticking forgets it (sample user: `viewer@example.org`) | `LoginPage.test.tsx`, `e2e/sign-in.spec.ts` |
 | 249 | An emailed-code sign-in lasts 8 hours and closing the browser ends it, including sign-ins once given 30 days | `EmailSignInTests`, `ApiPipelineTests`, `session.test.ts`, `e2e/sign-in.spec.ts` |
+| 250 | An external vendor is seen on its own DR and nowhere else; the center sees every one in All DRs (sample: `SHR` on the tornado DR, `SGR` on the wildfire DR) | `VendorListTests`, `vendors.test.tsx`, `vendors.spec.ts` |
+| 251 | A DR user adds external vendors only; the center manages internal ones and says which can be sent to | `VendorListTests`, `vendors.test.tsx`, `vendors.spec.ts` |
+| 252 | An external vendor can be made internal, and back only while no other DR uses it | `VendorListTests`, `vendors.test.tsx` |
+| 253 | An internal vendor's code must be free on every DR | `VendorListTests` |
+| 254 | Existing vendors and outside places become one list; equipment, returns and shipments keep what they point at | `SqlServerTests` |
+| 255 | The menu has one Vendors entry for every role, and an old Outside Places link opens it | `AppRoutes.test.tsx`, `vendors.spec.ts` |
 | 256 | Marking a problem fixed asks what was done and keeps it; it may be left blank (sample: the battery of `E547-0004`) | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |

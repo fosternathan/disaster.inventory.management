@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { FluentProvider, webLightTheme } from '@fluentui/react-components'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CountSessionDetail, InventoryItem, Location, Vendor } from '../../api/types'
+import type { CountSessionDetail, InventoryItem, Location } from '../../api/types'
 
 const mocks = vi.hoisted(() => ({
   noteChange: vi.fn(),
@@ -80,7 +80,6 @@ vi.mock('./equipment.api', () => ({
   useSetInventoryItemActive: () => mutation(mocks.setActive),
   useSaveLocation: () => mutation(mocks.save),
   useDeleteLocation: () => mutation(vi.fn()),
-  useSaveVendor: () => mutation(mocks.save),
   useCounts: () => query(mocks.counts),
   useCountSheetPlaces: () => query(mocks.places),
   downloadAnyCountSheet: (id: number) => { mocks.printed(id); return Promise.resolve() },
@@ -94,7 +93,6 @@ vi.mock('../../app/PreferencesContext', () => ({ usePreferences: () => ({ get: (
 
 import { InventoryPage } from './InventoryPage'
 import { LocationsPage } from './LocationsPage'
-import { VendorsPage } from './VendorsPage'
 import { CountsPage } from './CountsPage'
 
 const wrap = (ui: React.ReactElement) => render(<FluentProvider theme={webLightTheme}><MemoryRouter>{ui}</MemoryRouter></FluentProvider>)
@@ -349,20 +347,6 @@ describe('InventoryPage cases', () => {
   })
 })
 
-describe('VendorsPage', () => {
-  it('lets the user edit the DR own vendors but not the national ones', () => {
-    mocks.vendors = [
-      { id: 1, disasterResponseId: null, code: 'NHQ', companyName: 'National HQ', addressLine1: '', city: '', state: '', zipCode: '', isActive: true } satisfies Vendor,
-      { id: 2, disasterResponseId: 7, code: 'VZW', companyName: 'Verizon', addressLine1: '', city: '', state: '', zipCode: '', isActive: false } satisfies Vendor,
-    ]
-    wrap(<VendorsPage />)
-    expect(screen.getByText('National')).toBeInTheDocument()
-    expect(screen.getByText('Inactive')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Edit National HQ' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Edit Verizon' })).toBeInTheDocument()
-  })
-})
-
 describe('CountsPage', () => {
   const detail = (completed: string | null): CountSessionDetail => ({
     session: { id: 5, locationId: 1, locationName: 'HQ', name: 'Weekly', startedAtUtc: '2026-01-01T00:00:00Z', completedAtUtc: completed, expectedCount: 3, foundCount: 1, notFoundCount: 0, unexpectedCount: 1 },
@@ -412,15 +396,15 @@ describe('CountsPage', () => {
   })
 })
 
-// Scenario 183: a location or vendor can be put on other DRs.
+// Scenario 183: a location can be put on other DRs.
 describe('sharing with other DRs', () => {
-  it('offers the other DRs on a new vendor and sends what is picked', async () => {
+  it('offers the other DRs on a new location and sends what is picked', async () => {
     const user = userEvent.setup()
     mocks.canEditEquipment = true
-    wrap(<VendorsPage />)
-    await user.click(screen.getByRole('button', { name: 'New vendor' }))
-    await user.type(screen.getByRole('textbox', { name: /Code/ }), 'AB')
-    await user.type(screen.getByRole('textbox', { name: /Company name/ }), 'Acme')
+    wrap(<LocationsPage />)
+    await user.click(screen.getByRole('button', { name: 'New location' }))
+    await user.type(screen.getByRole('textbox', { name: /^Code/ }), 'AB')
+    await user.type(screen.getByRole('textbox', { name: /^Name/ }), 'Annex')
     await user.click(screen.getByRole('combobox', { name: /Also on these DRs/ }))
     await user.click(screen.getByRole('menuitemcheckbox', { name: '999-99 Other' }))
     await user.keyboard('{Escape}')

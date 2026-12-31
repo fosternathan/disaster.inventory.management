@@ -274,7 +274,7 @@ test('a role made DR only reaches only its own DR', async ({ page, request }) =>
     await expect(theirs.getByRole('group', { name: 'Disaster Response', exact: true })).toContainText('466-22');
     await expect(theirs.getByRole('combobox')).toHaveCount(0);
     await expect(theirs.getByRole('link', { name: 'Staff' })).toBeVisible(); // still Full Access otherwise
-    await expect(theirs.getByRole('link', { name: 'Outside Places' })).toHaveCount(0);
+    await expect(theirs.getByRole('link', { name: 'Missing Stock' })).toHaveCount(0);
     await theirs.close();
   } finally {
     await set(false);

@@ -1,94 +1,84 @@
 import { useState } from 'react';
-import {
-  Badge, Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Spinner, Tooltip,
-} from '@fluentui/react-components';
-import { AddRegular, EditRegular, StoreMicrosoftRegular } from '@fluentui/react-icons';
+import { Badge, Button, MessageBar, MessageBarBody, Spinner, Tooltip } from '@fluentui/react-components';
+import { AddRegular, BoxRegular, EditRegular, StoreMicrosoftRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
+import type { Vendor } from '../../api/types';
+import { useCanSeeScreen } from '../../app/useMyScreens';
+import { useAuth } from '../../auth/AuthContext';
+import { isCenterRole } from '../../auth/roles';
 import { DataTable } from '../../components/DataTable';
 import { PageHeader } from '../../components/PageHeader';
-import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
-import { useAuth } from '../../auth/AuthContext';
-import { getErrorMessage } from '../../api/errors';
-import type { UpsertVendor, Vendor } from '../../api/types';
-import { useSaveVendor, useVendors } from './equipment.api';
+import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
+import { useSentToVendors, useVendors } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
-import { AlsoOnDrs } from './AlsoOnDrs';
+import { SentItemsDialog, VendorDialog } from './VendorDialogs';
 
-const EMPTY: UpsertVendor = { code: '', companyName: '', addressLine1: '', city: '', state: '', zipCode: '', isActive: true };
-
+/**
+ * Every vendor in one list. An internal one is used by every DR; an external one belongs to one DR and only that DR sees it. The center
+ * (Logistics Fulfillment, Full Access, Admin) manages the internal ones, says which equipment can be sent to, and brings equipment back.
+ */
 export function VendorsPage() {
   const { dr, notice } = useRequiredDr();
-  const { canEditEquipment } = useAuth();
-  const { data, isLoading, isError, dataUpdatedAt, isFetching } = useVendors(dr?.id);
-  const [editing, setEditing] = useState<{ id?: number; form: UpsertVendor } | null>(null);
-  const save = useSaveVendor(dr?.id ?? 0);
+  const { canEditEquipment, user } = useAuth();
+  const currentDr = useCurrentDr();
+  // All DRs (Admin and Logistics Fulfillment): the internal vendors and every DR's external ones.
+  const all = currentDr?.allSelected ?? false;
+  const drs = all ? currentDr?.options : undefined;
+  const center = isCenterRole(user);
+  const canSeeSent = useCanSeeScreen()('/vendor-returns') && center;
+  const { data, isLoading, isError, dataUpdatedAt, isFetching } = useVendors(all ? 'all' : dr?.id);
+  const sent = useSentToVendors(canSeeSent).data ?? [];
+  const [editing, setEditing] = useState<{ vendor: Vendor | null } | null>(null);
+  const [showingSent, setShowingSent] = useState<Vendor | null>(null);
+  const sentTo = (v: Vendor) => sent.filter((i) => i.vendorId === v.id);
+  const canChange = (v: Vendor) => canEditEquipment && (center || !v.isInternal);
 
   const columns: ColumnDef<Vendor>[] = [
     { id: 'code', accessorFn: (v) => v.code, header: 'Code' },
     { id: 'name', accessorFn: (v) => v.companyName, header: 'Company' },
+    { id: 'kind', accessorFn: (v) => (v.isInternal ? 'Internal' : 'External'), header: 'Kind', cell: ({ row }) => <Badge appearance="tint" color={row.original.isInternal ? 'brand' : 'warning'}>{row.original.isInternal ? 'Internal' : 'External'}</Badge> },
+    { id: 'dr', accessorFn: (v) => v.drNumber ?? 'All DRs', header: 'DR' },
     { id: 'city', accessorFn: (v) => [v.city, v.state].filter(Boolean).join(', '), header: 'City' },
-    { id: 'scope', accessorFn: (v) => (v.disasterResponseId === null ? 'National' : v.disasterResponseId !== dr?.id ? 'Shared with this DR' : v.alsoOnDrIds?.length ? 'This DR and others' : 'This DR'), header: 'Shared' },
+    { id: 'contact', accessorFn: (v) => [v.contactName, v.phone, v.email].filter(Boolean).join(', '), header: 'Contact' },
+    { id: 'ship', accessorFn: (v) => (v.canShipTo ? 'Yes' : ''), header: 'Can send to' },
     { id: 'active', accessorFn: (v) => (v.isActive ? 'Active' : 'Inactive'), header: 'Status', cell: ({ row }) => <Badge appearance="tint" color={row.original.isActive ? 'success' : 'subtle'}>{row.original.isActive ? 'Active' : 'Inactive'}</Badge> },
-    ...(canEditEquipment
+    ...(canEditEquipment || canSeeSent
       ? [{
-          id: 'actions', size: 64, header: '', enableSorting: false, enableColumnFilter: false,
-          // National vendors are shared by every DR, so they are not edited from one.
-          // One shared from another DR is changed there.
-          cell: ({ row }) => row.original.disasterResponseId !== dr?.id ? null : (
-            <Tooltip content={`Edit ${row.original.companyName}`} relationship="label">
-              <Button appearance="subtle" icon={<EditRegular />} onClick={() => { save.reset(); const v = row.original; setEditing({ id: v.id, form: { code: v.code, companyName: v.companyName, addressLine1: v.addressLine1, city: v.city, state: v.state, zipCode: v.zipCode, isActive: v.isActive, alsoOnDrIds: v.alsoOnDrIds ?? undefined } }); }} />
-            </Tooltip>
-          ),
+          id: 'actions', size: 130, header: '', enableSorting: false, enableColumnFilter: false,
+          cell: ({ row }) => {
+            const there = sentTo(row.original).length;
+            return (
+              <div style={{ display: 'flex', gap: 4 }}>
+                {canChange(row.original) && (
+                  <Tooltip content={`Edit ${row.original.companyName}`} relationship="label">
+                    <Button appearance="subtle" icon={<EditRegular />} onClick={() => setEditing({ vendor: row.original })} />
+                  </Tooltip>
+                )}
+                {there > 0 && (
+                  <Tooltip content={`Equipment sent to ${row.original.companyName}`} relationship="label">
+                    <Button appearance="subtle" icon={<BoxRegular />} onClick={() => setShowingSent(row.original)}>{there}</Button>
+                  </Tooltip>
+                )}
+              </div>
+            );
+          },
         } satisfies ColumnDef<Vendor>]
       : []),
   ];
-
-  const form = editing?.form;
-  const set = <K extends keyof UpsertVendor>(key: K, value: UpsertVendor[K]) => setEditing((e) => e && { ...e, form: { ...e.form, [key]: value } });
-  const canSave = !!form && form.code.trim().length > 0 && form.companyName.trim().length > 0 && !save.isPending;
 
   return (
     <div>
       <PageHeader
         title="Vendors"
         icon={<StoreMicrosoftRegular />}
-        actions={canEditEquipment && dr && <Button appearance="primary" icon={<AddRegular />} onClick={() => { save.reset(); setEditing({ form: EMPTY }); }}>New vendor</Button>}
+        actions={canEditEquipment && dr && <Button appearance="primary" icon={<AddRegular />} onClick={() => setEditing({ vendor: null })}>New vendor</Button>}
       />
       {notice}
       {isLoading && <Spinner label="Loading vendors..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load vendors. Is the API running?</MessageBarBody></MessageBar>}
       {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={data} columns={columns} getRowId={(v) => String(v.id)} initialSorting={[{ id: 'name', desc: false }]} gridId="vendors" fitToColumnSizes exportFileName="vendors.csv" />}
-
-      <Dialog open={!!editing} onOpenChange={(_, d) => !d.open && setEditing(null)}>
-        <DialogSurface style={{ width: 'min(560px, 95vw)', maxWidth: 'min(560px, 95vw)' }}>
-          <form onSubmit={(e) => { e.preventDefault(); if (canSave && form) save.mutate({ id: editing?.id, dto: { ...form, code: form.code.trim(), companyName: form.companyName.trim() } }, { onSuccess: () => setEditing(null) }); }}>
-            <DialogBody>
-              <ThemedDialogTitle>{editing?.id === undefined ? 'New vendor' : 'Edit vendor'}</ThemedDialogTitle>
-              <DialogContent style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {save.isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
-                {form && (
-                  <>
-                    <Field label="Code" required><Input value={form.code} maxLength={20} onChange={(_, d) => set('code', d.value)} /></Field>
-                    <Field label="Company name" required><Input value={form.companyName} maxLength={200} onChange={(_, d) => set('companyName', d.value)} /></Field>
-                    <Field label="Address"><Input value={form.addressLine1 ?? ''} onChange={(_, d) => set('addressLine1', d.value)} /></Field>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
-                      <Field label="City"><Input value={form.city ?? ''} onChange={(_, d) => set('city', d.value)} /></Field>
-                      <Field label="State"><Input value={form.state ?? ''} maxLength={2} onChange={(_, d) => set('state', d.value)} /></Field>
-                      <Field label="Zip"><Input value={form.zipCode ?? ''} onChange={(_, d) => set('zipCode', d.value)} /></Field>
-                    </div>
-                    <AlsoOnDrs ownerDrId={dr?.id ?? null} value={form.alsoOnDrIds ?? []} onChange={(ids) => set('alsoOnDrIds', ids)} />
-                    <Checkbox label="Active (offered when adding equipment)" checked={form.isActive} onChange={(_, d) => set('isActive', !!d.checked)} />
-                  </>
-                )}
-              </DialogContent>
-              <DialogActions>
-                <Button appearance="secondary" onClick={() => setEditing(null)}>Cancel</Button>
-                <Button appearance="primary" type="submit" disabled={!canSave}>Save</Button>
-              </DialogActions>
-            </DialogBody>
-          </form>
-        </DialogSurface>
-      </Dialog>
+      {editing && dr && <VendorDialog vendor={editing.vendor} dr={dr} drs={drs} center={center} onClose={() => setEditing(null)} />}
+      {showingSent && dr && <SentItemsDialog vendor={showingSent} items={sentTo(showingSent)} dr={dr} drs={drs} canReturn={canEditEquipment} onClose={() => setShowingSent(null)} />}
     </div>
   );
 }

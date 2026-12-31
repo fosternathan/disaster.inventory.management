@@ -33,7 +33,7 @@ export function LocationsPage() {
   const { dr, notice } = useRequiredDr();
   const { canEditEquipment, isAdmin } = useAuth();
   const all = useCurrentDr()?.allSelected ?? false;
-  const { data, isLoading, isError, dataUpdatedAt, isFetching } = useLocations(dr?.id, true, isAdmin);
+  const { data, isLoading, isError, dataUpdatedAt, isFetching } = useLocations(dr?.id, isAdmin ? 'all' : 'national');
   const [editing, setEditing] = useState<{ id?: number; form: UpsertLocation; national?: boolean } | null>(null);
   const [deleting, setDeleting] = useState<Location | null>(null);
   // A location is saved and deleted under its own DR, which for an Admin may not be the one chosen.

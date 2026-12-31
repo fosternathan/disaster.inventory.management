@@ -284,7 +284,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         }
 
         if (dto.VendorId is { } vendorId
-            && !await Db.Vendors.AsNoTracking().AnyAsync(v => v.Id == vendorId && (v.DisasterResponseId == drId || v.DisasterResponseId == null || v.AlsoOn.Any(a => a.DisasterResponseId == drId)), ct))
+            && !await Db.Vendors.AsNoTracking().AnyAsync(v => v.Id == vendorId && (v.DisasterResponseId == drId || v.DisasterResponseId == null), ct))
             return "Choose a vendor from this Disaster Response or a national vendor.";
 
         entity.ItemNumber = Clean(dto.ItemNumber);

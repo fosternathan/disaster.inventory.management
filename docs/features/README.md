@@ -20,7 +20,7 @@ One file per user-visible feature. Add the file, and its scenarios in [../test-s
 | Installable app, camera scanning, offline receiving | Built, phase 3 | [shipping-and-receiving.md](shipping-and-receiving.md) |
 | Shipper-file import | Built (phase 3), real format unconfirmed | [shipper-import.md](shipper-import.md) |
 | Issue and return (with offline) | Built (phase 4) | [issue-and-return.md](issue-and-return.md) |
-| Outside places | Built (phase 4) | [outside-places.md](outside-places.md) |
+| Vendors, internal and external, and equipment sent to them | Built (phases 2 and 4) | [vendors.md](vendors.md) |
 | Staff, hotels, vehicles, SitReps | Built (phase 6) | [staffing.md](staffing.md) |
 | Missing stock | Built | [missing-stock.md](missing-stock.md) |
 | Reports and dashboard | Built (phase 5) | [reports.md](reports.md) |

@@ -11,7 +11,6 @@ import { ShippingPage } from '../features/shipping/ShippingPage';
 import { IssueReturnPage } from '../features/issue/IssueReturnPage';
 import { DrTeamPage } from '../features/disaster-responses/DrTeamPage';
 import { MissingStockPage } from '../features/missing/MissingStockPage';
-import { OutsidePlacesPage } from '../features/outside/OutsidePlacesPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { HotelsPage, SitRepsPage, StaffPage, VehiclesPage } from '../features/staffing/StaffingPages';
 import { CurrentDrProvider } from '../features/disaster-responses/CurrentDrContext';
@@ -30,8 +29,8 @@ import { AuditLogsPage } from '../features/audit-logs/AuditLogsPage';
  * Screens the rebuild has not reached yet. They show in the navigation from the first release so the whole app is visible;
  * each is replaced by its real page in the phase named here (see docs/web-app-plan.html).
  */
-/** The built equipment screens. A DR user reaches all but vendor returns (inside their assigned DRs). */
-function equipmentRoutes(vendorReturns: boolean) {
+/** The built equipment screens. A DR user reaches all but missing stock (inside their assigned DRs). */
+function equipmentRoutes(center: boolean) {
   return (
     <>
       <Route path="inventory" element={<InventoryPage />} />
@@ -42,8 +41,9 @@ function equipmentRoutes(vendorReturns: boolean) {
       {/* Cases are opened from Inventory; old links still land there. */}
       <Route path="cases" element={<Navigate to="/inventory" replace />} />
       <Route path="issue-return" element={<IssueReturnPage />} />
-      {vendorReturns && <Route path="vendor-returns" element={<OutsidePlacesPage />} />}
-      {vendorReturns && <Route path="missing-stock" element={<MissingStockPage />} />}
+      {/* Outside places are vendors now; old links still land there. */}
+      <Route path="vendor-returns" element={<Navigate to="/vendors" replace />} />
+      {center && <Route path="missing-stock" element={<MissingStockPage />} />}
       <Route path="dr-team" element={<DrTeamPage />} />
     </>
   );

@@ -235,4 +235,73 @@ public class SqlServerTests(SqlServerFixture sql)
         db.Hotels.Add(Hotel(51));
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
+
+    // Scenario 254 in docs/test-scenarios.md.
+    [Fact]
+    public async Task Existing_vendors_and_outside_places_become_one_list_and_nothing_loses_its_vendor()
+    {
+        await using var db = sql.NewDatabase();
+        var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db.Database);
+        await migrator.MigrateAsync("ItemNoteResolution");
+        await CatalogSeeder.EnsureDefaultsAsync(db);
+        var a = Seed.DisasterResponse(db, "100-26").Id;
+        var b = Seed.DisasterResponse(db, "200-26").Id;
+        var type = await db.ItemTypes.Where(t => !t.IsCase).Select(t => t.Id).FirstAsync();
+        // The model is newer than the tables here, so the old rows are written in SQL, from the fixed values below.
+#pragma warning disable EF1002
+        const string Audit = "SYSUTCDATETIME(), 'old', SYSUTCDATETIME(), 'old'";
+        async Task<int> AddAsync(string table, string columns, string values) =>
+            (await db.Database.SqlQueryRaw<int>($"INSERT INTO {table} ({columns}, CreatedAtUtc, CreatedBy, ModifiedAtUtc, ModifiedBy) OUTPUT INSERTED.Id AS Value VALUES ({values}, {Audit})").ToListAsync()).Single();
+        Task<int> VendorAsync(string dr, string code, string name) => AddAsync("Vendors", "DisasterResponseId, Code, CompanyName, AddressLine1, City, State, ZipCode, IsActive", $"{dr}, '{code}', '{name}', '', '', '', '', 1");
+        Task<int> PlaceAsync(string code, string name, int site = 1) => AddAsync("Locations", "Code, Name, AddressLine1, AddressLine2, City, State, ZipCode, IsSite, IsLogisticsCenter, ContactEmail, ContactName, Phone, Notes",
+            $"'{code}', '{name}', '', '', 'Redmond', 'WA', '', {site}, 0, 'x@example.org', 'Pat', '555', ''");
+        var national = await VendorAsync("NULL", "NHQ", "National");
+        var joined = await VendorAsync("NULL", "CHAP", "Chapter");
+        var shared = await VendorAsync($"{a}", "SHR", "Shared Rentals");
+        await VendorAsync($"{b}", "ODD", "Clashes with a place");
+        await AddAsync("DrVendors", "DisasterResponseId, VendorId", $"{b}, {shared}");
+        var onlyA = await PlaceAsync("ONE", "Only A sends here");
+        var both = await PlaceAsync("ODD", "Both send here");
+        var chapter = await PlaceAsync("CHAP", "Chapter");
+        var shelf = await PlaceAsync("SHELF", "A national shelf", site: 0);
+        foreach (var (dr, place) in new[] { (a, onlyA), (a, both), (b, both) }) await AddAsync("DrOutsidePlaces", "DisasterResponseId, LocationId", $"{dr}, {place}");
+        async Task<int> ItemAsync(int dr, string number, string vendor, string status, string location)
+        {
+            db.InventoryItems.Add(new Dims.Domain.Entities.InventoryItem { DisasterResponseId = dr, ItemTypeId = type, ItemNumber = number, Description = number });
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            await db.Database.ExecuteSqlRawAsync($"UPDATE InventoryItems SET VendorId = {vendor}, Status = '{status}', LocationId = {location} WHERE ItemNumber = '{number}'");
+            return await db.InventoryItems.Where(i => i.ItemNumber == number).Select(i => i.Id).SingleAsync();
+        }
+        await ItemAsync(a, "OWN", $"{shared}", "InStock", "NULL");
+        await ItemAsync(b, "BORROWED", $"{shared}", "InStock", "NULL");
+        await ItemAsync(b, "NATIONAL", $"{national}", "InStock", "NULL");
+        await ItemAsync(a, "SENT", "NULL", "ReturnedToVendor", $"{both}");
+#pragma warning restore EF1002
+
+        await migrator.MigrateAsync();
+
+        var vendors = await db.Vendors.AsNoTracking().ToListAsync();
+        async Task<Dims.Domain.Entities.Vendor?> VendorOfAsync(string number) => (await db.InventoryItems.AsNoTracking().Include(i => i.Vendor).SingleAsync(i => i.ItemNumber == number)).Vendor;
+        Assert.Equal(shared, (await VendorOfAsync("OWN"))!.Id);
+        Assert.Equal(national, (await VendorOfAsync("NATIONAL"))!.Id);
+        // The DR that was sharing it has its own now, under the same code and name.
+        var copy = (await VendorOfAsync("BORROWED"))!;
+        Assert.NotEqual(shared, copy.Id);
+        Assert.Equal((b, "SHR", "Shared Rentals"), (copy.DisasterResponseId, copy.Code, copy.CompanyName));
+
+        var one = vendors.Single(v => v.LocationId == onlyA);
+        Assert.Equal(((int?)a, "ONE", true, true, "Pat", "x@example.org", "Redmond"), (one.DisasterResponseId, one.Code, one.CanShipTo, one.IsActive, one.ContactName, one.ContactEmail, one.City));
+        var internalPlace = vendors.Single(v => v.LocationId == both);
+        Assert.Null(internalPlace.DisasterResponseId);
+        Assert.Equal($"ODD-{both}", internalPlace.Code);
+        Assert.Equal(both, (await db.InventoryItems.AsNoTracking().SingleAsync(i => i.ItemNumber == "SENT")).LocationId);
+        // Listed twice before, once now.
+        var merged = Assert.Single(vendors, v => v.CompanyName == "Chapter");
+        Assert.Equal((joined, (int?)chapter, true), (merged.Id, merged.LocationId, merged.CanShipTo));
+        Assert.DoesNotContain(vendors, v => v.LocationId == shelf);
+
+        // And it can be undone.
+        await migrator.MigrateAsync("ItemNoteResolution");
+    }
 }

@@ -91,7 +91,7 @@ public class ItemTypeValidCase
 /// <summary>A place equipment is kept: a DR's headquarters, a shelter, a kitchen, or the national logistics fulfillment center (no DR).</summary>
 public class Location : AuditableEntity
 {
-    /// <summary>Other Disaster Responses that may use it too: listed outside places, and another DR's location shared with them.</summary>
+    /// <summary>Other Disaster Responses that may use a DR's own location.</summary>
     public ICollection<DrOutsidePlace> AlsoOn { get; set; } = [];
     /// <summary>The Disaster Response this location belongs to; null for a national location such as the Logistics Fulfillment Center.</summary>
     public int? DisasterResponseId { get; set; }
@@ -119,11 +119,13 @@ public class Location : AuditableEntity
     public string Notes { get; set; } = string.Empty;
 }
 
-/// <summary>Who equipment is bought from and returned to.</summary>
+/// <summary>
+/// Who equipment is bought from, and where it can be sent back: a company, a chapter, or anywhere else outside the Disaster Responses.
+/// An internal vendor is on no DR and every DR uses it; an external one belongs to the DR that added it, and no other DR sees it.
+/// </summary>
 public class Vendor : AuditableEntity
 {
-    /// <summary>Other Disaster Responses that may use a DR's own vendor.</summary>
-    public ICollection<DrVendor> AlsoOn { get; set; } = [];
+    /// <summary>Null for an internal vendor; the one DR it is for when it is external.</summary>
     public int? DisasterResponseId { get; set; }
     public DisasterResponse? DisasterResponse { get; set; }
     public string Code { get; set; } = string.Empty;
@@ -132,7 +134,18 @@ public class Vendor : AuditableEntity
     public string City { get; set; } = string.Empty;
     public string State { get; set; } = string.Empty;
     public string ZipCode { get; set; } = string.Empty;
+    public string ContactName { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string ContactEmail { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
+    /// <summary>Equipment can be shipped to it.</summary>
+    public bool CanShipTo { get; set; }
+    /// <summary>
+    /// The place that shipments and the equipment sent there are recorded against, made the first time it can be shipped to and kept
+    /// after that, so the history still says where things went. Its name and address follow the vendor's.
+    /// </summary>
+    public int? LocationId { get; set; }
+    public Location? Location { get; set; }
 }
 
 /// <summary>A person equipment is issued to. Legacy: `Personnel`.</summary>
@@ -224,16 +237,7 @@ public class Shipment : AuditableEntity
     public List<ShipmentCase> Cases { get; set; } = [];
 }
 
-/// <summary>A Disaster Response that uses a vendor belonging to another one.</summary>
-public class DrVendor : AuditableEntity
-{
-    public int DisasterResponseId { get; set; }
-    public DisasterResponse? DisasterResponse { get; set; }
-    public int VendorId { get; set; }
-    public Vendor? Vendor { get; set; }
-}
-
-/// <summary>An outside place a Disaster Response may send to. A new DR starts with none.</summary>
+/// <summary>Another Disaster Response that uses a DR's own location.</summary>
 public class DrOutsidePlace : AuditableEntity
 {
     public int DisasterResponseId { get; set; }

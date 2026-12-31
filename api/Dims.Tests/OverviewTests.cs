@@ -70,20 +70,4 @@ public class OverviewTests
         Assert.Contains(report.Staff.Rows, r => r[3].Length > 0 && r[4].Length > 0);
         Assert.Equal(400, ((ObjectResult)await reports.SaveNotes(dr, new ReportNotesDto(new string('x', 4001)), default)).StatusCode);
     }
-
-    [Fact]
-    public async Task Scenario_175_an_outside_place_keeps_who_to_reach_there()
-    {
-        var db = await SeededAsync();
-        var places = new OutsidePlacesController(db, new TestCurrentUser(AppRole.Admin), NullLogger<OutsidePlacesController>.Instance);
-        async Task<OutsidePlacesController.PlaceDto> VendorAsync() => (await places.GetAll(default)).Value!.Single(p => p.Code == SeedScenarios.OutsideVendorPlace);
-        var vendor = await VendorAsync();
-        Assert.Equal(("Pat Jordan", "555-0142", "returns@example.org"), (vendor.ContactName, vendor.Phone, vendor.Email));
-        var change = new OutsidePlacesController.CreatePlaceDto(null, "Microsoft Returns", ContactName: "Sam Lee", Phone: "555-0199", Email: "nope");
-
-        Assert.Equal(400, ((ObjectResult)await places.Update(vendor.Id, change, default)).StatusCode);
-        Assert.IsType<NoContentResult>(await places.Update(vendor.Id, change with { Email = "sam@example.org" }, default));
-        vendor = await VendorAsync();
-        Assert.Equal((SeedScenarios.OutsideVendorPlace, "Microsoft Returns", "Sam Lee", "sam@example.org"), (vendor.Code, vendor.Name, vendor.ContactName, vendor.Email));
-    }
 }

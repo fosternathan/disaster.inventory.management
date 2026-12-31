@@ -42,7 +42,7 @@ public class NotesAndNoticesTests
         Assert.Equal("Battery swells", (await db.InventoryItems.AsNoTracking().SingleAsync(i => i.Id == item.Id)).MaintenanceNote);
 
         var note = Assert.Single((await Notes(db).Get(tornado, item.Id, default)).Value!);
-        await Notes(db).Fixed(tornado, item.Id, note.Id, default);
+        await Notes(db).Fixed(tornado, item.Id, note.Id, null, default);
         Assert.Equal("", (await db.InventoryItems.AsNoTracking().SingleAsync(i => i.Id == item.Id)).MaintenanceNote);
         Assert.NotNull(Assert.Single((await Notes(db).Get(tornado, item.Id, default)).Value!).ResolvedAtUtc);
     }

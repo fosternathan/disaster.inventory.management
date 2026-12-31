@@ -36,6 +36,9 @@ public sealed class EmailSignInService(
     public const int MaxCodesPerHour = 5;
     public const int DefaultSessionHours = 8;
 
+    /// <summary>How long a session lasts when the person asked to stay signed in. The sign-in page names this number of days.</summary>
+    public const int RememberedSessionDays = 30;
+
     public const string SignInSubject = "Your DIMS sign-in code";
 
     /// <summary>A signed-in session: the token to send back on each request (shown once) and the user it belongs to.</summary>
@@ -143,9 +146,9 @@ public sealed class EmailSignInService(
 
     /// <summary>
     /// Checks a code and, when it is right, consumes it and starts a session. Returns null for a wrong, expired, used or
-    /// over-tried code, and for an inactive user. Each outcome is written to the security log.
+    /// over-tried code, and for an inactive user. With <paramref name="rememberMe"/> the session lasts longer. Each outcome is written to the security log.
     /// </summary>
-    public async Task<SignInResult?> SignInWithCodeAsync(string email, string code, string? ipAddress = null, CancellationToken ct = default)
+    public async Task<SignInResult?> SignInWithCodeAsync(string email, string code, string? ipAddress = null, CancellationToken ct = default, bool rememberMe = false)
     {
         var normalized = NormalizeEmail(email);
         var submitted = code?.Trim();
@@ -162,7 +165,7 @@ public sealed class EmailSignInService(
         await gate.WaitAsync(ct);
         try
         {
-            return await CheckCodeAsync(normalized, submitted, ipAddress, ct);
+            return await CheckCodeAsync(normalized, submitted, ipAddress, rememberMe, ct);
         }
         finally
         {
@@ -173,7 +176,7 @@ public sealed class EmailSignInService(
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> AttemptGates = new();
 
-    private async Task<SignInResult?> CheckCodeAsync(string normalized, string submitted, string? ipAddress, CancellationToken ct)
+    private async Task<SignInResult?> CheckCodeAsync(string normalized, string submitted, string? ipAddress, bool rememberMe, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
         var pending = await db.EmailSignInCodes
@@ -207,19 +210,19 @@ public sealed class EmailSignInService(
             return null;
         }
 
-        var result = await StartSessionAsync(user, ct);
+        var result = await StartSessionAsync(user, ct, rememberMe);
         await securityLog.RecordAsync(SecurityEvents.SignInSucceeded, SecurityEvents.OutcomeSuccess, normalized, normalized,
-            $"Session started as {user.RoleName}", ipAddress, ct);
+            $"Session started as {user.RoleName}{(rememberMe ? $", kept for {RememberedSessionDays} days" : string.Empty)}", ipAddress, ct);
         return result;
     }
 
     /// <summary>Starts a session for a user (the emailed-code sign-in, and the Test-environment sign-in helper).</summary>
-    public async Task<SignInResult> StartSessionAsync(AppUser user, CancellationToken ct = default)
+    public async Task<SignInResult> StartSessionAsync(AppUser user, CancellationToken ct = default, bool rememberMe = false)
     {
         var now = DateTime.UtcNow;
         var random = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var token = TokenPrefix + random;
-        var expires = now.AddHours(SessionHours());
+        var expires = rememberMe ? now.AddDays(RememberedSessionDays) : now.AddHours(SessionHours());
         db.UserSessions.Add(new UserSession
         {
             AppUserId = user.Id,
@@ -265,7 +268,7 @@ public sealed class EmailSignInService(
     /// <summary>SHA-256 of a session token, as stored in UserSessions.TokenHash (64 lower-case hex characters).</summary>
     public static string HashToken(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant();
 
-    /// <summary>How long a session lasts, from Auth:SessionHours (default 8).</summary>
+    /// <summary>How long a session lasts when the person did not ask to stay signed in, from Auth:SessionHours (default 8).</summary>
     public int SessionHours() =>
         int.TryParse(configuration["Auth:SessionHours"], out var hours) ? Math.Max(1, hours) : DefaultSessionHours;
 

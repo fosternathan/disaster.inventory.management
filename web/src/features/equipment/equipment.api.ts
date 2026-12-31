@@ -275,9 +275,9 @@ export function useCountReview(drId: number, countId: number, enabled: boolean) 
 export interface ItemPlace { code: string; name: string; drNumber: string; atUtc: string; by: string; untilUtc: string | null; then: string }
 export interface ItemDr { drNumber: string; atUtc: string; by: string; untilUtc: string | null; untilBy: string; ended: string }
 /** `noteId` is null for a problem typed while packing or opening a case; `ended` is empty while it is open. */
-export interface ItemMaintenance { noteId: number | null; problem: string; atUtc: string; by: string; drNumber: string; endedAtUtc: string | null; endedBy: string; ended: string }
+export interface ItemMaintenance { noteId: number | null; problem: string; atUtc: string; by: string; drNumber: string; endedAtUtc: string | null; endedBy: string; ended: string; done: string }
 export interface ItemIssue { person: string; memberNumber: string; function: string; issuedAt: string; issuedAtUtc: string; issuedBy: string; returnedAtUtc: string | null; returnedBy: string | null; drNumber: string; accessories: string; comments: string }
-export interface ItemNote { id: number; text: string; isMaintenance: boolean; createdAtUtc: string; createdBy: string; resolvedAtUtc: string | null; resolvedBy: string; drNumber: string }
+export interface ItemNote { id: number; text: string; isMaintenance: boolean; createdAtUtc: string; createdBy: string; resolvedAtUtc: string | null; resolvedBy: string; drNumber: string; resolution: string }
 
 const record = <T,>(drId: number, id: number, part: string) => ({
   queryKey: ['inventory', drId, 'record', id, part],
@@ -294,8 +294,8 @@ export const useItemNotes = (drId: number, id: number, enabled: boolean) => useQ
 export function useItemNoteChange(drId: number, id: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (change: { text: string; isMaintenance: boolean } | { fixed: number | null }) => {
-      if ('fixed' in change) await apiClient.post(`${base(drId)}/inventory/${id}/notes/${change.fixed === null ? 'fixed' : `${change.fixed}/fixed`}`);
+    mutationFn: async (change: { text: string; isMaintenance: boolean } | { fixed: number | null; done: string }) => {
+      if ('fixed' in change) await apiClient.post(`${base(drId)}/inventory/${id}/notes/${change.fixed === null ? 'fixed' : `${change.fixed}/fixed`}`, { done: change.done });
       else await apiClient.post(`${base(drId)}/inventory/${id}/notes`, change);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['inventory'] }),

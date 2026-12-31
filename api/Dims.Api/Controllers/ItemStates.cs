@@ -93,7 +93,8 @@ public static class ItemStates
             var s = states[i];
             if (s.Maintenance == (i == 0 ? "" : states[i - 1].Maintenance)) continue;
             var note = notes.FirstOrDefault(n => n.Text == s.Maintenance && n.CreatedAtUtc <= s.AtUtc && (n.ResolvedAtUtc is null || n.ResolvedAtUtc > s.AtUtc));
-            if (open is not null && note is not null && note.CreatedAtUtc > open.AtUtc) continue;
+            // A typed problem that was marked fixed got a note dated exactly when it was typed, and it did replace the one before it.
+            if (open is not null && note is not null && note.CreatedAtUtc > open.AtUtc && note.CreatedAtUtc != s.AtUtc) continue;
             if (open is not null) problems.Add(new(open, s));
             open = s.Maintenance.Length > 0 && note is null ? s : null;
         }

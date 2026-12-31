@@ -242,7 +242,7 @@ public class SqlServerTests(SqlServerFixture sql)
     {
         await using var db = sql.NewDatabase();
         var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db.Database);
-        await migrator.MigrateAsync("AddedRolesForPeople");
+        await migrator.MigrateAsync("ItemNoteResolution");
         await CatalogSeeder.EnsureDefaultsAsync(db);
         var a = Seed.DisasterResponse(db, "100-26").Id;
         var b = Seed.DisasterResponse(db, "200-26").Id;
@@ -302,6 +302,6 @@ public class SqlServerTests(SqlServerFixture sql)
         Assert.DoesNotContain(vendors, v => v.LocationId == shelf);
 
         // And it can be undone.
-        await migrator.MigrateAsync("AddedRolesForPeople");
+        await migrator.MigrateAsync("ItemNoteResolution");
     }
 }

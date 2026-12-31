@@ -2,6 +2,8 @@
 
 Users sign in with **Microsoft (Entra ID)**, when `ENTRA_SIGNIN_ENABLED` is true, or with an **emailed one-time code** (the same flow as Lodging Ops). The first administrator comes from `BOOTSTRAP_ADMIN_EMAIL`. Sessions expire; an expired session returns the user to sign-in (`dims:session-expired`).
 
+**How long an emailed-code sign-in lasts.** 8 hours (`Auth:SessionHours`), and only until the browser is closed. With **Keep me signed in for 30 days** ticked, the server keeps the session for 30 days and it survives closing the browser, so the box is not for a shared computer. Signing out, deactivating the user or switching them to Microsoft-only sign-in ends either kind at once. Microsoft sign-in does not use the box. Tests: `EmailSignInTests`, `LoginPage.test.tsx`, `session.test.ts`, `e2e/sign-in.spec.ts`. Scenarios 248 and 249.
+
 | Role | Can do |
 |---|---|
 | Admin | Everything, across all DRs, including users, lookups, settings, logs, test data |

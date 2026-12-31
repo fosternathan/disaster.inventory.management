@@ -15,7 +15,7 @@ public record ItemPlaceDto(string Code, string Name, string DrNumber, DateTime A
 public record ItemDrDto(string DrNumber, DateTime AtUtc, string By, DateTime? UntilUtc, string UntilBy, string Ended);
 
 /// <summary>A problem with the item. <c>NoteId</c> is null for one typed while packing or opening a case. <c>Ended</c> is empty while it is open.</summary>
-public record ItemMaintenanceDto(int? NoteId, string Problem, DateTime AtUtc, string By, string DrNumber, DateTime? EndedAtUtc, string EndedBy, string Ended);
+public record ItemMaintenanceDto(int? NoteId, string Problem, DateTime AtUtc, string By, string DrNumber, DateTime? EndedAtUtc, string EndedBy, string Ended, string Done = "");
 
 public record ItemIssueDto(string Person, string MemberNumber, string Function, string IssuedAt, DateTime IssuedAtUtc, string IssuedBy,
     DateTime? ReturnedAtUtc, string? ReturnedBy, string DrNumber, string Accessories, string Comments);
@@ -134,7 +134,7 @@ public class ItemHistoryController(IApplicationDbContext db, IDrAccessScope scop
         var notes = await Db.ItemNotes.AsNoTracking().Where(n => n.ItemId == id && n.IsMaintenance).ToListAsync(ct);
         var typed = ItemStates.TypedProblems(await ItemStates.ReadAsync(Db, id, ct), notes);
         return notes.Select(n => new ItemMaintenanceDto(n.Id, n.Text, n.CreatedAtUtc, n.CreatedBy, drs.GetValueOrDefault(n.DisasterResponseId, ""),
-                n.ResolvedAtUtc, n.ResolvedBy, n.ResolvedAtUtc is null ? "" : "Fixed"))
+                n.ResolvedAtUtc, n.ResolvedBy, n.ResolvedAtUtc is null ? "" : "Fixed", n.Resolution))
             .Concat(typed.Select(t => new ItemMaintenanceDto(null, t.Began.Maintenance, t.Began.AtUtc, t.Began.By, drs.GetValueOrDefault(t.Began.DrId, ""),
                 t.Ended?.AtUtc, t.Ended?.By ?? "", t.Ended is null ? "" : t.Ended.Maintenance.Length > 0 ? "Replaced" : "Cleared")))
             .OrderByDescending(m => m.AtUtc).ToList();

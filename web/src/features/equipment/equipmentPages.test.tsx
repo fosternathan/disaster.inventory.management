@@ -68,10 +68,10 @@ vi.mock('./equipment.api', () => ({
   useItemMaintenance: () => query([
     { noteId: null, problem: 'Hinge is loose', atUtc: '2026-12-03T10:00:00Z', by: 'packer@example.org', drNumber: '466-22', endedAtUtc: null, endedBy: '', ended: '' },
     { noteId: 4, problem: 'Screen is cracked.', atUtc: '2026-12-01T10:00:00Z', by: 'lead@example.org', drNumber: '466-22', endedAtUtc: null, endedBy: '', ended: '' },
-    { noteId: 3, problem: 'Battery is flat', atUtc: '2026-11-01T10:00:00Z', by: 'lead@example.org', drNumber: '466-22', endedAtUtc: '2026-11-02T10:00:00Z', endedBy: 'fixer@example.org', ended: 'Fixed' },
+    { noteId: 3, problem: 'Battery is flat', atUtc: '2026-11-01T10:00:00Z', by: 'lead@example.org', drNumber: '466-22', endedAtUtc: '2026-11-02T10:00:00Z', endedBy: 'fixer@example.org', ended: 'Fixed', done: 'New battery' },
   ]),
   useItemIssues: () => query([{ person: 'Drew Kim', memberNumber: '1004', function: 'DST', issuedAt: 'Headquarters', issuedAtUtc: '2026-12-01T10:00:00Z', issuedBy: 'lead@example.org', returnedAtUtc: '2026-12-02T10:00:00Z', returnedBy: 'desk@example.org', drNumber: '466-22', accessories: 'Mouse', comments: 'Return: scuffed lid' }]),
-  useItemNotes: () => query([{ id: 4, text: 'Screen is cracked.', isMaintenance: true, createdAtUtc: '2026-12-01T10:00:00Z', createdBy: 'lead@example.org', resolvedAtUtc: null, resolvedBy: '', drNumber: '466-22' }]),
+  useItemNotes: () => query([{ id: 4, text: 'Screen is cracked.', isMaintenance: true, createdAtUtc: '2026-12-01T10:00:00Z', createdBy: 'lead@example.org', resolvedAtUtc: null, resolvedBy: '', drNumber: '466-22', resolution: '' }]),
   useItemNoteChange: () => mutation(mocks.noteChange),
   useItemHistory: () => query([{ atUtc: '2026-12-01T10:00:00Z', by: 'lead@example.org', what: 'Issued', details: 'To Alex Rivera at HQ', drNumber: '466-22' }]),
   useInventory: (_: unknown, filter: unknown) => { mocks.lastInventoryFilter = filter; return query(mocks.inventory) },
@@ -429,7 +429,8 @@ describe('item record', () => {
     await user.click(screen.getByRole('button', { name: 'Add note' }))
     expect(mocks.noteChange).toHaveBeenCalledWith({ text: 'Lost its charger', isMaintenance: true }, expect.anything())
     await user.click(screen.getByRole('button', { name: 'Mark fixed' }))
-    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: 4 })
+    await user.click(screen.getByRole('button', { name: 'Save as fixed' }))
+    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: 4, done: '' })
     mocks.all = false
   })
 })
@@ -463,12 +464,19 @@ describe('item histories', () => {
   it('lists problems with who fixed them, takes a new one and marks either kind fixed', async () => {
     const user = await open('Maintenance')
     expect(screen.getByText(/^Fixed .* by fixer@example.org$/)).toBeInTheDocument()
-    const fixed = screen.getAllByRole('button', { name: 'Mark fixed' })
-    expect(fixed).toHaveLength(2)
-    await user.click(fixed[0])
-    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: null })
-    await user.click(fixed[1])
-    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: 4 })
+    expect(screen.getByText('What was done: New battery')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Mark fixed' })).toHaveLength(2)
+    // Nothing is marked until it is saved, and what was done goes with it (scenario 256).
+    await user.click(screen.getAllByRole('button', { name: 'Mark fixed' })[0])
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(mocks.noteChange).not.toHaveBeenCalled()
+    await user.click(screen.getAllByRole('button', { name: 'Mark fixed' })[0])
+    await user.type(screen.getByRole('textbox', { name: 'What was done' }), ' Tightened it ')
+    await user.click(screen.getByRole('button', { name: 'Save as fixed' }))
+    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: null, done: 'Tightened it' })
+    await user.click(screen.getAllByRole('button', { name: 'Mark fixed' })[0])
+    await user.click(screen.getAllByRole('button', { name: 'Save as fixed' })[1])
+    expect(mocks.noteChange).toHaveBeenCalledWith({ fixed: 4, done: '' })
     await user.type(screen.getByRole('textbox', { name: 'New problem' }), 'Fan is loud')
     await user.click(screen.getByRole('button', { name: 'Add problem' }))
     expect(mocks.noteChange).toHaveBeenCalledWith({ text: 'Fan is loud', isMaintenance: true }, expect.anything())

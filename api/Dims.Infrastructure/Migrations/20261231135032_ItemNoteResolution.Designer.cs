@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Dims.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261231134917_OneVendorList")]
-    partial class OneVendorList
+    [Migration("20261231135032_ItemNoteResolution")]
+    partial class ItemNoteResolution
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -538,6 +538,44 @@ namespace Dims.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("DrOutsidePlaces");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.DrVendor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DisasterResponseId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ModifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("DisasterResponseId", "VendorId")
+                        .IsUnique();
+
+                    b.ToTable("DrVendors");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.EmailSignInCode", b =>
@@ -1073,6 +1111,11 @@ namespace Dims.Infrastructure.Migrations
                     b.Property<string>("ModifiedBy")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Resolution")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTime?>("ResolvedAtUtc")
                         .HasColumnType("datetime2");
@@ -2083,9 +2126,6 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
-                    b.Property<bool>("CanShipTo")
-                        .HasColumnType("bit");
-
                     b.Property<string>("City")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2101,16 +2141,6 @@ namespace Dims.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<string>("ContactEmail")
-                        .IsRequired()
-                        .HasMaxLength(320)
-                        .HasColumnType("nvarchar(320)");
-
-                    b.Property<string>("ContactName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -2125,9 +2155,6 @@ namespace Dims.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LocationId")
-                        .HasColumnType("int");
-
                     b.Property<DateTime>("ModifiedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -2135,11 +2162,6 @@ namespace Dims.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("State")
                         .IsRequired()
@@ -2152,10 +2174,6 @@ namespace Dims.Infrastructure.Migrations
                         .HasColumnType("nvarchar(10)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("LocationId")
-                        .IsUnique()
-                        .HasFilter("[LocationId] IS NOT NULL");
 
                     b.HasIndex("DisasterResponseId", "Code")
                         .IsUnique()
@@ -2301,6 +2319,25 @@ namespace Dims.Infrastructure.Migrations
                     b.Navigation("DisasterResponse");
 
                     b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.DrVendor", b =>
+                {
+                    b.HasOne("Dims.Domain.Entities.DisasterResponse", "DisasterResponse")
+                        .WithMany()
+                        .HasForeignKey("DisasterResponseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dims.Domain.Entities.Vendor", "Vendor")
+                        .WithMany("AlsoOn")
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DisasterResponse");
+
+                    b.Navigation("Vendor");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.Hotel", b =>
@@ -2628,14 +2665,7 @@ namespace Dims.Infrastructure.Migrations
                         .HasForeignKey("DisasterResponseId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Dims.Domain.Entities.Location", "Location")
-                        .WithMany()
-                        .HasForeignKey("LocationId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.Navigation("DisasterResponse");
-
-                    b.Navigation("Location");
                 });
 
             modelBuilder.Entity("Dims.Domain.Entities.VendorReturn", b =>
@@ -2708,6 +2738,11 @@ namespace Dims.Infrastructure.Migrations
             modelBuilder.Entity("Dims.Domain.Entities.ShipmentCase", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Dims.Domain.Entities.Vendor", b =>
+                {
+                    b.Navigation("AlsoOn");
                 });
 #pragma warning restore 612, 618
         }

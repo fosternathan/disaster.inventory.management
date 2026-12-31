@@ -26,6 +26,22 @@ function Entries({ rows, empty, loading, failed }: { rows: React.ReactNode[] | u
   );
 }
 
+/** Marks a problem fixed, after asking what was done. Saying so is optional. */
+function MarkFixed({ busy, onFixed }: { busy: boolean; onFixed: (done: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState('');
+  if (!open) return <Button size="small" disabled={busy} onClick={() => setOpen(true)}>Mark fixed</Button>;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+      <Field label="What was done"><Textarea autoFocus value={done} maxLength={500} onChange={(_, d) => setDone(d.value)} /></Field>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Button size="small" appearance="primary" disabled={busy} onClick={() => onFixed(done.trim())}>Save as fixed</Button>
+        <Button size="small" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
 /** Everything recorded about one item, across every Disaster Response it has been on. */
 export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onClose: () => void }) {
   const drId = item.disasterResponseId;
@@ -107,14 +123,15 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
                   </div>
                 )}
                 <Entries loading={maintained.isLoading} failed={maintained.isError} empty="No problems have been recorded."
-                  rows={maintained.data?.map((m, i) => (
-                    <div key={i}>
+                  rows={maintained.data?.map((m) => (
+                    <div key={`${m.noteId ?? 'typed'} ${m.atUtc}`}>
                       <strong>{m.problem}</strong>
                       <div style={muted}>Reported {when(m.atUtc)}{by(m.by)}{m.drNumber && ` on DR ${m.drNumber}`}</div>
                       <div style={muted}>{m.endedAtUtc ? `${m.ended} ${when(m.endedAtUtc)}${by(m.endedBy)}` : 'Not fixed yet'}</div>
+                      {m.done && <div>What was done: {m.done}</div>}
                       {/* One without a note can be closed only while it is the item's current issue. */}
                       {canEditEquipment && !m.ended && (m.noteId !== null || m === current)
-                        && <Button size="small" disabled={change.isPending} onClick={() => change.mutate({ fixed: m.noteId })}>Mark fixed</Button>}
+                        && <MarkFixed busy={change.isPending} onFixed={(done) => change.mutate({ fixed: m.noteId, done })} />}
                     </div>
                   ))} />
               </>
@@ -151,7 +168,8 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
                     <div key={n.id}>
                       {n.isMaintenance && <strong>{n.resolvedAtUtc ? 'Maintenance (fixed): ' : 'Maintenance: '}</strong>}{n.text}
                       <div style={muted}>{when(n.createdAtUtc)} by {n.createdBy} on DR {n.drNumber}{n.resolvedAtUtc && `; fixed by ${n.resolvedBy}`}</div>
-                      {canEditEquipment && n.isMaintenance && !n.resolvedAtUtc && <Button size="small" disabled={change.isPending} onClick={() => change.mutate({ fixed: n.id })}>Mark fixed</Button>}
+                      {n.resolution && <div>What was done: {n.resolution}</div>}
+                      {canEditEquipment && n.isMaintenance && !n.resolvedAtUtc && <MarkFixed busy={change.isPending} onFixed={(done) => change.mutate({ fixed: n.id, done })} />}
                     </div>
                   ))} />
               </>

@@ -82,6 +82,9 @@ public static class SeedScenarios
     public const string PastMaintenanceNoted = "Battery does not hold a charge";
     public const string PastMaintenanceDone = "Replaced the battery";
 
+    /// <summary>What is wrong with a case itself: the hot spot case at the tornado headquarters.</summary>
+    public const string CaseMaintenanceIssue = "A latch is broken.";
+
     // 13. A cardboard box of mixed items
     public const string MixedBox = "BOX-0001";
     /// <summary>Its own size inside, bigger than the 18 x 14 x 12 of its item type.</summary>

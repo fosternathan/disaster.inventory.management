@@ -336,6 +336,8 @@ export interface InventoryItem {
   canModify?: boolean;
   canRetire?: boolean;
   maintenanceNote?: string;
+  /** A case only: its seal has not been broken. */
+  isSealed?: boolean;
   /** A case's own size inside, in inches. */
   lengthInches?: number | null;
   widthInches?: number | null;

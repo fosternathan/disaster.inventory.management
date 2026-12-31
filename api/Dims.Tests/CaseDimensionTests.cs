@@ -12,7 +12,7 @@ using static Dims.Tests.Results;
 
 namespace Dims.Tests;
 
-/// <summary>Each case's own size, and sealing a case again (docs/test-scenarios.md, scenarios 257 to 264).</summary>
+/// <summary>Each case's own size, and sealing a case again (docs/test-scenarios.md, scenarios 257 to 264, 269 and 270).</summary>
 public class CaseDimensionTests
 {
     private static async Task<(ApplicationDbContext Db, int Tornado, int Wildfire)> SeededAsync()
@@ -237,6 +237,32 @@ public class CaseDimensionTests
         ValueOf(await Cases(db).SetContents(tornado, into.Id, new SetCaseContentsDto([.. held, laptop.Id], Sealed: true), default));
 
         Assert.Equal((into.Id, false, true), (laptop.ParentCaseId, from.IsSealed, into.IsSealed));
+    }
+
+    [Fact]
+    public async Task Scenario_269_what_can_go_in_a_case_says_its_item_type()
+    {
+        var (db, tornado, _) = await SeededAsync();
+        var box = await ItemAsync(db, tornado, MixedBox);
+
+        var offered = ValueOf(await Cases(db).Candidates(tornado, box.Id, default));
+
+        Assert.All(offered, c => Assert.NotEmpty(c.TypeName));
+        Assert.True(offered.Count(c => c.TypeName == "LT-E5470") > 1);
+        Assert.Contains(offered, c => c.IsCase && c.TypeName == "CASE-VZN");
+    }
+
+    [Fact]
+    public async Task Scenario_270_the_inventory_says_which_cases_are_sealed_and_what_needs_maintenance()
+    {
+        var (db, tornado, _) = await SeededAsync();
+
+        var list = ValueOf(await Inventory(db).GetAll(tornado, null, null, null, null, null, false, default)).ToDictionary(i => i.ItemNumber);
+
+        Assert.Equal((true, true, ""), (list[ReceivedCaseLaptops].IsCase, list[ReceivedCaseLaptops].IsSealed, list[ReceivedCaseLaptops].MaintenanceNote));
+        Assert.Equal((true, false, ""), (list[ReadyToReturnCase].IsCase, list[ReadyToReturnCase].IsSealed, list[ReadyToReturnCase].MaintenanceNote));
+        Assert.Equal((true, CaseMaintenanceIssue), (list[ReceivedCaseHotspots].IsCase, list[ReceivedCaseHotspots].MaintenanceNote));
+        Assert.Equal((false, MaintenanceIssue), (list["RTV-0001"].IsCase, list["RTV-0001"].MaintenanceNote));
     }
 
     [Fact]

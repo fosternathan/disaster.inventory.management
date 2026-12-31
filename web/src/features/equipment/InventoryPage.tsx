@@ -20,6 +20,8 @@ import { LabelPrintDialog } from './LabelPrintDialog';
 import { useAllDrsInventory, useInventory, useLocations, useMoveInventoryItem, useSaveInventoryItem, useSetInventoryItemActive } from './equipment.api';
 import { useRequiredDr } from './NoCurrentDr';
 import { CountActions } from './CountActions';
+import { ConditionLegend, useConditionRow } from './condition';
+import { conditionText } from './conditionOf';
 import { sizeText, type Sized } from './caseSize';
 import { useDrAccess } from '../disaster-responses/disasterResponses.api';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
@@ -103,6 +105,7 @@ export function InventoryPage() {
     }
   };
 
+  const rowClassName = useConditionRow();
   const drNumberOf = (id: number) => currentDr?.options.find((o) => o.id === id)?.drNumber ?? '';
   const columns: ColumnDef<InventoryItem>[] = [
     ...(all ? [{ id: 'dr', accessorFn: (i: InventoryItem) => (i.inWarehouse ? 'Warehouse' : drNumberOf(i.disasterResponseId)), header: 'DR' } satisfies ColumnDef<InventoryItem>] : []),
@@ -123,6 +126,7 @@ export function InventoryPage() {
     { id: 'serial', accessorFn: (i) => i.serialNumber, header: 'Serial' },
     { id: 'asset', accessorFn: (i) => i.assetNumber, header: 'Asset' },
     { id: 'status', accessorFn: (i) => ITEM_STATUS_LABELS[i.status], header: 'Status', cell: ({ row }) => <span style={{ display: 'inline-flex', gap: 6 }}><ItemStatusPill status={row.original.status} />{!row.original.isActive && <span>(retired)</span>}</span> },
+    { id: 'condition', accessorFn: conditionText, header: 'Condition' },
     { id: 'location', accessorFn: (i) => i.locationName ?? '', header: 'Location' },
     { id: 'case', accessorFn: (i) => i.parentCaseNumber ?? (i.isCase ? `holds ${i.childCount}` : ''), header: 'In case' },
     { id: 'size', accessorFn: sizeText, header: 'Dimensions' },
@@ -207,7 +211,8 @@ export function InventoryPage() {
       {caseMessage && <MessageBar intent="warning" layout="multiline"><MessageBarBody>{caseMessage}</MessageBarBody></MessageBar>}
       {isLoading && <Spinner label="Loading inventory..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>Couldn't load the inventory. Is the API running?</MessageBarBody></MessageBar>}
-      {data && <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={tree.top} getSubRows={(i) => tree.inside.get(i.id)} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" fitToColumnSizes exportFileName="inventory.csv"
+      {data && <ConditionLegend />}
+      {data && <DataTable rowClassName={rowClassName} updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={tree.top} getSubRows={(i) => tree.inside.get(i.id)} columns={columns} getRowId={(i) => String(i.id)} initialSorting={[{ id: 'itemNumber', desc: false }]} gridId="inventory" fitToColumnSizes exportFileName="inventory.csv"
         selection={{ isSelected: (id) => picked.has(id), set: tick, label: (i) => i.itemNumber }} />}
       {opened && (
         <CaseDialog key={opened.box.id} drId={opened.drId} box={opened.box} canEdit={canChange && (opened.drId !== drId || access.data?.inventory !== false)} canSeal={canSeal} onClose={() => setOpened(null)} />

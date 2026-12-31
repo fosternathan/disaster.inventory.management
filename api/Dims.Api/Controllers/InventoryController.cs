@@ -46,7 +46,7 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         !(drUser && i.Location != null && i.Location.IsLogisticsCenter), i.Accessories,
         // National equipment (a national vendor, or kept at the center) is not a DR user's to retire.
         !(drUser && ((i.Location != null && i.Location.IsLogisticsCenter) || (i.Vendor != null && i.Vendor.DisasterResponseId == null))), i.MaintenanceNote,
-        i.LengthInches, i.WidthInches, i.HeightInches));
+        i.LengthInches, i.WidthInches, i.HeightInches, i.IsSealed));
     }
 
     private const string NotYourItemMessage = "This item is in a warehouse. Only Logistics Fulfillment staff, Full Access or an Admin can edit or retire it.";

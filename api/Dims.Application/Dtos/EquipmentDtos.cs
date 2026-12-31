@@ -33,7 +33,7 @@ public record InventoryItemDto(
     decimal? PurchasePrice, string ReceivedVia, DateTime? DateInStockUtc, bool IsActive, int ChildCount,
     DateTime CreatedAtUtc, string CreatedBy, DateTime ModifiedAtUtc, string ModifiedBy, string? RowVersion,
     bool InWarehouse = false, bool CanModify = true, string Accessories = "", bool CanRetire = true, string MaintenanceNote = "",
-    decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null);
+    decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null, bool IsSealed = false);
 
 /// <summary>Create or edit an item. A new item is in stock: give a location, or a case to pack it in (it then takes the case's location).
 /// <c>CaseSize</c> is for a case: left out, a new case takes its type's size and an existing one keeps what it has.</summary>

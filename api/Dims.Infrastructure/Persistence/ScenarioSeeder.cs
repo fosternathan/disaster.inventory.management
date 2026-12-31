@@ -463,6 +463,7 @@ public static class ScenarioSeeder
         for (var i = 1; i <= 2; i++) c.Item("LT-E5470", $"RTV-{i:0000}", "Laptop: Dell E5470", hq, parent: rtvCase, serial: $"SN-RTV-{i:0000}", vendor: nhq);
         // 12. A received case nobody has opened yet, and an item with a maintenance issue waiting to go back
         laptopCase.IsSealed = true;
+        hotspotCase.MaintenanceNote = SeedScenarios.CaseMaintenanceIssue;
         c.Db.InventoryItems.Local.Single(i => i.DisasterResponse == c.Dr && i.ItemNumber == "RTV-0001").MaintenanceNote = SeedScenarios.MaintenanceIssue;
         // 13. A box holding things that have no case of their own
         var box = c.Item("CASE-BOX", SeedScenarios.MixedBox, "Cardboard box", hq);

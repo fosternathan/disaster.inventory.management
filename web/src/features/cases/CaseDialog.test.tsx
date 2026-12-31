@@ -7,9 +7,10 @@ import type { CaseDetail } from '../../api/types'
 const mocks = vi.hoisted(() => ({ setContents: vi.fn(), setSize: vi.fn() }))
 vi.mock('./cases.api', () => ({
   useCandidates: () => ({ data: [
-    { id: 103, itemNumber: 'P-3', description: 'Phone', serialNumber: '', assetNumber: '', status: 'InStock', maintenanceNote: '', sizeFits: true, loose: true },
-    { id: 104, itemNumber: 'P-4', description: 'Tablet', serialNumber: 'SN-44', assetNumber: '', status: 'Missing', maintenanceNote: '', sizeFits: false, loose: false },
-    { id: 105, itemNumber: 'C-5', description: 'Small case', serialNumber: '', assetNumber: '', status: 'InStock', maintenanceNote: '', loose: false, isCase: true },
+    { id: 103, itemNumber: 'P-3', description: 'Phone', serialNumber: '', assetNumber: '', status: 'InStock', maintenanceNote: '', sizeFits: true, loose: true, typeName: 'CELL-VS' },
+    { id: 104, itemNumber: 'P-4', description: 'Tablet', serialNumber: 'SN-44', assetNumber: '', status: 'Missing', maintenanceNote: '', sizeFits: false, loose: false, typeName: 'TBLT-SGAL' },
+    { id: 105, itemNumber: 'C-5', description: 'Small case', serialNumber: '', assetNumber: '', status: 'InStock', maintenanceNote: '', loose: false, isCase: true, typeName: 'CASE-VZN' },
+    { id: 106, itemNumber: 'P-6', description: 'Phone', serialNumber: '', assetNumber: '', status: 'InStock', maintenanceNote: '', loose: true, typeName: 'CELL-VS' },
   ], isLoading: false, isError: false }),
   useSetCaseSize: () => ({ mutate: mocks.setSize, reset: vi.fn(), isPending: false, isError: false, error: null }),
   useSetContents: () => ({ mutate: mocks.setContents, isPending: false, isError: false, error: null }),
@@ -69,7 +70,7 @@ describe('CaseDialog', () => {
     expect(list('Items in VZN-C01')).toHaveLength(2)
     expect(list('Cases in VZN-C01')).toEqual([expect.stringContaining('C-9')])
     expect(screen.getByText('Cases (1)')).toBeInTheDocument()
-    expect(list('Items to add')).toEqual(['P-3 – Phone', 'P-4 – Tablet (recorded as missing, looks too big)'])
+    expect(list('Items to add')).toEqual(['P-3 – Phone', 'P-4 – Tablet (recorded as missing, looks too big)', 'P-6 – Phone'])
     expect(list('Cases to add')).toEqual(['C-5 – Small case (in another case)'])
   })
 
@@ -83,6 +84,27 @@ describe('CaseDialog', () => {
     await user.click(screen.getByRole('checkbox', { name: /P-4/, hidden: true }))
     await user.click(button('Add 2 to case')!)
     expect(mocks.setContents.mock.calls[0][0]).toEqual({ caseId: 40, itemIds: [101, 102, 103, 104], sealed: false })
+  })
+
+  // Scenario 269.
+  it('narrows what can be added to one item type, and ticks all of it at once', async () => {
+    const user = userEvent.setup()
+    wrap(true)
+    expect(button('Tick all 2')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: 'Item type', hidden: true }))
+    expect(screen.getAllByRole('option', { hidden: true }).map((o) => o.textContent)).toEqual(['All types', 'CASE-VZN (1)', 'CELL-VS (2)', 'TBLT-SGAL (1)'])
+    await user.click(screen.getByRole('option', { name: 'CELL-VS (2)', hidden: true }))
+    expect(screen.queryByRole('checkbox', { name: /P-4|C-5/, hidden: true })).not.toBeInTheDocument()
+    await user.click(button('Tick all 2')!)
+    expect(button('Tick all 2')).not.toBeInTheDocument()
+
+    // What is ticked stays ticked while another type is looked through.
+    await user.click(screen.getByRole('combobox', { name: 'Item type', hidden: true }))
+    await user.click(screen.getByRole('option', { name: 'CASE-VZN (1)', hidden: true }))
+    expect(screen.queryByRole('list', { name: 'Items to add', hidden: true })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /C-5/, hidden: true }))
+    await user.click(button('Add 3 to case')!)
+    expect(mocks.setContents.mock.calls[0][0]).toEqual({ caseId: 40, itemIds: [101, 102, 103, 105, 106], sealed: false })
   })
 
   // Scenario 267.

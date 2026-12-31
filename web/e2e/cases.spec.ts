@@ -24,7 +24,7 @@ test('items are added to and taken out of a case', async ({ request }) => {
   expect(await put([])).toEqual([]);
 });
 
-// Scenarios 257, 258 and 263 to 267: a case is defined, filled by button and by dragging, sealed, and its dimensions are its own.
+// Scenarios 257, 258, 263 to 267 and 269: a case is defined, filled by button and by dragging, sealed, and its dimensions are its own.
 for (const width of [375, 768, 1280]) {
   test(`a case is defined, filled, resized and sealed at ${width}px`, async ({ page, request }) => {
     const drs = (await (await api(request).get('/disaster-responses')).json()) as { id: number; drNumber: string }[];
@@ -59,16 +59,28 @@ for (const width of [375, 768, 1280]) {
     await expect(page.getByRole('button', { name: 'Seal this case' })).toHaveCount(0);
     const inside = page.getByRole('region', { name: `In ${stamp}-C` });
     await page.getByLabel('Find an item or case').fill(stamp);
-    await page.getByRole('checkbox', { name: new RegExp(`${stamp}-A`) }).check();
+    // The list behind the dialog has a tick box for each of these too, so look only in what can be added.
+    const choices = page.getByRole('region', { name: 'Add to this case' });
+    const chooseType = async (name: RegExp) => {
+      await choices.getByRole('combobox', { name: 'Item type' }).click();
+      await page.getByRole('option', { name }).click();
+    };
+    await expect(choices.getByRole('checkbox', { name: new RegExp(`${stamp}-S`) })).toBeVisible();
+    await chooseType(/^BAR \(\d+\)$/);
+    await expect(choices.getByRole('checkbox', { name: new RegExp(`${stamp}-S`) })).toHaveCount(0);
+    await expect(choices.getByRole('button', { name: 'Tick all 2' })).toBeVisible();
+    await page.screenshot({ path: `test-results/case-type-${width}.png` });
+    await choices.getByRole('checkbox', { name: new RegExp(`${stamp}-A`) }).check();
     await page.getByRole('button', { name: 'Add 1 to case' }).click();
     await expect(inside.getByRole('list', { name: `Items in ${stamp}-C` })).toContainText(`${stamp}-A`);
     if (width >= 1280) await page.getByRole('listitem').filter({ hasText: `${stamp}-B` }).dragTo(inside);
     else {
-      await page.getByRole('checkbox', { name: new RegExp(`${stamp}-B`) }).check();
+      await choices.getByRole('button', { name: 'Tick all 1' }).click();
       await page.getByRole('button', { name: 'Add 1 to case' }).click();
     }
     await expect(inside.getByRole('list', { name: `Items in ${stamp}-C` })).toContainText(`${stamp}-B`);
-    await page.getByRole('checkbox', { name: new RegExp(`${stamp}-S`) }).check();
+    await chooseType(/^All types$/);
+    await choices.getByRole('checkbox', { name: new RegExp(`${stamp}-S`) }).check();
     await page.getByRole('button', { name: 'Add 1 to case' }).click();
     await expect(inside.getByRole('list', { name: `Cases in ${stamp}-C` })).toContainText(`${stamp}-S`);
 
@@ -86,6 +98,35 @@ for (const width of [375, 768, 1280]) {
     expect(saved).toMatchObject({ lengthInches: 24, heightInches: 13.5, childCount: 3 });
     const box = (await get<{ name: string; lengthInches: number }[]>('/item-types')).find((t) => t.name === 'CASE-BOX')!;
     expect(box.lengthInches).toBe(18);
+  });
+}
+
+// Scenarios 270 and 271: the sample data has one of each.
+for (const width of [375, 768, 1280]) {
+  test(`the inventory list shows cases, their seal and what needs maintenance at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await actAs(page, 'DrUser');
+    await page.goto('/inventory');
+    const look = async (number: string, words: string) => {
+      const row = page.getByRole('row').filter({ has: page.getByRole('checkbox', { name: `Select ${number}`, exact: true }) });
+      await expect(row).toContainText(words);
+      return {
+        background: await row.evaluate((r) => getComputedStyle(r).backgroundColor),
+        weight: Number(await row.getByRole('cell').nth(3).evaluate((c) => getComputedStyle(c).fontWeight)),
+      };
+    };
+    const sealed = await look('E547-C01', 'Sealed');
+    const open = await look('BOX-0001', 'Not sealed');
+    const brokenCase = await look('AIHS-C01', 'Not sealed, Needs maintenance');
+    const brokenItem = await look('RTV-0001', 'Needs maintenance');
+    const plain = await look('RTV-0002', '');
+    expect(new Set([sealed, open, brokenCase, plain].map((l) => l.background)).size).toBe(4);
+    expect(brokenItem.background).toBe(brokenCase.background);
+    for (const box of [sealed, open, brokenCase]) expect(box.weight).toBeGreaterThan(plain.weight);
+    expect(brokenItem.weight).toBe(plain.weight);
+    await expect(page.getByRole('group', { name: 'Row colors' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/inventory-colors-${width}.png` });
   });
 }
 

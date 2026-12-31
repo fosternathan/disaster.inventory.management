@@ -332,6 +332,31 @@ describe('InventoryPage cases', () => {
 
   const box = { id: 9, itemNumber: 'VZN-C01', description: 'Verizon case', status: 'InStock', locationName: 'HQ', isSealed: true, items: [] }
 
+  // Scenarios 270 and 271.
+  it('colors cases by their seal, and anything that needs maintenance, and says the same in words', () => {
+    mocks.inventory = [
+      item({ id: 1, itemNumber: 'PLAIN' }), item({ id: 2, itemNumber: 'BROKEN', maintenanceNote: 'Cracked' }),
+      item({ id: 3, itemNumber: 'SHUT', isCase: true, isSealed: true }), item({ id: 4, itemNumber: 'OPEN', isCase: true }),
+      item({ id: 5, itemNumber: 'BAD-CASE', isCase: true, isSealed: true, maintenanceNote: 'Latch' }),
+    ]
+    wrap(<InventoryPage />)
+    const look = (number: string) => {
+      const row = screen.getAllByRole('row').find((r) => within(r).queryByText(number))!
+      return { background: getComputedStyle(row).backgroundColor, weight: getComputedStyle(row).fontWeight }
+    }
+    const [plain, broken, shut, open, badCase] = ['PLAIN', 'BROKEN', 'SHUT', 'OPEN', 'BAD-CASE'].map(look)
+    expect(new Set([plain, broken, shut, open].map((l) => l.background)).size).toBe(4)
+    expect(badCase.background).toBe(broken.background)
+    expect([shut, open, badCase].map((l) => l.weight)).toEqual(Array(3).fill(shut.weight))
+    expect([plain, broken].map((l) => l.weight)).not.toContain(shut.weight)
+
+    expect(screen.getByRole('cell', { name: 'Sealed' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Not sealed' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Needs maintenance' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Sealed, Needs maintenance' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Row colors' })).toHaveTextContent('Case, sealedCase, not sealedItem or case that needs maintenance')
+  })
+
   // Scenario 257.
   it('defines a new case with the dimensions of its type, changed for this one, and then opens it', async () => {
     mocks.locations = [loc({ id: 1, name: 'HQ' })]

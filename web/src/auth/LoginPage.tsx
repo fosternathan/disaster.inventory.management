@@ -8,7 +8,7 @@ import { DEFAULT_NAME, useCustomization } from '../app/brandingStore';
 interface LoginPageProps {
   /** Why the user is here (for example, their session ended). */
   message?: string;
-  /** Called with the session token once the emailed code is accepted. `rememberMe` keeps the session across browser restarts. */
+  /** Called with the session token once the emailed code is accepted. `rememberMe` keeps the session across browser restarts, for 30 days. */
   onSessionStarted: (token: string, rememberMe: boolean) => void | Promise<void>;
   onMicrosoftSignIn: () => void | Promise<void>;
 }
@@ -42,7 +42,7 @@ export function LoginPage({ message, onSessionStarted, onMicrosoftSignIn }: Logi
     setBusy(true);
     setError(null);
     try {
-      const { data } = await apiClient.post<{ token: string }>('/auth/email/sign-in', { email: email.trim(), code: code.trim() });
+      const { data } = await apiClient.post<{ token: string }>('/auth/email/sign-in', { email: email.trim(), code: code.trim(), rememberMe });
       await onSessionStarted(data.token, rememberMe);
     } catch (e) {
       setError(getErrorMessage(e, 'The code is incorrect or has expired. Request a new code and try again.'));
@@ -112,7 +112,7 @@ export function LoginPage({ message, onSessionStarted, onMicrosoftSignIn }: Logi
               />
             </Field>
             <Checkbox
-              label="Remember me on this computer"
+              label="Keep me signed in for 30 days"
               checked={rememberMe}
               onChange={(_, d) => setRememberMe(!!d.checked)}
             />

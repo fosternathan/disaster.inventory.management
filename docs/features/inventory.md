@@ -44,7 +44,7 @@ The newest open problem is the item's current maintenance issue. A problem typed
 
 **How far back it goes.** The location and DR histories, and problems typed while packing, are read from the audit log, so they start when the item was first recorded in DIMS and need nothing extra to be entered. What happened before that (in the Access database) is not there. An item sent to another DR as a new record starts a new history.
 
-Scenarios 110, 111, 189 and 240 to 248.
+Scenarios 110, 111, 189 and 240 to 247, and 256.
 
 ## Notifications
 

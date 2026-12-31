@@ -482,7 +482,7 @@ describe('item histories', () => {
     expect(screen.getByText(/^Fixed .* by fixer@example.org$/)).toBeInTheDocument()
     expect(screen.getByText('What was done: New battery')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Mark fixed' })).toHaveLength(2)
-    // Nothing is marked until it is saved, and what was done goes with it (scenario 248).
+    // Nothing is marked until it is saved, and what was done goes with it (scenario 256).
     await user.click(screen.getAllByRole('button', { name: 'Mark fixed' })[0])
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(mocks.noteChange).not.toHaveBeenCalled()

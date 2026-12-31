@@ -218,7 +218,7 @@ public class ItemHistoryTests
     }
 
     [Fact]
-    public async Task Scenario_248_what_was_done_is_kept_with_the_note_and_may_be_left_out()
+    public async Task Scenario_256_what_was_done_is_kept_with_the_note_and_may_be_left_out()
     {
         var db = await SeededAsync();
         var item = await db.InventoryItems.FirstAsync(i => i.ItemNumber == SeedScenarios.LaptopAssetOnly);

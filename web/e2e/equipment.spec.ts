@@ -210,7 +210,7 @@ test('a problem typed while packing is in the maintenance history and can be mar
   expect((await api(request, 'Viewer').get(`${path}/history/maintenance`)).status()).toBe(403);
 });
 
-// Scenario 248: marking a problem fixed asks what was done and keeps it.
+// Scenario 256: marking a problem fixed asks what was done and keeps it.
 for (const width of [375, 768, 1280]) {
   test(`marking a problem fixed keeps what was done at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

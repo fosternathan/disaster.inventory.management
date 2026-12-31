@@ -147,6 +147,9 @@ public class InventoryItemConfiguration : IEntityTypeConfiguration<InventoryItem
     public void Configure(EntityTypeBuilder<InventoryItem> b)
     {
         b.ToTable("InventoryItems"); b.Audited();
+        b.Property(e => e.LengthInches).HasPrecision(6, 2);
+        b.Property(e => e.WidthInches).HasPrecision(6, 2);
+        b.Property(e => e.HeightInches).HasPrecision(6, 2);
         b.Property(e => e.MaintenanceNote).HasMaxLength(500);
         b.Property(e => e.RowVersion).IsRowVersion();
         b.Property(e => e.ItemNumber).HasMaxLength(50).IsRequired();

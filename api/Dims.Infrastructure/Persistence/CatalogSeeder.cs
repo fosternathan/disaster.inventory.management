@@ -30,6 +30,8 @@ public static class CatalogSeeder
         var types = await db.ItemTypes.ToDictionaryAsync(t => t.Name, ct);
         foreach (var d in CatalogDefaults.ItemTypes.Where(t => !types.ContainsKey(t.Name)))
         {
+            // A case type starts with the size of its container.
+            var container = d is { IsCase: true, Container: not null } ? containers[d.Container] : null;
             var type = new ItemType
             {
                 Name = d.Name,
@@ -40,6 +42,9 @@ public static class CatalogSeeder
                 Orphanable = CatalogDefaults.OrphanableTypes.Contains(d.Name),
                 ItemGroup = groups[d.Group],
                 Container = d.Container is null ? null : containers[d.Container],
+                LengthInches = (decimal?)container?.Length,
+                WidthInches = (decimal?)container?.Width,
+                HeightInches = (decimal?)container?.Depth,
             };
             db.ItemTypes.Add(type);
             types[d.Name] = type;

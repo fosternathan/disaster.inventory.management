@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { actAs, api } from './helpers';
 
-// Scenarios 269 to 273 in docs/test-scenarios.md: default accessories of an item type, and the items that start with them.
+// Scenarios 296 to 300 in docs/test-scenarios.md: default accessories of an item type, and the items that start with them.
 interface Type { id: number; name: string; defaultAccessories: string }
 interface Item { id: number; itemNumber: string; accessories: string }
 

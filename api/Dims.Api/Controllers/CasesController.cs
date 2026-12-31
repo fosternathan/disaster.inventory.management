@@ -28,7 +28,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
 
     private async Task<List<CaseDto>> ToDtosAsync(IQueryable<InventoryItem> query, CancellationToken ct)
     {
-        var cases = await query.AsNoTracking().Include(i => i.Location).Include(i => i.DisasterResponse).Include(i => i.ParentCase).Include(i => i.ItemType).OrderBy(i => i.ItemNumber).ToListAsync(ct);
+        var cases = await query.AsNoTracking().Include(i => i.Location).Include(i => i.DisasterResponse).Include(i => i.ParentCase).Include(i => i.ItemType).Include(i => i.Vendor).OrderBy(i => i.ItemNumber).ToListAsync(ct);
         var ids = cases.Select(c => c.Id).ToList();
         var contents = (await Db.InventoryItems.AsNoTracking().Include(i => i.ItemType)
                 .Where(i => i.ParentCaseId != null && ids.Contains(i.ParentCaseId.Value) && i.IsActive && i.Status != ItemStatus.ReturnedToVendor)
@@ -44,8 +44,13 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
             c.Location?.IsLogisticsCenter ?? false, c.IsSealed, c.DisasterResponse?.DrNumber ?? "",
             contents[c.Id].Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote,
                 i.ItemType!.IsCase, null, i.ItemType.Name)).ToList(), c.ParentCaseId, c.ParentCase?.ItemNumber, c.ItemType?.Name == CaseFit.BoxTypeName, c.ItemType?.Capacity,
-            empties.Count(e => e.Id != c.Id && e.ItemTypeId == c.ItemTypeId && e.LocationId == c.LocationId && e.DisasterResponseId == c.DisasterResponseId))).ToList();
+            empties.Count(e => e.Id != c.Id && e.ItemTypeId == c.ItemTypeId && e.LocationId == c.LocationId && e.DisasterResponseId == c.DisasterResponseId),
+            c.LengthInches, c.WidthInches, c.HeightInches, CanResize(c))).ToList();
     }
+
+    /// <summary>The rule for editing any equipment: a DR user changes what belongs to the DR alone, not national equipment.</summary>
+    private bool CanResize(InventoryItem c) =>
+        currentUser.EquipmentRole != AppRole.DrUser || !(c.Location is { IsLogisticsCenter: true } || c.Vendor is { DisasterResponseId: null });
 
     [HttpGet]
     public async Task<ActionResult<List<CaseDto>>> GetAll(int drId, CancellationToken ct)
@@ -82,6 +87,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
             LocationId = location.Id,
             DateInStockUtc = DateTime.UtcNow,
         };
+        box.TakeSizeFrom(type);
         Db.InventoryItems.Add(box);
         try
         {
@@ -134,7 +140,33 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
             .OrderBy(i => i.ItemNumber)
             .ToListAsync(ct);
         return found.Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote,
-            i.ItemType!.IsCase, CaseFit.FitsSize(i.ItemType, box), i.ItemType.Name, i.ParentCaseId == null && i.Status == ItemStatus.InStock)).ToList();
+            i.ItemType!.IsCase, CaseFit.FitsSize(i.ItemType.IsCase ? i : i.ItemType, caseItem), i.ItemType.Name, i.ParentCaseId == null && i.Status == ItemStatus.InStock)).ToList();
+    }
+
+    /// <summary>Changes the size of this one case; its item type and other cases of the type stay as they are. Left empty, it takes its type's size again.</summary>
+    [HttpPut("{id:int}/size")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<ActionResult<CaseDto>> SetSize(int drId, int id, CaseSizeDto dto, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        if (await LackingAsync(drId, DrPermission.Inventory, ct) is { } lacking) return lacking;
+        if (CaseFit.SizeProblem(dto.LengthInches, dto.WidthInches, dto.HeightInches) is { } problem) return BadRequest(problem);
+        var caseItem = await Cases(drId).Include(i => i.Location).Include(i => i.Vendor).Include(i => i.ItemType).FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (caseItem is null) return NotFound();
+        if (!CanResize(caseItem))
+            return StatusCode(StatusCodes.Status403Forbidden, "This is national equipment. Only Logistics Fulfillment staff, Full Access or an Admin can change its dimensions.");
+        if (dto.LengthInches is null) caseItem.TakeSizeFrom(caseItem.ItemType!);
+        else (caseItem.LengthInches, caseItem.WidthInches, caseItem.HeightInches) = (dto.LengthInches, dto.WidthInches, dto.HeightInches);
+        try
+        {
+            await Db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(ConcurrencyTokens.ConflictMessage);
+        }
+        logger.LogInformation("Size of case {CaseId} set in DR {DisasterResponseId} by {User}.", id, drId, currentUser.UserName);
+        return (await ToDtosAsync(Cases(drId).Where(i => i.Id == id), ct))[0];
     }
 
     [HttpPut("{id:int}/contents")]
@@ -159,6 +191,8 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
             .Where(i => added.Contains(i.Id) && i.DisasterResponseId == caseItem.DisasterResponseId).ToListAsync(ct);
         if (incoming.Count != added.Count) return BadRequest("Choose items in this Disaster Response.");
         var around = (await CaseTree.AroundAsync(Db.InventoryItems, [caseItem.ParentCaseId], ct)).Select(c => c.Id).Append(id).ToHashSet();
+        // Taking something out of another case breaks that one's seal.
+        foreach (var opened in await CaseTree.AroundAsync(Db.InventoryItems, incoming.Select(i => i.ParentCaseId).ToList(), ct)) opened.IsSealed = false;
         foreach (var item in incoming)
         {
             if (around.Contains(item.Id)) return Conflict($"{item.ItemNumber} cannot go inside itself.");

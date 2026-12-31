@@ -11,7 +11,7 @@ using static Dims.Tests.Results;
 
 namespace Dims.Tests;
 
-/// <summary>The accessories a new item takes from its type, against the sample data (docs/test-scenarios.md, scenarios 269 to 274).</summary>
+/// <summary>The accessories a new item takes from its type, against the sample data (docs/test-scenarios.md, scenarios 296 to 301).</summary>
 public class DefaultAccessoryTests
 {
     private const string LaptopType = "LT-E5470";
@@ -38,7 +38,7 @@ public class DefaultAccessoryTests
         Assert.Equal(204, StatusOf(await new ItemTypesController(db).SetAccessories((await TypeAsync(db, type)).Id, new ItemTypeAccessoriesDto([.. accessories]), default)));
 
     [Fact]
-    public async Task Scenario_269_an_admin_sets_a_types_default_accessories_and_the_catalog_lists_them()
+    public async Task Scenario_296_an_admin_sets_a_types_default_accessories_and_the_catalog_lists_them()
     {
         var (db, _) = await SeededAsync();
         var types = new ItemTypesController(db);
@@ -59,7 +59,7 @@ public class DefaultAccessoryTests
     }
 
     [Fact]
-    public async Task Scenario_270_a_new_item_starts_with_its_types_accessories_or_is_given_its_own()
+    public async Task Scenario_297_a_new_item_starts_with_its_types_accessories_or_is_given_its_own()
     {
         var (db, tornado) = await SeededAsync();
         var type = await TypeAsync(db, LaptopType);
@@ -75,7 +75,7 @@ public class DefaultAccessoryTests
     }
 
     [Fact]
-    public async Task Scenario_271_changing_a_types_accessories_leaves_the_items_there_already_as_they_are()
+    public async Task Scenario_298_changing_a_types_accessories_leaves_the_items_there_already_as_they_are()
     {
         var (db, tornado) = await SeededAsync();
         var before = await db.InventoryItems.AsNoTracking().ToDictionaryAsync(i => i.Id, i => i.Accessories);
@@ -90,7 +90,7 @@ public class DefaultAccessoryTests
     }
 
     [Fact]
-    public async Task Scenario_272_a_new_box_and_expected_equipment_start_with_their_types_accessories()
+    public async Task Scenario_299_a_new_box_and_expected_equipment_start_with_their_types_accessories()
     {
         var (db, tornado) = await SeededAsync();
         await SetAsync(db, CaseFit.BoxTypeName, "Packing Tape");
@@ -110,7 +110,7 @@ public class DefaultAccessoryTests
     }
 
     [Fact]
-    public async Task Scenario_274_the_sample_data_has_types_with_default_accessories_and_a_laptop_that_differs()
+    public async Task Scenario_301_the_sample_data_has_types_with_default_accessories_and_a_laptop_that_differs()
     {
         var (db, tornado) = await SeededAsync();
 

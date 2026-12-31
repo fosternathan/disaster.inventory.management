@@ -338,11 +338,26 @@ export interface InventoryItem {
   canModify?: boolean;
   canRetire?: boolean;
   maintenanceNote?: string;
+  /** A case only: its seal has not been broken. */
+  isSealed?: boolean;
+  /** A case's own size inside, in inches. */
+  lengthInches?: number | null;
+  widthInches?: number | null;
+  heightInches?: number | null;
   /** What goes with this item, comma separated. */
   accessories?: string;
 }
 
+/** One case's size inside, in inches; all three null takes the item type's. */
+export interface CaseSize {
+  lengthInches: number | null;
+  widthInches: number | null;
+  heightInches: number | null;
+}
+
 export interface UpsertInventoryItem {
+  /** For a case only. */
+  caseSize?: CaseSize;
   itemNumber: string;
   itemTypeId: number;
   assetNumber?: string;
@@ -518,6 +533,11 @@ export interface CaseDetail {
   isBox?: boolean;
   capacity?: number | null;
   spareCases?: number;
+  lengthInches?: number | null;
+  widthInches?: number | null;
+  heightInches?: number | null;
+  /** False when the signed-in user may not change its dimensions (a DR user, for national equipment). */
+  canResize?: boolean;
   drNumber: string;
   items: CaseContent[];
 }

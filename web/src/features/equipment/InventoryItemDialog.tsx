@@ -5,6 +5,8 @@ import {
 import { Dropdown } from '../../components/Dropdown';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import type { DisasterResponse, UpsertInventoryItem } from '../../api/types';
+import { sizeInputs, sizeProblem, toSize, type Sized } from './caseSize';
+import { SizeFields } from './SizeFields';
 import { splitAccessories } from './accessories';
 import { AccessoryFields } from './AccessoryFields';
 import { useInventory, useItemTypes, useLocations, useVendors } from './equipment.api';
@@ -22,6 +24,10 @@ interface Props {
   /** Present when editing; absent when adding. */
   itemId?: number;
   initialValue?: UpsertInventoryItem;
+  /** Adding a case: only case types are offered. */
+  newCase?: boolean;
+  /** The dimensions the case being edited has now. */
+  initialSize?: Sized;
   isSubmitting: boolean;
   errorMessage?: string | null;
   onSubmit: (dto: UpsertInventoryItem) => void;
@@ -31,8 +37,9 @@ interface Props {
  * Add or edit an item. The case list offers only cases the chosen type may be packed in (the type's valid cases; any case when it has none),
  * and an item packed in a case takes the case's location, so the location picker is hidden then.
  */
-export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenChange, itemId, initialValue, isSubmitting, errorMessage, onSubmit }: Props) {
+export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenChange, itemId, initialValue, newCase, initialSize, isSubmitting, errorMessage, onSubmit }: Props) {
   const [form, setForm] = useState<UpsertInventoryItem>(initialValue ?? EMPTY);
+  const [size, setSize] = useState(() => sizeInputs(initialSize));
   const types = useItemTypes();
   const locations = useLocations(drId);
   const vendors = useVendors(drId);
@@ -42,12 +49,17 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
 
   const type = types.data?.find((t) => t.id === form.itemTypeId);
   const usual = splitAccessories(type?.defaultAccessories);
-  // A new item starts with its type's default accessories: choosing another type swaps them and keeps what else was ticked.
+  const sizeWrong = type?.isCase ? sizeProblem(size) : '';
+  // A case starts with the dimensions of the type chosen; they can then be changed for this case. A new item also starts with its
+  // type's default accessories: choosing another type swaps them and keeps what else was ticked.
   const chooseType = (id: number) => {
     set('itemTypeId', id);
-    if (itemId !== undefined || id === form.itemTypeId) return;
+    if (id === form.itemTypeId) return;
+    const next = types.data?.find((t) => t.id === id);
+    setSize(sizeInputs(next));
+    if (itemId !== undefined) return;
     pick.tick(usual, false);
-    pick.tick(splitAccessories(types.data?.find((t) => t.id === id)?.defaultAccessories), true);
+    pick.tick(splitAccessories(next?.defaultAccessories), true);
   };
   // A case can be packed in a case, but not in itself or in one it already holds.
   const insideThis = (all: { id: number; parentCaseId: number | null }[], id: number) => {
@@ -63,7 +75,7 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
       && (!type || type.validCaseTypeIds.length === 0 || type.validCaseTypeIds.includes(i.itemTypeId) || i.itemTypeName === 'CASE-BOX')),
     [inventory.data, type, itemId],
   );
-  const canSave = form.itemNumber.trim().length > 0 && form.itemTypeId > 0 && !isSubmitting
+  const canSave = form.itemNumber.trim().length > 0 && form.itemTypeId > 0 && !isSubmitting && !sizeWrong
     && (form.parentCaseId !== null || itemId !== undefined || form.locationId !== null);
   const chosenDr = drChoices?.find((d) => d.id === drId);
   // Cases, locations and vendors belong to one DR, so picks from the previous one are dropped.
@@ -76,9 +88,9 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
   return (
     <Dialog open={open} onOpenChange={(_, d) => onOpenChange(d.open)}>
       <DialogSurface style={{ width: 'min(980px, 95vw)', maxWidth: 'min(980px, 95vw)' }}>
-        <form onSubmit={(e) => { e.preventDefault(); if (canSave) onSubmit({ ...form, itemNumber: form.itemNumber.trim(), accessories: pick.chosen.join(', ') }); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (canSave) onSubmit({ ...form, itemNumber: form.itemNumber.trim(), accessories: pick.chosen.join(', '), ...(type?.isCase ? { caseSize: toSize(size) } : {}) }); }}>
           <DialogBody>
-            <ThemedDialogTitle>{itemId === undefined ? 'New item' : 'Edit item'}</ThemedDialogTitle>
+            <ThemedDialogTitle>{itemId !== undefined ? 'Edit item' : newCase ? 'New case' : 'New item'}</ThemedDialogTitle>
             <DialogContent className="form-grid">
               {errorMessage && <MessageBar intent="error" className="full"><MessageBarBody>{errorMessage}</MessageBarBody></MessageBar>}
               {drChoices && (
@@ -93,17 +105,23 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
                 </Field>
               )}
               <Field label="Item number" required hint="Unique in this Disaster Response."><Input value={form.itemNumber} maxLength={50} onChange={(_, d) => set('itemNumber', d.value)} /></Field>
-              <Field label="Type" required>
+              <Field label={newCase ? 'Case type' : 'Type'} required>
                 <Dropdown
                   value={type?.name ?? ''}
                   selectedOptions={form.itemTypeId ? [String(form.itemTypeId)] : []}
                   onOptionSelect={(_, d) => chooseType(d.optionValue ? Number(d.optionValue) : 0)}
                 >
-                  {(types.data ?? []).filter((t) => t.isActive || t.id === form.itemTypeId).map((t) => (
+                  {(types.data ?? []).filter((t) => (t.isActive && (!newCase || t.isCase)) || t.id === form.itemTypeId).map((t) => (
                     <Option key={t.id} value={String(t.id)} text={t.name}>{t.name} – {t.description}</Option>
                   ))}
                 </Dropdown>
               </Field>
+              {type?.isCase && (
+                <div className="full" role="group" aria-label="Dimensions">
+                  <SizeFields value={size} onChange={setSize} />
+                  <span>{sizeWrong || 'The space inside this case. It starts as its type\'s; change it if this one is different. Left blank, it takes its type\'s.'}</span>
+                </div>
+              )}
               <Field label="Serial number"><Input value={form.serialNumber ?? ''} maxLength={200} onChange={(_, d) => set('serialNumber', d.value)} /></Field>
               <Field label="Asset number"><Input value={form.assetNumber ?? ''} maxLength={50} onChange={(_, d) => set('assetNumber', d.value)} /></Field>
               <Field label="Description" className="wide" hint={type ? `Left blank it becomes "${type.description}".` : undefined}><Input value={form.description ?? ''} maxLength={100} onChange={(_, d) => set('description', d.value)} /></Field>

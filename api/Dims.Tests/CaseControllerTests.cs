@@ -186,9 +186,9 @@ public class CaseControllerTests
         scanner.ParentCaseId = null;
         await db.SaveChangesAsync();
 
-        // Turned on its side it goes in; 13 inches long it does not; with no size there is nothing to say.
+        // The case keeps its own 20 x 16 x 8. Turned on its side it goes in; 21 inches long it does not; with no size there is nothing to say.
         Assert.True(Offered(ValueOf(await Cases(db).Candidates(tornado, phoneCase.Id, default))).SizeFits);
-        await Size(scanner.ItemTypeId, 13, 2, 2);
+        await Size(scanner.ItemTypeId, 21, 2, 2);
         Assert.False(Offered(ValueOf(await Cases(db).Candidates(tornado, phoneCase.Id, default))).SizeFits);
         await Size(scanner.ItemTypeId, null, null, null);
         Assert.Null(Offered(ValueOf(await Cases(db).Candidates(tornado, phoneCase.Id, default))).SizeFits);

@@ -44,6 +44,17 @@ describe('CaseContentsPage', () => {
     expect(mocks.save.mock.calls[0][0]).toEqual({ id: 5, caseTypeIds: [3] })
   })
 
+  // Scenario 268.
+  it('lists items and cases on their own tabs', async () => {
+    const user = userEvent.setup()
+    wrap(<CaseContentsPage />)
+    expect(screen.getByRole('button', { name: 'Edit the size and cases for BAR' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit the size and cases for CASE-VZN' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Cases' }))
+    expect(screen.getByRole('button', { name: 'Edit the size and cases for CASE-VZN' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit the size and cases for BAR' })).not.toBeInTheDocument()
+  })
+
   it('marks which cases are big enough for the size typed, and ticks them', async () => {
     const user = userEvent.setup()
     wrap(<CaseContentsPage />)
@@ -62,7 +73,7 @@ describe('CaseContentsPage', () => {
     expect(mocks.save).toHaveBeenCalledWith({ id: 5, caseTypeIds: [2] })
   })
 
-  // Scenario 269 in docs/test-scenarios.md.
+  // Scenario 296 in docs/test-scenarios.md.
   it('lists the default accessories of each type and changes them', async () => {
     const user = userEvent.setup()
     wrap(<CaseContentsPage />)

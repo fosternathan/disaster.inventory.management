@@ -49,13 +49,16 @@ vi.mock('../cases/cases.api', () => ({
   lookupCase: (...args: unknown[]) => mocks.lookupCase(...args),
   useCandidates: () => ({ data: [], isLoading: false }),
   useSetContents: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
+  useSetCaseSize: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false, error: null }),
 }))
 vi.mock('./accessories.api', () => ({
   useAccessories: () => ['Mouse', 'Power Supply'],
   useAddAccessory: () => ({ mutateAsync: vi.fn(async (n: string) => n), isPending: false, isError: false, error: null }),
 }))
 vi.mock('./equipment.api', () => ({
-  useItemTypes: () => query([{ id: 1, name: 'LT-E5470', description: 'Laptop: Dell E5470', isCase: false, itemGroupId: 1, itemGroupName: 'Laptops', containerName: null, prefix: 'E547', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [], defaultAccessories: 'Mouse, Cable Lock' }, { id: 2, name: 'CELL-VS', description: 'Phone', isCase: false, itemGroupId: 2, itemGroupName: 'Phones', containerName: null, prefix: 'VZN', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [], defaultAccessories: 'Car Charger' }]),
+  useItemTypes: () => query([{ id: 1, name: 'LT-E5470', description: 'Laptop: Dell E5470', isCase: false, itemGroupId: 1, itemGroupName: 'Laptops', containerName: null, prefix: 'E547', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [], defaultAccessories: 'Mouse, Cable Lock' },
+    { id: 3, name: 'CELL-VS', description: 'Phone', isCase: false, itemGroupId: 2, itemGroupName: 'Phones', containerName: null, prefix: 'VZN', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [], defaultAccessories: 'Car Charger' },
+    { id: 2, name: 'CASE-VZN', description: 'Phone case', isCase: true, itemGroupId: 1, itemGroupName: 'Misc', containerName: null, prefix: 'VZN', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [], lengthInches: 20, widthInches: 16, heightInches: 8 }]),
   useLocations: () => query(mocks.locations),
   useWarehouseAccess: () => query({ allowed: mocks.warehouse }),
   useVendors: () => query(mocks.vendors),
@@ -160,7 +163,7 @@ describe('InventoryPage', () => {
     expect(within(dialog).getByRole('button', { name: 'Save', hidden: true })).toBeDisabled()
   })
 
-  // Scenario 270 in docs/test-scenarios.md.
+  // Scenario 297 in docs/test-scenarios.md.
   it('starts a new item with the accessories of its type, which can be changed', async () => {
     const user = userEvent.setup()
     wrap(<InventoryPage />)
@@ -188,7 +191,7 @@ describe('InventoryPage', () => {
     expect(mocks.save.mock.calls[0][0].dto).toMatchObject({ itemNumber: 'NEW-1', itemTypeId: 1, accessories: 'Power Supply, Cable Lock' })
   })
 
-  // Scenario 273 in docs/test-scenarios.md.
+  // Scenario 300 in docs/test-scenarios.md.
   it('leaves an existing item its own accessories, and offers the usual ones', async () => {
     const user = userEvent.setup()
     mocks.inventory = [item({ accessories: 'Power Supply' })]
@@ -371,6 +374,59 @@ describe('InventoryPage cases', () => {
   })
 
   const box = { id: 9, itemNumber: 'VZN-C01', description: 'Verizon case', status: 'InStock', locationName: 'HQ', isSealed: true, items: [] }
+
+  // Scenarios 270 and 271.
+  it('colors cases by their seal, and anything that needs maintenance, and says the same in words', () => {
+    mocks.inventory = [
+      item({ id: 1, itemNumber: 'PLAIN' }), item({ id: 2, itemNumber: 'BROKEN', maintenanceNote: 'Cracked' }),
+      item({ id: 3, itemNumber: 'SHUT', isCase: true, isSealed: true }), item({ id: 4, itemNumber: 'OPEN', isCase: true }),
+      item({ id: 5, itemNumber: 'BAD-CASE', isCase: true, isSealed: true, maintenanceNote: 'Latch' }),
+    ]
+    wrap(<InventoryPage />)
+    const look = (number: string) => {
+      const row = screen.getAllByRole('row').find((r) => within(r).queryByText(number))!
+      return { background: getComputedStyle(row).backgroundColor, weight: getComputedStyle(row).fontWeight }
+    }
+    const [plain, broken, shut, open, badCase] = ['PLAIN', 'BROKEN', 'SHUT', 'OPEN', 'BAD-CASE'].map(look)
+    expect(new Set([plain, broken, shut, open].map((l) => l.background)).size).toBe(4)
+    expect(badCase.background).toBe(broken.background)
+    expect([shut, open, badCase].map((l) => l.weight)).toEqual(Array(3).fill(shut.weight))
+    expect([plain, broken].map((l) => l.weight)).not.toContain(shut.weight)
+
+    expect(screen.getByRole('cell', { name: 'Sealed' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Not sealed' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Needs maintenance' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Sealed, Needs maintenance' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Row colors' })).toHaveTextContent('Case, sealedCase, not sealedItem or case that needs maintenance')
+  })
+
+  // Scenario 257.
+  it('defines a new case with the dimensions of its type, changed for this one, and then opens it', async () => {
+    mocks.locations = [loc({ id: 1, name: 'HQ' })]
+    mocks.fetchCase.mockResolvedValue({ ...box, itemNumber: 'NEW-C1', isSealed: false })
+    mocks.save.mockImplementation((_: unknown, o: { onSuccess: (i: unknown) => void }) => o.onSuccess({ id: 77, disasterResponseId: 7, itemNumber: 'NEW-C1' }))
+    const user = userEvent.setup()
+    wrap(<InventoryPage />)
+    await user.click(screen.getByRole('button', { name: 'New case' }))
+    const dialog = await screen.findByRole('dialog', { hidden: true })
+    await user.type(within(dialog).getByLabelText(/^Item number/), 'NEW-C1')
+    expect(within(dialog).queryByLabelText('Length (inches)')).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('combobox', { name: /^Case type/, hidden: true }))
+    expect(screen.queryByRole('option', { name: /LT-E5470/, hidden: true })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: /CASE-VZN/, hidden: true }))
+    expect(within(dialog).getByLabelText('Length (inches)')).toHaveValue(20)
+    await user.clear(within(dialog).getByLabelText('Height (inches)'))
+    await user.click(within(dialog).getByRole('combobox', { name: /^Location/, hidden: true }))
+    await user.click(screen.getByRole('option', { name: /HQ/, hidden: true }))
+    expect(within(dialog).getByRole('button', { name: 'Save', hidden: true })).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Height (inches)'), '9.5')
+    await user.click(within(dialog).getByRole('button', { name: 'Save', hidden: true }))
+
+    expect(mocks.save.mock.calls[0][0].dto).toMatchObject({ itemNumber: 'NEW-C1', itemTypeId: 2, locationId: 1, caseSize: { lengthInches: 20, widthInches: 16, heightInches: 9.5 } })
+    expect(mocks.fetchCase).toHaveBeenCalledWith(7, 77)
+    expect(await screen.findByText('Case NEW-C1')).toBeInTheDocument()
+    mocks.save.mockReset()
+  })
 
   it('opens a case from its row, and by scanning its number', async () => {
     mocks.inventory = [item({ id: 9, itemNumber: 'VZN-C01', isCase: true })]

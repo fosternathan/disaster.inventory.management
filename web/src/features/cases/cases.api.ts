@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
-import type { CaseContent, CaseDetail, SetCaseContents } from '../../api/types';
+import type { CaseContent, CaseDetail, CaseSize, SetCaseContents } from '../../api/types';
 
 const base = (drId: number) => `/disaster-responses/${drId}/cases`;
 
@@ -29,6 +29,18 @@ export async function lookupCase(drId: number, number: string): Promise<CaseDeta
 /** Starts an empty cardboard box at a location, to send things that have no case. */
 export async function newBox(drId: number, locationId: number) {
   return (await apiClient.post<CaseDetail>(base(drId), { locationId })).data;
+}
+
+/** Changes the dimensions of one case, not of its item type. */
+export function useSetCaseSize(drId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ caseId, ...size }: CaseSize & { caseId: number }) => (await apiClient.put<CaseDetail>(`${base(drId)}/${caseId}/size`, size)).data,
+    onSuccess: () => Promise.all([
+      ...['cases', 'inventory'].map((key) => queryClient.invalidateQueries({ queryKey: [key, drId] })),
+      queryClient.invalidateQueries({ queryKey: ['inventory', 'all'] }),
+    ]),
+  });
 }
 
 export function useSetContents(drId: number) {

@@ -41,8 +41,16 @@ public class Container : AuditableEntity
     public bool IsActive { get; set; } = true;
 }
 
+/// <summary>Something with a size in inches; for a case or a case type, the space inside.</summary>
+public interface ISized
+{
+    decimal? LengthInches { get; }
+    decimal? WidthInches { get; }
+    decimal? HeightInches { get; }
+}
+
 /// <summary>What an item is (a Samsung Galaxy phone, an AT&amp;T smartphone kit). A case type holds other items.</summary>
-public class ItemType : AuditableEntity
+public class ItemType : AuditableEntity, ISized
 {
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
@@ -64,7 +72,7 @@ public class ItemType : AuditableEntity
     /// <summary>An admin has set this type's valid cases, so the catalog's defaults are no longer added to it.</summary>
     public bool ValidCasesCustomized { get; set; }
 
-    /// <summary>Size in inches, the inside for a case type. Only used to suggest what fits.</summary>
+    /// <summary>Size in inches, the inside for a case type. Suggests what fits, and each new case of the type starts with it.</summary>
     public decimal? LengthInches { get; set; }
     public decimal? WidthInches { get; set; }
     public decimal? HeightInches { get; set; }
@@ -178,16 +186,20 @@ public class Staff : AuditableEntity
 }
 
 /// <summary>One physical thing: a phone, a laptop, or a case holding other things. Legacy: `Inventory`.</summary>
-public class InventoryItem : AuditableEntity
+public class InventoryItem : AuditableEntity, ISized
 {
-    /// <summary>A case only: its seal has not been broken since it was packed, so its contents have not been looked at.</summary>
     /// <summary>
     /// Handed back to Logistics Fulfillment (national) control, still issued or on the warehouse shelf: it is no longer part of the
     /// DR's inventory. Cleared when it ships to a DR again.
     /// </summary>
     public bool NationalControl { get; set; }
 
+    /// <summary>A case only: its seal has not been broken since it was packed, so its contents have not been looked at.</summary>
     public bool IsSealed { get; set; }
+    /// <summary>A case only: its own size inside, in inches. Starts as its item type's and can then differ from it.</summary>
+    public decimal? LengthInches { get; set; }
+    public decimal? WidthInches { get; set; }
+    public decimal? HeightInches { get; set; }
     /// <summary>What is wrong with it and needs maintenance; empty when nothing is.</summary>
     public string MaintenanceNote { get; set; } = string.Empty;
     public byte[] RowVersion { get; set; } = [];
@@ -217,6 +229,10 @@ public class InventoryItem : AuditableEntity
     /// <summary>What goes with this item (charger, mouse, case...), comma separated. Offered as ticks when it is issued.</summary>
     public string Accessories { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Gives a case the size of its item type; anything else has no size of its own.</summary>
+    public void TakeSizeFrom(ItemType type) =>
+        (LengthInches, WidthInches, HeightInches) = type.IsCase ? (type.LengthInches, type.WidthInches, type.HeightInches) : (null, null, null);
 }
 
 /// <summary>A movement of cases from one location to another (LFC to a DR, DR back to the LFC, or one DR to another).</summary>

@@ -77,6 +77,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
             ItemTypeId = type.Id,
             ItemNumber = $"BOX-{next:0000}",
             Description = "Cardboard box",
+            Accessories = type.DefaultAccessories,
             Status = ItemStatus.InStock,
             LocationId = location.Id,
             DateInStockUtc = DateTime.UtcNow,

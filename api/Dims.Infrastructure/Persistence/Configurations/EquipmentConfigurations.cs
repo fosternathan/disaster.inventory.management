@@ -306,6 +306,11 @@ public class SitRepConfiguration : IEntityTypeConfiguration<SitRep>
     {
         b.ToTable("SitReps"); b.Audited();
         b.Property(e => e.Summary).HasMaxLength(4000);
+        b.Property(e => e.Planned).HasMaxLength(4000);
+        b.Property(e => e.Problems).HasMaxLength(4000);
+        b.Property(e => e.StaffNotes).HasMaxLength(4000);
+        b.Property(e => e.StaffingNeeds).HasMaxLength(4000);
+        b.Property(e => e.InventoryNeeds).HasMaxLength(4000);
         b.HasIndex(e => new { e.DisasterResponseId, e.ReportDate }).IsUnique();
         b.HasOne(e => e.DisasterResponse).WithMany().HasForeignKey(e => e.DisasterResponseId).OnDelete(DeleteBehavior.Restrict);
     }

@@ -278,6 +278,13 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 269 | What goes in a case is chosen by item type, several types in turn, or every one of a type | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
 | 270 | The Inventory list shows cases in heavier type, with one color when sealed and another when not (sample: `E547-C01`, `BOX-0001`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
 | 271 | Items and cases with a maintenance issue have their own color, also when the case is sealed, and the Condition column says it in words (sample: `RTV-0001`, `AIHS-C01`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 280 | A SitRep is written in parts (what happened, planned, problems, staff notes, staffing needs, inventory needs) and read back in order without the empty ones | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 281 | Its staff summary counts who is on the DR and lists who came, went, is coming and is leaving, from their dates | `SitRepReportTests`, `SqlServerTests`, `staffing.spec.ts` |
+| 282 | A filed report keeps its staff and equipment when people and equipment move or its text is edited, until asked to replace them | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 283 | A previous report opens as it was filed; one from before the figures were kept says so (sample: the tornado DR's three reports) | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 284 | A previous report prints as a PDF, and is emailed whole with that PDF; a Viewer opens and prints only | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
+| 285 | A long report runs over several pages, and bullets pasted from Word print (no sample data needed) | `SitRepReportTests` |
+| 286 | Another DR's report cannot be opened, printed or sent, and DR users and Logistics cannot open any | `SitRepReportTests`, `staffing.spec.ts` |
 | 296 | An Admin sets an item type's default accessories; nobody else can, and a restart keeps them (sample: `LT-E5470`, `CELL-VS`) | `DefaultAccessoryTests`, `caseContents.test.tsx`, `e2e/accessories.spec.ts` |
 | 297 | A new item starts with its type's default accessories, and can be given its own without changing the type | `DefaultAccessoryTests`, `equipmentPages.test.tsx`, `e2e/accessories.spec.ts` |
 | 298 | Changing a type's default accessories, or an item's type, leaves the accessories of existing items alone | `DefaultAccessoryTests`, `e2e/accessories.spec.ts` |

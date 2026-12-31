@@ -332,4 +332,28 @@ public class SqlServerTests(SqlServerFixture sql)
         // And it can be undone.
         await migrator.MigrateAsync("ItemNoteResolution");
     }
+
+    // Scenario 273 in docs/test-scenarios.md.
+    [Fact]
+    public async Task A_case_sealed_before_there_was_a_history_starts_it_with_a_seal_nobody_recorded()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await DatabaseSeeder.SeedAsync(db);
+        var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db.Database);
+        var all = db.Database.GetMigrations().ToList();
+        var isSealed = await db.InventoryItems.Where(i => i.IsSealed).Select(i => i.Id).OrderBy(id => id).ToListAsync();
+        await migrator.MigrateAsync(all[all.FindIndex(m => m.EndsWith("_CaseSeals")) - 1]);
+        await migrator.MigrateAsync();
+
+        var seals = await db.CaseSeals.AsNoTracking().OrderBy(s => s.CaseId).ToListAsync();
+        Assert.NotEmpty(seals);
+        Assert.Equal(isSealed, seals.Select(s => s.CaseId));
+        Assert.All(seals, s => Assert.Equal(("", (DateTime?)null, (DateTime?)null), (s.Number, s.SealedAtUtc, s.BrokenAtUtc)));
+
+        db.ChangeTracker.Clear();
+        var box = await db.InventoryItems.SingleAsync(i => i.Id == isSealed[0]);
+        box.PutSeal("NEW-1");
+        await db.SaveChangesAsync();
+        Assert.Equal(["", "NEW-1"], await db.CaseSeals.Where(s => s.CaseId == box.Id).OrderBy(s => s.Id).Select(s => s.Number).ToListAsync());
+    }
 }

@@ -6,9 +6,11 @@ import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import type { InventoryItem } from '../../api/types';
 import { getErrorMessage } from '../../api/errors';
 import { useAuth } from '../../auth/AuthContext';
+import { SealHistory } from '../cases/SealHistory';
+import { useCaseOptions } from '../cases/caseOptions.api';
 import { useItemDrs, useItemHistory, useItemIssues, useItemMaintenance, useItemNoteChange, useItemNotes, useItemPlaces } from './equipment.api';
 
-type Part = 'history' | 'places' | 'drs' | 'maintenance' | 'issues' | 'notes';
+type Part = 'history' | 'places' | 'drs' | 'maintenance' | 'issues' | 'notes' | 'seals';
 
 const muted = { color: 'var(--colorNeutralForeground3)' } as const;
 // The API sends UTC times without a zone, which the browser would otherwise take for local time.
@@ -46,6 +48,7 @@ function MarkFixed({ busy, onFixed }: { busy: boolean; onFixed: (done: string) =
 export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onClose: () => void }) {
   const drId = item.disasterResponseId;
   const { canEditEquipment } = useAuth();
+  const { useSeals } = useCaseOptions();
   const [part, setPart] = useState<Part>('history');
   const history = useItemHistory(drId, item.id);
   const places = useItemPlaces(drId, item.id, part === 'places');
@@ -80,6 +83,7 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
               <Tab value="maintenance">Maintenance</Tab>
               <Tab value="issues">Issues and returns</Tab>
               <Tab value="notes">Notes</Tab>
+              {item.isCase && useSeals && canEditEquipment && <Tab value="seals">Seals</Tab>}
             </TabList>
             {part === 'history' && (
               <Entries loading={history.isLoading} failed={history.isError} empty="Nothing is recorded yet."
@@ -92,6 +96,7 @@ export function ItemHistoryDialog({ item, onClose }: { item: InventoryItem; onCl
                   </div>
                 ))} />
             )}
+            {part === 'seals' && <SealHistory drId={drId} caseId={item.id} />}
             {part === 'places' && (
               <Entries loading={places.isLoading} failed={places.isError} empty="It has not been at a location."
                 rows={places.data?.map((p, i) => (

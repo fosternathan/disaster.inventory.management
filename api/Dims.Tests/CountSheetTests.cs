@@ -86,7 +86,7 @@ public class CountSheetTests
         var text = System.Text.Encoding.Latin1.GetString(file.FileContents);
 
         Assert.Contains(false, cases);
-        Assert.Equal(cases.Count(s => s), text.Split("(Yes) Tj").Length - 1);
+        Assert.Equal(cases.Count(s => s), text.Split("(Yes").Length - 1);
         Assert.Equal(cases.Count(s => !s), text.Split("(No) Tj").Length - 1);
     }
 

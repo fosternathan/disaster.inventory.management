@@ -278,6 +278,13 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 269 | What goes in a case is chosen by item type, several types in turn, or every one of a type | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
 | 270 | The Inventory list shows cases in heavier type, with one color when sealed and another when not (sample: `E547-C01`, `BOX-0001`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
 | 271 | Items and cases with a maintenance issue have their own color, also when the case is sealed, and the Condition column says it in words (sample: `RTV-0001`, `AIHS-C01`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 272 | A case is sealed again with a new seal and its number; confirming an unbroken seal keeps it (sample: `E547-C01`) | `CaseSealTests`, `CaseDialog.test.tsx`, `wizards.test.tsx`, `e2e/seals.spec.ts` |
+| 273 | Every seal a case has had is kept, with who and when, however it was opened; cases sealed before start with an unknown one | `CaseSealTests`, `CaseDialog.test.tsx`, `SqlServerTests`, `e2e/seals.spec.ts` |
+| 274 | The seals of a case on another DR are not shown | `CaseSealTests`, `e2e/seals.spec.ts` |
+| 275 | The packing list has the number of the seal the case left with | `CaseSealTests`, `e2e/seals.spec.ts` |
+| 276 | With seals turned off nothing mentions them, packing does not seal, and what was recorded is kept | `CaseSealTests`, `CaseDialog.test.tsx`, `equipmentPages.test.tsx`, `CaseOptionsCard.test.tsx`, `e2e/seals.spec.ts` |
+| 277 | An Admin chooses the row colors and the font of cases, for everyone; nobody else can | `CaseSealTests`, `CaseOptionsCard.test.tsx`, `equipmentPages.test.tsx`, `e2e/seals.spec.ts` |
+| 278 | Two colors cannot be the same, and text can be read on each of them in every theme | `CaseSealTests`, `CaseOptionsCard.test.tsx` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |
 | 102 | No named person or no address: email is disabled and refused; the document is not reachable from another DR; a mail failure keeps the issue | `IssueControllerTests`, `IssueReturnPage.test.tsx` |

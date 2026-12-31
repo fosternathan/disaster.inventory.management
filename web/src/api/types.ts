@@ -338,6 +338,8 @@ export interface InventoryItem {
   maintenanceNote?: string;
   /** A case only: its seal has not been broken. */
   isSealed?: boolean;
+  /** The number on that seal; empty when nobody recorded it. */
+  sealNumber?: string;
   /** A case's own size inside, in inches. */
   lengthInches?: number | null;
   widthInches?: number | null;
@@ -528,6 +530,7 @@ export interface CaseDetail {
   locationName: string;
   atLogisticsCenter: boolean;
   isSealed: boolean;
+  sealNumber?: string;
   isBox?: boolean;
   capacity?: number | null;
   spareCases?: number;
@@ -543,6 +546,8 @@ export interface CaseDetail {
 export interface SetCaseContents {
   itemIds: number[];
   sealed: boolean;
+  /** A new seal was put on (empty when it has no number). Left out, a seal that was not broken stays. */
+  sealNumber?: string;
   unfoundAreMissing?: boolean;
   maintenance?: Record<number, string>;
   /** Opening: take the listed items out of the case. */

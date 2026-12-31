@@ -21,7 +21,7 @@ All entities are audited (created/modified by and when; field-level audit log) a
 - **Scope**: `DisasterResponse` (number like `466-22`, status, dates, addresses) and `DisasterResponseUser` (who a `DrUser` may reach). `IDrAccessScope` limits every DR-owned query; an unassigned DR returns 404.
 - **Catalog** (global): `ItemGroup`, `Container`, `ItemType` (case or single item, prefix, name required for issue), `ItemTypeValidCase` (which case types hold which item types).
 - **Places and parties**: `Location` (belongs to a DR, or national when `DisasterResponseId` is null, as the Logistics Fulfillment Center; parent location; open/closed dates), `Vendor` (internal when `DisasterResponseId` is null, external to one DR otherwise; `LocationId` is the place equipment sent to it is recorded against), `Staff`.
-- **Equipment**: `InventoryItem` belongs to one DR, has a unique `ItemNumber` per DR, an optional `ParentCaseId`, a maintenance note (`ItemNote` keeps each problem, who fixed it and what was done), a sealed flag and its own dimensions (cases; copied from the item type when created), a `Status` (InStock, Issued, InTransit, ReturnedToVendor, Missing) and a `LocationId` that is set only while in stock.
+- **Equipment**: `InventoryItem` belongs to one DR, has a unique `ItemNumber` per DR, an optional `ParentCaseId`, a maintenance note (`ItemNote` keeps each problem, who fixed it and what was done), a sealed flag and the number of its seal (`CaseSeal` keeps every seal, written as items are saved) and its own dimensions (cases; copied from the item type when created), a `Status` (InStock, Issued, InTransit, ReturnedToVendor, Missing) and a `LocationId` that is set only while in stock.
 - **Movement**: `Shipment` (from/to location) has `ShipmentCase` rows (**each with its own tracking number and carrier**) which have `ShipmentCaseItem` rows (received or not). `IssueRecord`, `VendorReturn`, `CountSession` and `CountLine` record the rest.
 - **Operations**: `Hotel` (with `LodgingHotelId` when it was picked from Disaster Lodging Management, unique per DR), `Vehicle`, `SitRep`.
 
@@ -61,6 +61,7 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 | `api/roles`, `api/me/screens` | View, Add, Edit and Delete by screen; screens off the user's menu |
 | `api/settings/lodging`, `.../test`, `.../hotels/lodging` | Reading hotels by DR from Disaster Lodging Management (server to server, shared key) |
 | `api/branding`, `api/branding/customization` | Logo, names, words and color |
+| `api/case-options` | Whether cases have seals, and the colors and font of cases |
 | `.../roster`, `.../hotels`, `.../vehicles`, `.../sitreps`, `.../reports` | Staffing screens and reports (not DR users or Logistics) |
 | `.../shipments` | List, get, `by-tracking`, create (send cases or expected cases), `warehouse-cases` (center staff), `ship-date`, `cases/{id}/tracking`, `ship`, `cases/{id}/receive`, `packing-list`, cancel; `.../cases`: list, get, new box, `lookup`, `candidates`, `contents`; `item-types/{id}/cases` and `/size` (Admin); `accessories` |
 

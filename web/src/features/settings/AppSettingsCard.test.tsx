@@ -8,6 +8,7 @@ vi.mock('./settings.api', () => ({
   useUpdateAppSetting: () => ({ mutate: vi.fn(), reset: vi.fn() }),
 }));
 vi.mock('./branding.api', () => ({ useBranding: () => ({ data: { logoDataUrl: null, appName: 'County Gear', color: '#0f766e' } }) }));
+vi.mock('../cases/caseOptions.api', () => ({ useSavedCaseOptions: () => ({ data: { useSeals: false, caseWeight: 'Bold', caseItalic: true } }) }));
 vi.mock('../stock-tiles/stockTiles.api', () => ({
   useItemGroupTiles: () => ({ data: [{ id: 1, showOnDashboard: true, showOnSitrep: true }, { id: 2, showOnDashboard: true, showOnSitrep: false }] }),
 }));
@@ -20,6 +21,7 @@ const show = () => render(
       <Routes>
         <Route path="settings" element={<AppSettingsCard />} />
         <Route path="settings/tiles" element={<p>Tiles page</p>} />
+        <Route path="settings/cases" element={<p>Cases page</p>} />
         <Route path="settings/logo" element={<p>Logo page</p>} />
         <Route path="settings/names" element={<p>Names page</p>} />
       </Routes>
@@ -31,7 +33,7 @@ const show = () => render(
 describe('Settings grid', () => {
   afterEach(cleanup);
 
-  it.each([['Dashboard and SitRep tiles', '2 on the dashboard, 1 on the SitRep', 'Tiles page'], ['Header logo', 'The default logo', 'Logo page'], ['Names and color', 'County Gear, #0f766e', 'Names page']])('has a line for %s that opens its page', (name, value, page) => {
+  it.each([['Dashboard and SitRep tiles', '2 on the dashboard, 1 on the SitRep', 'Tiles page'], ['Header logo', 'The default logo', 'Logo page'], ['Cases and seals', 'Seals are not used, cases in bold italic type', 'Cases page'], ['Names and color', 'County Gear, #0f766e', 'Names page']])('has a line for %s that opens its page', (name, value, page) => {
     show();
     expect(screen.getByRole('row', { name: new RegExp(name) })).toHaveTextContent(value);
     fireEvent.click(screen.getByRole('button', { name: `Open ${name}` }));

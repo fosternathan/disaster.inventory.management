@@ -18,6 +18,18 @@ If the chosen image fails to load, the header shows a neutral icon.
 
 Which kinds of equipment have a tile, and their stock levels and colors, on their own page (`/settings/tiles`), opened from its line in the settings grid: see [Home](home.md#tiles).
 
+## Cases and seals
+
+Its own page (`/settings/cases`), opened from its line in the settings grid. It applies to everyone, on every Disaster Response.
+
+- **Use seals on cases**: see [Seals and their history](shipping-and-receiving.md#seals-and-their-history).
+- **Colors on the Inventory list** for sealed cases, cases that are not sealed, and anything that needs maintenance: one of nine colors, or none. Two cannot be the same. They are names, not codes, because each has a light and a dark shade that text can be read on in both themes. With seals off there is one color for every case.
+- **Font of cases** on that list: regular, semibold or bold, and italic.
+- The page shows how the list will look before it is saved. **Use the built-in colors and font** fills in green, blue, yellow and semibold.
+- API: `GET /api/case-options` (signed in), `PUT /api/case-options` (Admin). Stored as the `CaseOptions` setting; changes are in the audit log.
+
+Tests: `CaseSealTests`, `CaseOptionsCard.test.tsx`, `e2e/seals.spec.ts`. Scenarios 276 to 278.
+
 ## Hotels from Disaster Lodging Management
 
 The card has a switch, the **API address** of Disaster Lodging Management, and **Test connection**, which calls the saved address and says whether Lodging accepted this app. See [Staffing](staffing.md#hotels-from-disaster-lodging-management) for what it adds.

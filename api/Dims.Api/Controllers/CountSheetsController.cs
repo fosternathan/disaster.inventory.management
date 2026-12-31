@@ -50,7 +50,7 @@ public class CountSheetsController(IApplicationDbContext db, ICurrentUserService
         if (location is null) return NotFound();
         var about = location.DrNumber is null ? $"Not on a DR. Location {location.Code}." : $"DR {location.DrNumber} {location.DrName}. Location {location.Code}.";
         var pdf = await CountSheet.CreateAsync(Held().Where(i => i.LocationId == locationId), location.Name, about, currentUser.UserName,
-            showDr: location.DrNumber is null, ct);
+            showDr: location.DrNumber is null, (await Dims.Application.Cases.CaseOptions.ReadAsync(db, ct)).UseSeals, ct);
         return File(pdf, "application/pdf", $"count-sheet-{location.DrNumber ?? "no-dr"}-{location.Code}.pdf");
     }
 }

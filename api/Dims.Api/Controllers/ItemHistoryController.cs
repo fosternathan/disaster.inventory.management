@@ -205,6 +205,7 @@ public class ItemHistoryController(IApplicationDbContext db, IDrAccessScope scop
         nameof(InventoryItem.ParentCaseId) => "In case",
         nameof(InventoryItem.ItemTypeId) => "Type",
         nameof(InventoryItem.IsActive) => "In use",
+        nameof(InventoryItem.IsSealed) => "Sealed",
         _ => Words(field.EndsWith("Id", StringComparison.Ordinal) ? field[..^2] : field.Replace("Utc", "", StringComparison.Ordinal)),
     };
 

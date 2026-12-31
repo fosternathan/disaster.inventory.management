@@ -55,7 +55,7 @@ public class CountsController(IApplicationDbContext db, IDrAccessScope scope, IC
         var dr = await Db.DisasterResponses.AsNoTracking().Where(d => d.Id == drId).Select(d => new { d.DrNumber, d.Name }).FirstAsync(ct);
         var pdf = await CountSheet.CreateAsync(
             Db.InventoryItems.Where(i => i.DisasterResponseId == drId && i.LocationId == locationId && i.Status == ItemStatus.InStock && i.IsActive),
-            location.Name, $"DR {dr.DrNumber} {dr.Name}. Location {location.Code}.", currentUser.UserName, showDr: false, ct);
+            location.Name, $"DR {dr.DrNumber} {dr.Name}. Location {location.Code}.", currentUser.UserName, showDr: false, (await Dims.Application.Cases.CaseOptions.ReadAsync(Db, ct)).UseSeals, ct);
         return File(pdf, "application/pdf", $"count-sheet-{dr.DrNumber}-{location.Code}.pdf");
     }
 

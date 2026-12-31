@@ -96,6 +96,31 @@ public sealed class ApiPipelineTests : IClassFixture<ApiPipelineTests.ApiFactory
         Assert.Equal(HttpStatusCode.Forbidden, (await As(AppRole.FullAccess).GetAsync("/api/settings")).StatusCode);
     }
 
+    [Theory]
+    [InlineData(7, HttpStatusCode.OK)]
+    [InlineData(9, HttpStatusCode.Unauthorized)]
+    public async Task A_sign_in_once_given_30_days_ends_after_8_hours_like_any_other(int hoursOld, HttpStatusCode expected)
+    {
+        var token = EmailSignInService.TokenPrefix + "pipeline-test-30-days-" + hoursOld;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var created = DateTime.UtcNow.AddHours(-hoursOld);
+            db.UserSessions.Add(new UserSession
+            {
+                AppUser = db.AppUsers.First(u => u.Role == AppRole.Viewer),
+                TokenHash = EmailSignInService.HashToken(token),
+                CreatedAtUtc = created,
+                ExpiresAtUtc = created.AddDays(30),
+            });
+            db.SaveChanges();
+        }
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+        Assert.Equal(expected, (await client.GetAsync("/api/me")).StatusCode);
+    }
+
     [Fact]
     public async Task An_admin_passes_the_admin_policy()
     {

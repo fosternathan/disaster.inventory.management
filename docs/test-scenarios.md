@@ -254,8 +254,8 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 245 | Its issue and return history has the accessories and comments | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 246 | Every item in the sample data has every history, agreeing with where it is and what is wrong with it now | `ItemHistoryTests` |
 | 247 | The DR and maintenance histories are refused to a Viewer, to Full Access and to a user of another DR | `ItemHistoryTests`, `equipment.spec.ts` |
-| 248 | Signing in by emailed code with Keep me signed in for 30 days ticked lasts 30 days and survives closing the browser (sample user: `viewer@example.org`) | `EmailSignInTests`, `LoginPage.test.tsx`, `session.test.ts`, `e2e/sign-in.spec.ts` |
-| 249 | Left unticked, the sign-in lasts 8 hours and closing the browser ends it; signing out ends either kind at once | `EmailSignInTests`, `session.test.ts`, `e2e/sign-in.spec.ts` |
+| 248 | Remember my email address fills in the address next time and never signs anyone in; unticking forgets it (sample user: `viewer@example.org`) | `LoginPage.test.tsx`, `e2e/sign-in.spec.ts` |
+| 249 | An emailed-code sign-in lasts 8 hours and closing the browser ends it, including sign-ins once given 30 days | `EmailSignInTests`, `ApiPipelineTests`, `session.test.ts`, `e2e/sign-in.spec.ts` |
 | 256 | Marking a problem fixed asks what was done and keeps it; it may be left blank (sample: the battery of `E547-0004`) | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 112 | The sample data has cases with contents on the center's shelf (`LFC-C01`, `LFC-C02`), ready to send | `ScenarioSeedTests`, `e2e/shipping.spec.ts` |
 | 113 | The header logo, tab icon and installed app icons are the stocked-shelving inventory mark (no sample data needed) | `brandMark.files.test.ts`, `HeaderLogoCard.test.tsx`, `e2e/branding.spec.ts` |

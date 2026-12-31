@@ -172,10 +172,8 @@ public class EmailSignInTests
         Assert.NotNull(db.UserSessions.Single().RevokedAtUtc);
     }
 
-    [Theory]
-    [InlineData(false, 8)]
-    [InlineData(true, 30 * 24)]
-    public async Task Keep_me_signed_in_decides_how_long_the_session_lasts(bool rememberMe, int hours)
+    [Fact]
+    public async Task A_sign_in_lasts_8_hours()
     {
         using var db = await DbWithUser();
         var sender = new CapturingEmailSender();
@@ -183,25 +181,11 @@ public class EmailSignInTests
         await service.RequestCodeAsync("sam@example.org");
 
         var controller = new Dims.Api.Controllers.AuthController(service);
-        var response = await controller.SignInWithCode(new("sam@example.org", sender.LastCode(), rememberMe), CancellationToken.None);
+        var response = await controller.SignInWithCode(new("sam@example.org", sender.LastCode()), CancellationToken.None);
 
         var stored = db.UserSessions.Single();
-        Assert.Equal(TimeSpan.FromHours(hours), stored.ExpiresAtUtc - stored.CreatedAtUtc);
+        Assert.Equal(TimeSpan.FromHours(8), stored.ExpiresAtUtc - stored.CreatedAtUtc);
         Assert.Equal(stored.ExpiresAtUtc, response.Value!.ExpiresAtUtc);
-    }
-
-    [Fact]
-    public async Task Signing_out_ends_a_session_that_was_kept_for_30_days()
-    {
-        using var db = await DbWithUser();
-        var sender = new CapturingEmailSender();
-        var service = Service(db, sender);
-        await service.RequestCodeAsync("sam@example.org");
-        var result = await service.SignInWithCodeAsync("sam@example.org", sender.LastCode(), rememberMe: true);
-
-        await service.SignOutAsync(result!.Token);
-
-        Assert.NotNull(db.UserSessions.Single().RevokedAtUtc);
     }
 
     [Fact]

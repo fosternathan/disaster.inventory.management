@@ -18,7 +18,8 @@ public sealed class SessionAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory loggerFactory,
     UrlEncoder encoder,
-    IApplicationDbContext db)
+    IApplicationDbContext db,
+    IConfiguration configuration)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, loggerFactory, encoder)
 {
     public const string SchemeName = "DimsSession";
@@ -35,8 +36,10 @@ public sealed class SessionAuthenticationHandler(
 
         var hash = EmailSignInService.HashToken(token);
         var now = DateTime.UtcNow;
+        // Age counts as well as the stored expiry: for a short time sign-ins were given 30 days, and those must end like any other.
+        var oldest = now.AddHours(-EmailSignInService.SessionHours(configuration));
         var session = await db.UserSessions.AsNoTracking().Include(s => s.AppUser).ThenInclude(u => u.AddedRole)
-            .FirstOrDefaultAsync(s => s.TokenHash == hash && s.RevokedAtUtc == null && s.ExpiresAtUtc > now, Context.RequestAborted);
+            .FirstOrDefaultAsync(s => s.TokenHash == hash && s.RevokedAtUtc == null && s.ExpiresAtUtc > now && s.CreatedAtUtc > oldest, Context.RequestAborted);
         // A user switched to Microsoft-only loses their email sessions at once, like a deactivated user.
         if (session is null || !session.AppUser.IsActive || !session.AppUser.AllowsEmailSignIn) return AuthenticateResult.Fail("The session is no longer valid.");
 

@@ -163,7 +163,7 @@ describe('InventoryPage', () => {
     expect(within(dialog).getByRole('button', { name: 'Save', hidden: true })).toBeDisabled()
   })
 
-  // Scenario 297 in docs/test-scenarios.md.
+  // Scenario 321 in docs/test-scenarios.md.
   it('starts a new item with the accessories of its type, which can be changed', async () => {
     const user = userEvent.setup()
     wrap(<InventoryPage />)
@@ -191,7 +191,7 @@ describe('InventoryPage', () => {
     expect(mocks.save.mock.calls[0][0].dto).toMatchObject({ itemNumber: 'NEW-1', itemTypeId: 1, accessories: 'Power Supply, Cable Lock' })
   })
 
-  // Scenario 300 in docs/test-scenarios.md.
+  // Scenario 324 in docs/test-scenarios.md.
   it('leaves an existing item its own accessories, and offers the usual ones', async () => {
     const user = userEvent.setup()
     mocks.inventory = [item({ accessories: 'Power Supply' })]

@@ -28,7 +28,7 @@ Each item type can have default accessories: what usually goes with one, such as
 - The catalog has none until an Admin enters them; the test data has made-up ones. At most 500 characters.
 - API: `PUT api/item-types/{id}/accessories` (Admin). `POST .../inventory` without `accessories` takes the type's; an empty text means none.
 
-Scenarios 296 to 301.
+Scenarios 320 to 325.
 
 ## Who can see and change items
 

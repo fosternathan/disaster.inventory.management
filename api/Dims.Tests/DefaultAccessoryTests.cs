@@ -11,7 +11,7 @@ using static Dims.Tests.Results;
 
 namespace Dims.Tests;
 
-/// <summary>The accessories a new item takes from its type, against the sample data (docs/test-scenarios.md, scenarios 296 to 301).</summary>
+/// <summary>The accessories a new item takes from its type, against the sample data (docs/test-scenarios.md, scenarios 320 to 325).</summary>
 public class DefaultAccessoryTests
 {
     private const string LaptopType = "LT-E5470";

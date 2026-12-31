@@ -73,7 +73,7 @@ describe('CaseContentsPage', () => {
     expect(mocks.save).toHaveBeenCalledWith({ id: 5, caseTypeIds: [2] })
   })
 
-  // Scenario 296 in docs/test-scenarios.md.
+  // Scenario 320 in docs/test-scenarios.md.
   it('lists the default accessories of each type and changes them', async () => {
     const user = userEvent.setup()
     wrap(<CaseContentsPage />)

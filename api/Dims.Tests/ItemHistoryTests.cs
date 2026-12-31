@@ -178,6 +178,7 @@ public class ItemHistoryTests
 
         Assert.Equal([SeedScenarios.PastMaintenanceNoted, SeedScenarios.PastMaintenanceTyped], found.Select(m => m.Problem));
         Assert.Equal(["Fixed", "Cleared"], found.Select(m => m.Ended));
+        Assert.Equal([SeedScenarios.PastMaintenanceDone, ""], found.Select(m => m.Done));
         Assert.Equal([SeedScenarios.TornadoDr, SeedScenarios.FloodDr], found.Select(m => m.DrNumber));
         Assert.NotNull(found[0].NoteId);
         Assert.Null(found[1].NoteId);
@@ -199,17 +200,44 @@ public class ItemHistoryTests
         await notes.Add(item.DisasterResponseId, item.Id, new NewItemNoteDto("Fan is loud", true), default);
         Assert.Equal(3, (await Problems()).Count(m => m.Ended == ""));
         // The current issue has a note, so the note is what gets marked fixed.
-        Assert.IsType<ConflictObjectResult>(await notes.CurrentFixed(item.DisasterResponseId, item.Id, default));
+        Assert.IsType<ConflictObjectResult>(await notes.CurrentFixed(item.DisasterResponseId, item.Id, null, default));
 
         item.MaintenanceNote = "Lid is off";
         await db.SaveChangesAsync();
         Assert.Equal("Replaced", (await Problems()).Single(m => m.Problem == "Lid is bent").Ended);
-        Assert.IsType<NoContentResult>(await notes.CurrentFixed(item.DisasterResponseId, item.Id, default));
+        Assert.IsType<NoContentResult>(await notes.CurrentFixed(item.DisasterResponseId, item.Id, new(" Glued the lid "), default));
 
         var after = await Problems();
         Assert.Equal("Fan is loud", item.MaintenanceNote);
-        Assert.NotEqual("", after.Single(m => m.Problem == "Lid is off").Ended);
+        // One entry, dated when it was typed, which keeps what was done.
+        var lid = after.Single(m => m.Problem == "Lid is off");
+        Assert.Equal(("Fixed", "Glued the lid", "admin@example.org"), (lid.Ended, lid.Done, lid.EndedBy));
+        Assert.True(lid.AtUtc < lid.EndedAtUtc);
+        Assert.Equal(after.Single(m => m.Problem == "Lid is bent").EndedAtUtc, lid.AtUtc);
         Assert.Equal(2, after.Count(m => m.Ended == ""));
+    }
+
+    [Fact]
+    public async Task Scenario_256_what_was_done_is_kept_with_the_note_and_may_be_left_out()
+    {
+        var db = await SeededAsync();
+        var item = await db.InventoryItems.FirstAsync(i => i.ItemNumber == SeedScenarios.LaptopAssetOnly);
+        var current = new TestCurrentUser(AppRole.Admin, "admin@example.org");
+        var notes = new ItemNotesController(db, new DrAccessScope(db, current), current);
+        var dr = item.DisasterResponseId;
+        await notes.Add(dr, item.Id, new NewItemNoteDto("Key missing", true), default);
+        await notes.Add(dr, item.Id, new NewItemNoteDto("Fan is loud", true), default);
+        var ids = await db.ItemNotes.Where(n => n.ItemId == item.Id).OrderBy(n => n.Id).Select(n => n.Id).ToListAsync();
+
+        Assert.IsType<BadRequestObjectResult>(await notes.Fixed(dr, item.Id, ids[^2], new(new string('x', 501)), default));
+        Assert.Null((await db.ItemNotes.FindAsync(ids[^2]))!.ResolvedAtUtc);
+        await notes.Fixed(dr, item.Id, ids[^2], new(" Replaced the key "), default);
+        await notes.Fixed(dr, item.Id, ids[^1], null, default);
+
+        var found = ValueOf(await As(db, AppRole.Admin, "admin@example.org").Maintenance(dr, item.Id, default));
+        Assert.Equal("Replaced the key", found.Single(m => m.Problem == "Key missing").Done);
+        Assert.Equal("", found.Single(m => m.Problem == "Fan is loud").Done);
+        Assert.Contains(ValueOf(await notes.Get(dr, item.Id, default)), n => n.Resolution == "Replaced the key");
     }
 
     [Fact]

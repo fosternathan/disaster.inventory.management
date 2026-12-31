@@ -39,6 +39,8 @@ public class ItemNote : AuditableEntity
     public bool IsMaintenance { get; set; }
     public DateTime? ResolvedAtUtc { get; set; }
     public string ResolvedBy { get; set; } = string.Empty;
+    /// <summary>What was done to fix it; empty when nobody said.</summary>
+    public string Resolution { get; set; } = string.Empty;
 }
 
 /// <summary>Something that happened on a Disaster Response that its people should know about, shown in the app.</summary>

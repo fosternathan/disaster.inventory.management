@@ -32,7 +32,7 @@ Loading the sample data resets the tile settings: laptops have two levels (200 a
 
 ## An item with a past
 
-`E547-0004`, a laptop on the tornado DR, was on the flood DR first (a loose hinge was typed while packing, then cleared), went back to the Logistics Fulfillment Center, and came to the tornado DR, where it was issued, returned and had its battery problem fixed. `SeedPastAsync` writes that past into the audit log, which its histories are read from.
+`E547-0004`, a laptop on the tornado DR, was on the flood DR first (a loose hinge was typed while packing, then cleared), went back to the Logistics Fulfillment Center, and came to the tornado DR, where it was issued, returned and had its battery replaced (the note says so). `SeedPastAsync` writes that past into the audit log, which its histories are read from.
 
 ## Ready to return
 

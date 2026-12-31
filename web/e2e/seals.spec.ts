@@ -94,7 +94,7 @@ for (const width of [375, 768, 1280]) {
     await expect(row).not.toContainText('Sealed');
     await page.getByLabel('Scan a case to open').fill('E547-C01');
     await page.getByLabel('Scan a case to open').press('Enter');
-    await expect(page.getByRole('dialog').getByText('Dell E5470 Laptop - 6PK')).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('list', { name: 'Items in E547-C01' })).toBeVisible();
     await expect(page.getByRole('dialog').getByText(/Seal/)).toHaveCount(0);
   });
 }

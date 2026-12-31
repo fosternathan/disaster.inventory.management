@@ -302,8 +302,10 @@ public static class ScenarioSeeder
         };
         db.ItemNotes.Add(noted);
         await db.SaveChangesAsync(ct);
-        // Saving stamps a new note with the time it was saved.
+        // Saving stamps a new note with the time it was saved, and a new seal with that and whoever saved it.
         noted.CreatedAtUtc = now.AddDays(-3);
+        foreach (var seal in await db.CaseSeals.Where(s => s.BrokenAtUtc == null).ToListAsync(ct))
+            (seal.SealedAtUtc, seal.SealedBy) = (now.AddDays(-12), "logistics@example.org");
         await db.SaveChangesAsync(ct);
     }
 

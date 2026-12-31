@@ -77,6 +77,7 @@ public class CaseSealTests
         var seeded = await SealsAsync(db, tornado, box.Id);
         Assert.Equal([CaseSealNumber, EarlierCaseSealNumber], seeded.Select(s => s.Number));
         Assert.Equal([true, false], seeded.Select(s => s.BrokenAtUtc is null));
+        Assert.All(seeded, s => Assert.Equal("logistics@example.org", s.SealedBy));
 
         // Replaced without opening it, even by one with the same number (or none) recorded.
         await SealAsync(db, tornado, box.Id, "B-2");

@@ -1,7 +1,7 @@
 /**
  * Where the emailed-code sign-in keeps its session token. By default it is per browser tab (sessionStorage) and is forgotten when
- * the tab closes. With "Remember me" it is kept in localStorage, so it survives closing the browser. The server ends a session
- * after its lifetime (8 hours) or on sign-out, whichever comes first.
+ * the tab closes. With "Keep me signed in for 30 days" it is kept in localStorage, so it survives closing the browser. The server
+ * ends a session after its lifetime (8 hours, or 30 days when kept) or on sign-out, whichever comes first.
  */
 const SESSION_KEY = 'dims.session';
 

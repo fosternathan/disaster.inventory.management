@@ -263,6 +263,21 @@ Tests are in `EquipmentControllerTests` (API), `equipmentPages.test.tsx` (screen
 | 254 | Existing vendors and outside places become one list; equipment, returns and shipments keep what they point at | `SqlServerTests` |
 | 255 | The menu has one Vendors entry for every role, and an old Outside Places link opens it | `AppRoutes.test.tsx`, `vendors.spec.ts` |
 | 256 | Marking a problem fixed asks what was done and keeps it; it may be left blank (sample: the battery of `E547-0004`) | `ItemHistoryTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 257 | A new case takes its type's dimensions and can be given its own; so do a new box and an expected case | `CaseDimensionTests`, `equipmentPages.test.tsx`, `e2e/cases.spec.ts` |
+| 258 | Changing one case's dimensions leaves its type and other cases alone; blank goes back to the type's; a new type brings its own (sample: `VZN-C01`) | `CaseDimensionTests`, `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 259 | Dimensions are all three, over 0 and at most 500 inches | `CaseDimensionTests`, `CaseDialog.test.tsx` |
+| 260 | A DR user cannot change the dimensions of another DR's case or of national equipment (sample: `RTV-C01`) | `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 261 | Every case has dimensions, existing ones filled in from their type (sample: `BOX-0001` has its own) | `CaseDimensionTests`, `SqlServerTests` |
+| 262 | What fits goes by the case's own dimensions | `CaseDimensionTests` |
+| 263 | A case is defined, filled, sealed and shipped, with its dimensions on the packing list; an empty case is not sealed | `CaseDimensionTests`, `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 264 | Packing or unpacking breaks the seal, also from the item form and of the case something came from | `CaseDimensionTests` |
+| 265 | A case shows the items and the cases in it separately (sample: `BOX-0001`) | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 266 | Several items are found, ticked and added to a case at once | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 267 | Items are dragged onto a case, one or everything ticked | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 268 | Case Contents lists items and cases on their own tabs | `caseContents.test.tsx`, `e2e/shipping.spec.ts` |
+| 269 | What goes in a case is chosen by item type, several types in turn, or every one of a type | `CaseDialog.test.tsx`, `e2e/cases.spec.ts` |
+| 270 | The Inventory list shows cases in heavier type, with one color when sealed and another when not (sample: `E547-C01`, `BOX-0001`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 271 | Items and cases with a maintenance issue have their own color, also when the case is sealed, and the Condition column says it in words (sample: `RTV-0001`, `AIHS-C01`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
 | 280 | A SitRep is written in parts (what happened, planned, problems, staff notes, staffing needs, inventory needs) and read back in order without the empty ones | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |
 | 281 | Its staff summary counts who is on the DR and lists who came, went, is coming and is leaving, from their dates | `SitRepReportTests`, `SqlServerTests`, `staffing.spec.ts` |
 | 282 | A filed report keeps its staff and equipment when people and equipment move or its text is edited, until asked to replace them | `SitRepReportTests`, `staffing.test.tsx`, `staffing.spec.ts` |

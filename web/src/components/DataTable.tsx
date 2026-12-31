@@ -54,6 +54,8 @@ interface DataTableProps<TData extends RowData> {
   onColumnFiltersActive?: (active: boolean) => void;
   /** Changing this value clears every column filter (the screen's Reset button bumps it). */
   resetFiltersKey?: number;
+  /** An extra class for a row, such as a background that says something about it. */
+  rowClassName?: (row: TData) => string | undefined;
   /** Adds a tick box to each row, and one in the header for every row the column filters leave showing. Not exported. */
   selection?: {
     isSelected: (rowId: string) => boolean;
@@ -132,7 +134,7 @@ const useStyles = makeStyles({
   },
 });
 
-export function DataTable<TData extends RowData>({ columns, data, getRowId, initialSorting, exportFileName, reverseColumns = false, fitToColumnSizes = false, columnOrder: requestedColumnOrder, onRowReorder, gridId, updatedAt, isRefreshing, onColumnFiltersActive, resetFiltersKey, selection, getSubRows }: DataTableProps<TData>) {
+export function DataTable<TData extends RowData>({ columns, data, getRowId, initialSorting, exportFileName, reverseColumns = false, fitToColumnSizes = false, columnOrder: requestedColumnOrder, onRowReorder, gridId, updatedAt, isRefreshing, onColumnFiltersActive, resetFiltersKey, selection, getSubRows, rowClassName }: DataTableProps<TData>) {
   const styles = useStyles();
   const fit = useHeightThatFits();
   const [dragRowId, setDragRowId] = useState<string | null>(null);
@@ -294,7 +296,7 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, init
           {table.getRowModel().rows.map((row) => (
             <TableRow
               key={row.id}
-              className={mergeClasses(styles.row, onRowReorder && dropRowId === row.id && dragRowId !== row.id ? styles.dropTarget : undefined)}
+              className={mergeClasses(styles.row, rowClassName?.(row.original), onRowReorder && dropRowId === row.id && dragRowId !== row.id ? styles.dropTarget : undefined)}
               {...(onRowReorder
                 ? {
                     draggable: true,

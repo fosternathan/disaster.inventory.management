@@ -722,6 +722,10 @@ namespace Dims.Infrastructure.Migrations
                     b.Property<int>("DisasterResponseId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("HeightInches")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -735,6 +739,10 @@ namespace Dims.Infrastructure.Migrations
 
                     b.Property<int>("ItemTypeId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("LengthInches")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
 
                     b.Property<int?>("LocationId")
                         .HasColumnType("int");
@@ -795,6 +803,10 @@ namespace Dims.Infrastructure.Migrations
 
                     b.Property<int?>("VendorId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("WidthInches")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
 
                     b.HasKey("Id");
 

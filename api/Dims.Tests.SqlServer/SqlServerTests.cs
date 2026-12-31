@@ -49,6 +49,22 @@ public class SqlServerTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task Scenario_281_the_SitRep_figures_are_read_and_saved_on_the_server()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await DatabaseSeeder.SeedAsync(db);
+        var admin = new TestCurrentUser(AppRole.Admin);
+        var tornado = await db.DisasterResponses.Where(d => d.DrNumber == SeedScenarios.TornadoDr).Select(d => d.Id).SingleAsync();
+        var sitreps = new SitRepsController(db, new Dims.Infrastructure.Services.DrAccessScope(db, admin), admin);
+        var today = (await sitreps.GetAll(tornado, default)).Value![0];
+
+        Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await sitreps.Update(tornado, today.Id, today with { RefreshFigures = true }, default));
+
+        var staff = (await sitreps.Get(tornado, today.Id, default)).Value!.Sections.Single(s => s.Title == "Staff").Lines;
+        Assert.Contains(staff, l => l.StartsWith("- Morgan Lee, Supervisor, Mass Care"));
+    }
+
+    [Fact]
     public async Task A_row_version_is_generated_and_changes_on_every_save()
     {
         await using var db = await sql.CreateDatabaseAsync();

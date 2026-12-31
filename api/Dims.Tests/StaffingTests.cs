@@ -1,4 +1,5 @@
 using Dims.Api.Controllers;
+using Dims.Application.Dtos;
 using Dims.Domain.Enums;
 using Dims.Infrastructure.Persistence;
 using Dims.Infrastructure.Services;

@@ -1,13 +1,12 @@
 import { Spinner } from '@fluentui/react-components';
 import { useQuery } from '@tanstack/react-query';
-import { BuildingRegular, DocumentTextRegular, PeopleRegular, SendRegular, VehicleCarRegular } from '@fluentui/react-icons';
+import { BuildingRegular, PeopleRegular, VehicleCarRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Gap } from '../../api/types';
 import { gapChoices } from '../issue/gap';
 import { apiClient } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
-import { SitRepTiles } from '../stock-tiles/SitRepTiles';
 import { RecordPage, type Row } from './RecordPage';
 
 interface Named { code: string; name: string }
@@ -141,29 +140,6 @@ export function VehiclesPage() {
         { key: 'rentalLocation', label: 'Rented from', max: 100 },
       ]}
       columns={[column('make', 'Make'), column('model', 'Model'), column('plateNumber', 'Plate'), column('plateState', 'State'), column('keyNumber', 'Key'), yesNo('hasGasCard', 'Gas card'), yesNo('isRedCross', 'Organization'), column('rentalLocation', 'Rented from'), column('drivers', 'Assigned to')]}
-    />
-  );
-}
-
-export function SitRepsPage() {
-  return (
-    <RecordPage
-      above={(drId) => <SitRepTiles drId={drId} />}
-      title="SitReps" noun="report" path="sitreps" icon={<DocumentTextRegular />} canDelete
-      name={(r) => `report of ${r.reportDate}`}
-      blank={() => ({ reportDate: today(), summary: '' })}
-      rowAction={{
-        label: 'Send', icon: <SendRegular />,
-        run: async (drId, r) => {
-          const { to } = (await apiClient.post<{ to: string[] }>(`/disaster-responses/${drId}/sitreps/${r.id}/email`)).data;
-          return `Sent the ${String(r.reportDate)} report to ${to.join(', ')}.`;
-        },
-      }}
-      fields={[
-        { key: 'reportDate', label: 'Date', type: 'date', required: true },
-        { key: 'summary', label: 'Report', type: 'long', required: true, max: 4000 },
-      ]}
-      columns={[column('reportDate', 'Date'), { ...column('summary', 'Report'), size: 520 }, column('createdBy', 'Written by')]}
     />
   );
 }

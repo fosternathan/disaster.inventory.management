@@ -23,7 +23,7 @@ All entities are audited (created/modified by and when; field-level audit log) a
 - **Places and parties**: `Location` (belongs to a DR, or national when `DisasterResponseId` is null, as the Logistics Fulfillment Center; parent location; open/closed dates), `Vendor` (internal when `DisasterResponseId` is null, external to one DR otherwise; `LocationId` is the place equipment sent to it is recorded against), `Staff`.
 - **Equipment**: `InventoryItem` belongs to one DR, has a unique `ItemNumber` per DR, an optional `ParentCaseId`, a maintenance note (`ItemNote` keeps each problem, who fixed it and what was done), a sealed flag and its own dimensions (cases; copied from the item type when created), a `Status` (InStock, Issued, InTransit, ReturnedToVendor, Missing) and a `LocationId` that is set only while in stock.
 - **Movement**: `Shipment` (from/to location) has `ShipmentCase` rows (**each with its own tracking number and carrier**) which have `ShipmentCaseItem` rows (received or not). `IssueRecord`, `VendorReturn`, `CountSession` and `CountLine` record the rest.
-- **Operations**: `Hotel` (with `LodgingHotelId` when it was picked from Disaster Lodging Management, unique per DR), `Vehicle`, `SitRep`.
+- **Operations**: `Hotel` (with `LodgingHotelId` when it was picked from Disaster Lodging Management, unique per DR), `Vehicle`, `SitRep` (its text in parts, and `FiguresJson`: the staff and equipment when it was filed, kept out of the audit log).
 
 Foreign keys are Restrict except Shipment to cases to case items, count session to lines and item type to valid cases, so a DR with records cannot be deleted.
 
@@ -50,7 +50,7 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 | `.../shipper-import` | `preview`, `mappings` |
 | `api/overview` | The home dashboard across DRs and warehouses |
 | `.../shipments/{id}/shipper-file`, `.../shipments/other-dr-destinations` | Export a shipper file; places on other DRs a case can be sent to |
-| `.../sitreps/{id}/email` | Send a situation report to the DR's addresses |
+| `.../sitreps/{id}/email`, `/pdf`, `.../sitreps/figures` | Send a situation report to the DR's addresses; print it; the staff and equipment it would be filed with now |
 | `.../counts/{id}/review` | What finishing a count will change |
 | `.../counts/sheet`, `api/count-sheets`, `api/count-sheets/places` | A count sheet PDF for a DR's location; for any location (Admin, Full Access, Logistics Fulfillment) |
 | `api/item-groups`, `.../{id}/tile`, `.../sitreps/tiles` | Tile settings (Admin, `ItemGroupStockLevels`); a DR's SitRep tiles |

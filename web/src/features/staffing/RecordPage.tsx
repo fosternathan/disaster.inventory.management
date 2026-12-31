@@ -1,6 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option, Spinner, Textarea } from '@fluentui/react-components';
-import { AddRegular, DeleteRegular, EditRegular } from '@fluentui/react-icons';
+import { AddRegular, DeleteRegular, EditRegular, OpenRegular } from '@fluentui/react-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { apiClient } from '../../api/client';
@@ -19,6 +19,8 @@ export interface FieldSpec {
   type?: 'text' | 'date' | 'check' | 'long' | 'choice';
   required?: boolean;
   max?: number;
+  /** The height of a long text. */
+  rows?: number;
   /** A list, or one worked out from the rest of the form (cascading choices). */
   choices?: Choice[] | ((form: Record<string, unknown>) => Choice[]);
   /** Fields emptied when this one changes, because their choices depend on it. */
@@ -53,6 +55,10 @@ export interface RecordPageProps {
   locked?: string;
   /** Something that can be done with a saved row, offered in the grid and in its dialog. Answers what to tell the user. */
   rowAction?: { label: string; icon: ReactElement; run: (drId: number, row: Row) => Promise<string> };
+  /** A dialog to read one row in, opened from the grid by anyone who sees the page. onEdit is missing for someone who cannot edit. */
+  view?: (props: { drId: number; row: Row; onClose: () => void; onEdit?: () => void }) => ReactNode;
+  /** Shown under the fields of the form. row is null for a new one. */
+  belowFields?: (props: { drId: number; row: Row | null; form: Record<string, unknown>; set: (key: string, value: unknown) => void }) => ReactNode;
 }
 
 /** Runs a page's row action and shows how it went. */
@@ -78,7 +84,8 @@ function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | 
   });
   const ready = props.fields.every((f) => !f.required || String(form[f.key] ?? '').trim() !== '');
   return (
-    <Dialog open onOpenChange={(_, d) => !d.open && onClose()}>
+    // A stray click outside must not throw away a long text.
+    <Dialog open modalType={props.fields.some((f) => f.type === 'long') ? 'alert' : 'modal'} onOpenChange={(_, d) => !d.open && onClose()}>
       <DialogSurface style={{ width: 'min(820px, 95vw)', maxWidth: 'min(820px, 95vw)' }}>
         <DialogBody>
           <ThemedDialogTitle>{row ? `Edit ${props.name(row)}` : `New ${props.noun}`}</ThemedDialogTitle>
@@ -100,13 +107,14 @@ function RecordDialog({ drId, row, props, onClose }: { drId: number; row: Row | 
                       {choices.map((c) => <Option key={c.value} value={c.value} text={c.label}>{c.label}</Option>)}
                     </Dropdown>
                   ) : f.type === 'long' ? (
-                    <Textarea value={text} rows={6} maxLength={f.max} resize="vertical" onChange={(_, d) => set(f.key, d.value)} />
+                    <Textarea value={text} rows={f.rows ?? 6} maxLength={f.max} resize="vertical" onChange={(_, d) => set(f.key, d.value)} />
                   ) : (
                     <Input type={f.type === 'date' ? 'date' : 'text'} value={text} maxLength={f.max} onChange={(_, d) => set(f.key, f.type === 'date' ? d.value || null : d.value)} />
                   )}
                 </Field>
               );
             })}
+            {props.belowFields && <div className="full">{props.belowFields({ drId, row, form, set })}</div>}
           </DialogContent>
           <DialogActions>
             {/* What is sent is what is saved, so it waits until there is nothing unsaved. */}
@@ -128,19 +136,21 @@ function Records({ drId, props }: { drId: number; props: RecordPageProps }) {
   const client = useQueryClient();
   const rows = useQuery({ queryKey: ['staffing', drId, props.path], queryFn: async () => (await apiClient.get<Row[]>(`/disaster-responses/${drId}/${props.path}`)).data });
   const [editing, setEditing] = useState<{ row: Row | null } | null>(null);
+  const [viewing, setViewing] = useState<Row | null>(null);
   const remove = useMutation({
     mutationFn: async (id: number) => { await apiClient.delete(`/disaster-responses/${drId}/${props.path}/${id}`); },
     onSuccess: () => client.invalidateQueries({ queryKey: ['staffing', drId] }),
   });
   const act = useRowAction(drId, props.rowAction);
   const columns: ColumnDef<Row>[] = [
-    ...(canEditEquipment ? [{
-      id: 'actions', size: 56 + (props.canDelete ? 40 : 0) + (props.rowAction ? 40 : 0), header: '', enableSorting: false, enableColumnFilter: false,
+    ...(canEditEquipment || props.view ? [{
+      id: 'actions', size: 56 + (!canEditEquipment ? 0 : (props.canDelete ? 40 : 0) + (props.rowAction ? 40 : 0) + (props.view ? 40 : 0)), header: '', enableSorting: false, enableColumnFilter: false,
       cell: ({ row }) => (
         <span style={{ display: 'inline-flex' }}>
-          {props.rowAction && <Button appearance="subtle" aria-label={`${props.rowAction.label} ${props.name(row.original)}`} icon={props.rowAction.icon} disabled={act.isPending} onClick={() => act.mutate(row.original)} />}
-          {!props.locked && <Button appearance="subtle" aria-label={`Edit ${props.name(row.original)}`} icon={<EditRegular />} onClick={() => setEditing({ row: row.original })} />}
-          {props.canDelete && <Button appearance="subtle" aria-label={`Delete ${props.name(row.original)}`} icon={<DeleteRegular />}
+          {props.view && <Button appearance="subtle" aria-label={`Open ${props.name(row.original)}`} icon={<OpenRegular />} onClick={() => setViewing(row.original)} />}
+          {canEditEquipment && props.rowAction && <Button appearance="subtle" aria-label={`${props.rowAction.label} ${props.name(row.original)}`} icon={props.rowAction.icon} disabled={act.isPending} onClick={() => act.mutate(row.original)} />}
+          {canEditEquipment && !props.locked && <Button appearance="subtle" aria-label={`Edit ${props.name(row.original)}`} icon={<EditRegular />} onClick={() => setEditing({ row: row.original })} />}
+          {canEditEquipment && props.canDelete && <Button appearance="subtle" aria-label={`Delete ${props.name(row.original)}`} icon={<DeleteRegular />}
             onClick={() => { if (window.confirm(`Delete ${props.name(row.original)}?`)) remove.mutate(row.original.id); }} />}
         </span>
       ),
@@ -160,6 +170,10 @@ function Records({ drId, props }: { drId: number; props: RecordPageProps }) {
         <DataTable updatedAt={rows.dataUpdatedAt} isRefreshing={rows.isFetching} data={rows.data} columns={columns} getRowId={(r) => String(r.id)}
           initialSorting={[]} gridId={props.path} fitToColumnSizes exportFileName={`${props.path}.csv`} />
       )}
+      {viewing && props.view?.({
+        drId, row: viewing, onClose: () => setViewing(null),
+        onEdit: canEditEquipment && !props.locked ? () => { setEditing({ row: viewing }); setViewing(null); } : undefined,
+      })}
       {editing && <RecordDialog drId={drId} row={editing.row} props={props} onClose={() => setEditing(null)} />}
     </>
   );

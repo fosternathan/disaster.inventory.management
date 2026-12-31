@@ -29,7 +29,6 @@ public interface IApplicationDbContext
     DbSet<ItemTypeValidCase> ItemTypeValidCases { get; }
     DbSet<Location> Locations { get; }
     DbSet<Vendor> Vendors { get; }
-    DbSet<DrVendor> DrVendors { get; }
     DbSet<Staff> Staff { get; }
     DbSet<InventoryItem> InventoryItems { get; }
     DbSet<Shipment> Shipments { get; }

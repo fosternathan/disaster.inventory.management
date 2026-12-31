@@ -298,7 +298,6 @@ const NAV_ITEMS: { section: string; items: NavItem[] }[] = [
       { to: '/inventory', label: 'Inventory', icon: <BoxMultipleRegular /> },
       { to: '/shipping-receiving', label: 'Shipping and Receiving', icon: <VehicleTruckFilled style={{ color: tokens.colorPaletteRedForeground1 }} /> },
       { to: '/issue-return', label: 'Issue and Return', icon: <ArrowSwapRegular /> },
-      { to: '/vendor-returns', label: 'Outside Places', icon: <BuildingRegular /> },
       { to: '/counts', label: 'Counts', icon: <NumberSymbolRegular /> },
       { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular />, centerOnly: true },
     ],
@@ -349,10 +348,10 @@ const DR_USER_NAV: { section: string; items: NavItem[] }[] = [
   },
 ];
 
-/** Logistics Fulfillment staff also return equipment to vendors; a DR user does not. */
+/** Logistics Fulfillment staff also look for missing stock; a DR user does not. */
 const scopedNav = (role: Role): { section: string; items: NavItem[] }[] => (role !== 'Logistics' ? DR_USER_NAV : DR_USER_NAV.map((g) => ({
   ...g,
-  items: g.items.flatMap((i): NavItem[] => (i.to === '/issue-return' ? [i, { to: '/vendor-returns', label: 'Outside Places', icon: <BuildingRegular /> }, { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular /> }] : [i])),
+  items: g.items.flatMap((i): NavItem[] => (i.to === '/issue-return' ? [i, { to: '/missing-stock', label: 'Missing Stock', icon: <SearchRegular /> }] : [i])),
 })));
 
 export function AppShell() {
@@ -552,7 +551,7 @@ export function AppShell() {
           )}
           {(isEquipmentOnlyRole(user.role) ? scopedNav(user.role) : navGroups).map((group) => {
             const items = group.items.filter(
-              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || isCenterRole(user)) && (item.to !== '/vendor-returns' || !user.drOnly) && canSee(item.to),
+              (item) => (!item.adminOnly || isAdmin) && (!item.nonAdminOnly || !isAdmin) && (!item.testDataOnly || testDataActions !== undefined) && (!item.centerOnly || isCenterRole(user)) && canSee(item.to),
             );
             if (items.length === 0) return null;
             return (

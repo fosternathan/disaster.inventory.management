@@ -58,10 +58,14 @@ export function useSetItemTypeDashboard() {
   });
 }
 
-/** `all` (Admin only) lists every Disaster Response's locations, each with its DR number. */
-/** <c>includeOutside</c> adds the outside places listed on the DR, which only shipping sends to. */
-export function useLocations(drId: number | undefined, includeOutside = false, all = false) {
-  const query = all ? '?all=true' : includeOutside ? '?includeOutside=true' : '';
+const LOCATION_QUERY = { vendors: '?includeOutside=true', national: '?includeNational=true', all: '?all=true' };
+
+/**
+ * The DR's locations and the warehouse. `vendors` adds the vendors the DR can ship to, for shipping; `national` adds the other national
+ * locations, for someone with warehouse access; `all` (Admin only) lists every DR's locations, each with its DR number.
+ */
+export function useLocations(drId: number | undefined, also?: keyof typeof LOCATION_QUERY) {
+  const query = also ? LOCATION_QUERY[also] : '';
   return useQuery({
     queryKey: query ? ['locations', drId, query] : ['locations', drId],
     enabled: drId !== undefined,
@@ -89,11 +93,12 @@ export function useDeleteLocation(drId: number) {
   });
 }
 
-export function useVendors(drId: number | undefined) {
+/** The vendors a DR uses, or with 'all' every DR's (the header's All DRs view). */
+export function useVendors(drId: number | 'all' | undefined) {
   return useQuery({
     queryKey: ['vendors', drId],
     enabled: drId !== undefined,
-    queryFn: async () => (await apiClient.get<Vendor[]>(`${base(drId!)}/vendors`)).data,
+    queryFn: async () => (await apiClient.get<Vendor[]>(drId === 'all' ? '/vendors' : `${base(drId!)}/vendors`)).data,
     refetchInterval: GRID_REFRESH_INTERVAL_MS,
   });
 }
@@ -105,7 +110,28 @@ export function useSaveVendor(drId: number) {
       id === undefined
         ? (await apiClient.post<Vendor>(`${base(drId)}/vendors`, dto)).data
         : (await apiClient.put<Vendor>(`${base(drId)}/vendors/${id}`, dto)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vendors', drId] }),
+    // An internal vendor is on every DR's list, and shipping offers the ones equipment can be sent to as locations.
+    onSuccess: () => Promise.all(['vendors', 'locations'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
+  });
+}
+
+export interface SentItem { vendorId: number; id: number; itemNumber: string; description: string; drNumber: string }
+
+/** Equipment that was shipped to a vendor and left the inventory. The center only. */
+export function useSentToVendors(enabled: boolean) {
+  return useQuery({
+    queryKey: ['vendor-returns'],
+    enabled,
+    queryFn: async () => (await apiClient.get<SentItem[]>('/vendor-returns')).data,
+    refetchInterval: GRID_REFRESH_INTERVAL_MS,
+  });
+}
+
+export function useReturnFromVendor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ vendorId, ...dto }: { vendorId: number; itemIds: number[]; disasterResponseId: number; locationId: number }) => { await apiClient.post(`/vendor-returns/${vendorId}/return-to-dr`, dto); },
+    onSuccess: () => Promise.all(['vendor-returns', 'locations', 'inventory'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
   });
 }
 

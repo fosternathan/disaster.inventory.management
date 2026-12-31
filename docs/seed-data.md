@@ -38,10 +38,14 @@ Loading the sample data resets the tile settings: laptops have two levels (200 a
 
 The tornado DR has `RTV-C01` (a case with 2 laptops) on the shelf to return, and `OKI-0004`, a printer from a vendor with no street address. `RTV-C01` has not been opened since it arrived, and `RTV-0001` has a cracked screen noted, for the packing list. `BOX-0001` at the tornado HQ is a cardboard box holding a barcode scanner, a webcam and a phone case (`VZN-C90`) with a phone in it. A few item types have made-up sizes in inches. `VZH5-C01` shows a case that cannot go back.
 
+## Vendors
+
+Internal: Logistics National Headquarters (`NHQ`), Unknown Vendor (`MISC`) and Microsoft (`MSFT`), which equipment can be sent to and has `OUT-0001` there. External on the tornado DR: Verizon Wireless (`VZW`), Regional Radio Rentals (`SHR`) and Springfield Chapter (`SPFD-CH`), which can be sent to. External on the wildfire DR: Sierra Generator Rentals (`SGR`).
+
 ## Training scenario
 
 Same as Lodging Ops. `SeedTrainingAsync(count)` clears the feature data, ensures lookups and the catalog, and creates `count` open DRs named "Training Disaster Response {n}" numbered `99{n}-{FY}` (fiscal year July 1 to June 30, named for the end year, so `991-27` from July 2026). Each has only a headquarters location, and the national Logistics Fulfillment Center is shared, so trainees start with an empty DR and build it up. The sample users and bootstrap admin stay.
 
 ## Reset order
 
-`DatabaseSeeder.ClearAsync` deletes children before parents: import mappings, outside-place lists, count lines, counts, vendor returns, issue records, shipment case items, shipment cases, shipments, case items before their cases, items, staff, hotels, vehicles, SitReps, child locations before parents, locations, vendors, DRs, audit log. The catalog and lookups stay.
+`DatabaseSeeder.ClearAsync` deletes children before parents: import mappings, shared locations, count lines, counts, vendor returns, issue records, shipment case items, shipment cases, shipments, case items before their cases, items, staff, hotels, vehicles, SitReps, vendors, child locations before parents, locations, DRs, audit log. The catalog and lookups stay.

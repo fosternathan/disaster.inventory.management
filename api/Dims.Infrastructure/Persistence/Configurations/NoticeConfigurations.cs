@@ -36,16 +36,6 @@ public class DrOutsidePlaceConfiguration : IEntityTypeConfiguration<DrOutsidePla
     }
 }
 
-public class DrVendorConfiguration : IEntityTypeConfiguration<DrVendor>
-{
-    public void Configure(EntityTypeBuilder<DrVendor> builder)
-    {
-        builder.HasIndex(p => new { p.DisasterResponseId, p.VendorId }).IsUnique();
-        builder.HasOne(p => p.DisasterResponse).WithMany().HasForeignKey(p => p.DisasterResponseId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne(p => p.Vendor).WithMany(v => v.AlsoOn).HasForeignKey(p => p.VendorId).OnDelete(DeleteBehavior.Cascade);
-    }
-}
-
 public class ImportMappingConfiguration : IEntityTypeConfiguration<ImportMapping>
 {
     public void Configure(EntityTypeBuilder<ImportMapping> builder)

@@ -20,7 +20,7 @@ All entities are audited (created/modified by and when; field-level audit log) a
 
 - **Scope**: `DisasterResponse` (number like `466-22`, status, dates, addresses) and `DisasterResponseUser` (who a `DrUser` may reach). `IDrAccessScope` limits every DR-owned query; an unassigned DR returns 404.
 - **Catalog** (global): `ItemGroup`, `Container`, `ItemType` (case or single item, prefix, name required for issue), `ItemTypeValidCase` (which case types hold which item types).
-- **Places and parties**: `Location` (belongs to a DR, or national when `DisasterResponseId` is null, as the Logistics Fulfillment Center; parent location; open/closed dates), `Vendor`, `Staff`.
+- **Places and parties**: `Location` (belongs to a DR, or national when `DisasterResponseId` is null, as the Logistics Fulfillment Center; parent location; open/closed dates), `Vendor` (internal when `DisasterResponseId` is null, external to one DR otherwise; `LocationId` is the place equipment sent to it is recorded against), `Staff`.
 - **Equipment**: `InventoryItem` belongs to one DR, has a unique `ItemNumber` per DR, an optional `ParentCaseId`, a maintenance note, a sealed flag (cases), a `Status` (InStock, Issued, InTransit, ReturnedToVendor, Missing) and a `LocationId` that is set only while in stock.
 - **Movement**: `Shipment` (from/to location) has `ShipmentCase` rows (**each with its own tracking number and carrier**) which have `ShipmentCaseItem` rows (received or not). `IssueRecord`, `VendorReturn`, `CountSession` and `CountLine` record the rest.
 - **Operations**: `Hotel` (with `LodgingHotelId` when it was picked from Disaster Lodging Management, unique per DR), `Vehicle`, `SitRep`.
@@ -39,18 +39,17 @@ Equipment endpoints live under `api/disaster-responses/{drId}/...` (`DrScopedCon
 |---|---|
 | `GET api/item-types` | The shared catalog |
 | `.../locations` | List (the DR's plus the national center), create, update, delete |
-| `.../vendors` | List (national plus the DR's), create, update |
+| `.../vendors` | List (internal plus the DR's external ones), create, update; `api/vendors` lists every DR's |
 | `.../inventory` | List with filters, `lookup?number=`, get, create, update, `move`, `retire`, `reactivate`, `{id}/history` (Admin, Logistics Fulfillment) |
 | `.../counts` | List, get, start, `scan`, `complete` |
 | `.../issues` | History, `gap`, issue, `return`, `{id}/document` (PDF) and `{id}/document/email` |
 | `.../staff` | People equipment can be issued to: list, add |
 | `.../issues/national` | Move issued equipment to national control (center staff) |
 | `api/missing-stock`, `.../confirmations` | Record where missing stock was found; the DR confirms it |
-| `api/outside-places` | List, add, list on a DR, bring equipment back |
+| `api/vendor-returns`, `.../{vendorId}/return-to-dr` | Equipment sent to vendors; bring it back |
 | `.../shipper-import` | `preview`, `mappings` |
 | `api/overview` | The home dashboard across DRs and warehouses |
 | `.../shipments/{id}/shipper-file`, `.../shipments/other-dr-destinations` | Export a shipper file; places on other DRs a case can be sent to |
-| `api/outside-places/{id}` (PUT) | Change a place and its contact |
 | `.../sitreps/{id}/email` | Send a situation report to the DR's addresses |
 | `.../counts/{id}/review` | What finishing a count will change |
 | `.../counts/sheet`, `api/count-sheets`, `api/count-sheets/places` | A count sheet PDF for a DR's location; for any location (Admin, Full Access, Logistics Fulfillment) |
@@ -69,4 +68,4 @@ Queries must order the entity before projecting to a DTO that contains a correla
 
 ## Built and not built
 
-Phases 2 to 6 are built: inventory, locations, vendors and counts; shipping and receiving with the PWA, offline queue, camera scanning and shipper-file import; issue and return; outside places; dashboards and reports; staff, hotels, vehicles and SitReps. Not built: a carrier API, staff qualifications, a transfer between two DRs, and migration of the legacy data.
+Phases 2 to 6 are built: inventory, locations, vendors and counts; shipping and receiving with the PWA, offline queue, camera scanning and shipper-file import; issue and return; vendors and returns to them; dashboards and reports; staff, hotels, vehicles and SitReps. Not built: a carrier API, staff qualifications, a transfer between two DRs, and migration of the legacy data.

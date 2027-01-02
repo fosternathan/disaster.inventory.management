@@ -151,14 +151,27 @@ public static class ScenarioSeeder
     /// The dashboard and SitRep tiles: laptops are always under their lowest level, printers always have enough, cell phones run a little low on the tornado DR, tablets and
     /// the rest have no levels, radios are on the dashboard only and GPS on the SitRep only.
     /// </summary>
-    private static async Task SeedTilesAsync(ApplicationDbContext db, CancellationToken ct)
+    private static async Task SeedTilesAsync(ApplicationDbContext db, Dictionary<string, ItemType> types, CancellationToken ct)
     {
-        var groups = await db.ItemGroups.Include(g => g.StockLevels).ToDictionaryAsync(g => g.Name, ct);
+        var groups = await db.ItemGroups.Include(g => g.StockLevels).ToDictionaryAsync(g => g.Name, StringComparer.OrdinalIgnoreCase, ct);
         foreach (var (name, dashboard, sitrep) in CatalogDefaults.ItemGroups)
         {
-            (groups[name].ShowOnDashboard, groups[name].ShowOnSitrep) = (dashboard, sitrep);
+            groups[name].Name = name;
+            (groups[name].IsActive, groups[name].ShowOnDashboard, groups[name].ShowOnSitrep) = (true, dashboard, sitrep);
             db.ItemGroupStockLevels.RemoveRange(groups[name].StockLevels);
         }
+        // Every type goes back to the catalog's category, then two categories an admin might have added: one with an item type, one still empty.
+        foreach (var type in CatalogDefaults.ItemTypes) types[type.Name].ItemGroup = groups[type.Group];
+        foreach (var name in new[] { SeedScenarios.AddedCategory, SeedScenarios.EmptyCategory })
+        {
+            if (!groups.TryGetValue(name, out var added)) db.ItemGroups.Add(groups[name] = added = new ItemGroup { Name = name });
+            (added.IsActive, added.ShowOnDashboard, added.ShowOnSitrep) = (true, false, false);
+            db.ItemGroupStockLevels.RemoveRange(added.StockLevels);
+        }
+        // In order of name, except that the two added ones come last.
+        var order = CatalogDefaults.ItemGroups.Select(g => g.Name).Order().Append(SeedScenarios.AddedCategory).Append(SeedScenarios.EmptyCategory).ToList();
+        for (var i = 0; i < order.Count; i++) groups[order[i]].SortOrder = (i + 1) * 10;
+        types[SeedScenarios.AddedCategoryType].ItemGroup = groups[SeedScenarios.AddedCategory];
         groups["GPS"].ShowOnDashboard = false;
         groups["Radios"].ShowOnSitrep = false;
         await db.SaveChangesAsync(ct);
@@ -178,7 +191,7 @@ public static class ScenarioSeeder
         var laptop = types["LT-E5480"];
         (laptop.DashboardColor, laptop.RestockBelow) = ("#0f6cbd", 100);
         types["PRN-OKI"].DashboardColor = "#c239b3";
-        await SeedTilesAsync(db, ct);
+        await SeedTilesAsync(db, types, ct);
 
         var drs = await db.DisasterResponses.Include(d => d.Users).ToDictionaryAsync(d => d.DrNumber, ct);
         SeedTornado(new Ctx(db, types, drs[SeedScenarios.TornadoDr], lfc, now), nhq, misc);

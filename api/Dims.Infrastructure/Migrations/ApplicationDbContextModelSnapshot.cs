@@ -1017,6 +1017,9 @@ namespace Dims.Infrastructure.Migrations
                     b.Property<bool>("ShowOnSitrep")
                         .HasColumnType("bit");
 
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Name")

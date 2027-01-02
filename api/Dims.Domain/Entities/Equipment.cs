@@ -12,6 +12,8 @@ public class ItemGroup : AuditableEntity
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
+    /// <summary>Where the category comes in every list and row of tiles, lowest first.</summary>
+    public int SortOrder { get; set; }
     /// <summary>The Home dashboard has a tile for this kind of equipment on every Disaster Response.</summary>
     public bool ShowOnDashboard { get; set; }
     /// <summary>The SitReps screen has a tile for this kind of equipment.</summary>

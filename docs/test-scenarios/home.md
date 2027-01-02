@@ -19,3 +19,9 @@ What it does: [home.md](../features/home.md). How scenarios work: [test-scenario
 | 210 | A DR user sees only their own DR's tiles and no SitRep tiles; a closed DR is off the dashboard, and its SitRep tiles show only what it still has | `StockTileTests` |
 | 211 | Each warehouse has the dashboard tiles too, for what is in stock there, seen only by Admin, Full Access and Logistics Fulfillment | `StockTileTests`, `Overview.test.tsx`, `home.spec.ts` |
 | 217 | A DR's dashboard and SitRep numbers leave out equipment on its way or received back at the warehouse, and a kind the DR has never had gets no dashboard tile; one that ran out keeps it (sample: radio `RAD-0001` went back, satellites were never there) | `StockTileTests`, `SqlServerTests`, `home.spec.ts` |
+| 290 | An Admin adds an equipment category, empty and with no tile; a blank, long or taken name is refused | `CategoryTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
+| 291 | Item types are added to a category, leaving the one they were in, and the tiles follow (sample: `PROJ` in Projectors) | `CategoryTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
+| 292 | An empty category is removed, and the same name brings it back (sample: Drones) | `CategoryTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
+| 293 | A category in use is removed only by choosing where its item types go, and no equipment is lost | `CategoryTests`, `SqlServerTests`, `StockTiles.test.tsx`, `e2e/categories.spec.ts` |
+| 294 | A restart does not undo what an Admin changed, also when a built-in category was added back in other letters; loading the sample data does | `CategoryTests`, `SqlServerTests` |
+| 295 | Only an Admin changes categories | `CategoryTests`, `e2e/categories.spec.ts` |

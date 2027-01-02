@@ -31,7 +31,7 @@ const show = () => render(
 describe('Settings grid', () => {
   afterEach(cleanup);
 
-  it.each([['Dashboard and SitRep tiles', '2 on the dashboard, 1 on the SitRep', 'Tiles page'], ['Header logo', 'The default logo', 'Logo page'], ['Names and color', 'County Gear, #0f766e', 'Names page']])('has a line for %s that opens its page', (name, value, page) => {
+  it.each([['Equipment categories and tiles', '2 categories, 2 on the dashboard, 1 on the SitRep', 'Tiles page'], ['Header logo', 'The default logo', 'Logo page'], ['Names and color', 'County Gear, #0f766e', 'Names page']])('has a line for %s that opens its page', (name, value, page) => {
     show();
     expect(screen.getByRole('row', { name: new RegExp(name) })).toHaveTextContent(value);
     fireEvent.click(screen.getByRole('button', { name: `Open ${name}` }));

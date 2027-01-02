@@ -28,7 +28,7 @@ public class ScenarioSeedTests
     {
         await using var db = await SeededAsync();
 
-        Assert.Equal(CatalogDefaults.ItemGroups.Count, await db.ItemGroups.CountAsync());
+        Assert.Equal(CatalogDefaults.ItemGroups.Select(g => g.Name).Append(AddedCategory).Append(EmptyCategory).Order(), (await db.ItemGroups.Select(g => g.Name).ToListAsync()).Order());
         Assert.Equal(CatalogDefaults.Containers.Count, await db.Containers.CountAsync());
         Assert.Equal(CatalogDefaults.Containers.Count, CatalogDefaults.Containers.Select(c => c.Name).Distinct().Count());
         Assert.Equal(CatalogDefaults.ItemTypes.Count, await db.ItemTypes.CountAsync());

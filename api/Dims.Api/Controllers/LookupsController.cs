@@ -59,6 +59,20 @@ public class LookupsController : ControllerBase
         return CreatedAtAction(nameof(GetAll), ToDto(entity));
     }
 
+    /// <summary>Puts a list in this order everywhere it is shown. Every value of the list is named once, or it has changed since it was read.</summary>
+    [HttpPut("order")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<IActionResult> SetOrder(LookupOrderDto dto, CancellationToken ct)
+    {
+        if (!Enum.TryParse<LookupCategory>(dto.Category, out var category)) return BadRequest("Unknown lookup category.");
+        var values = await _db.LookupValues.Where(l => l.Category == category).ToDictionaryAsync(l => l.Id, ct);
+        var ids = dto.Ids ?? [];
+        if (ids.Count != values.Count || !values.Keys.ToHashSet().SetEquals(ids)) return Conflict("The list has changed. Close this and try again.");
+        for (var i = 0; i < ids.Count; i++) values[ids[i]].SortOrder = (i + 1) * 10;
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpPut("{id:int}")]
     [Authorize(Policy = Policies.Admin)]
     public async Task<ActionResult<LookupValueDto>> Update(int id, UpsertLookupValueDto dto, CancellationToken ct)

@@ -118,7 +118,7 @@ for (const width of [375, 768, 1280]) {
     await page.screenshot({ path: `test-results/tiles-sitreps-${width}.png` });
 
     await page.goto('/settings');
-    await expect(page.getByRole('row', { name: /Dashboard and SitRep tiles/ })).toContainText('on the dashboard');
+    await expect(page.getByRole('row', { name: /Equipment categories and tiles/ })).toContainText('on the dashboard');
     await page.screenshot({ path: `test-results/settings-grid-${width}.png`, fullPage: true });
     // A narrower phone too, which also leaves room for wider fonts.
     for (const w of width === 375 ? [320, 360, width] : [width]) {
@@ -126,7 +126,7 @@ for (const width of [375, 768, 1280]) {
       const account = (await page.getByRole('button', { name: /^Account menu/ }).boundingBox())!;
       expect(account.x + account.width).toBeLessThanOrEqual(w);
     }
-    await page.getByRole('button', { name: 'Open Dashboard and SitRep tiles' }).click();
+    await page.getByRole('button', { name: 'Open Equipment categories and tiles' }).click();
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeInViewport(); // the page opens at its top
     await expect(page.getByRole('group', { name: 'Laptops' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

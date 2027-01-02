@@ -132,6 +132,38 @@ public class SqlServerTests(SqlServerFixture sql)
         Assert.Equal(CatalogCount(), await db.ItemTypes.CountAsync());
     }
 
+    // Scenarios 290 to 293
+    [Fact]
+    public async Task A_category_is_added_filled_and_removed_and_no_equipment_is_lost()
+    {
+        await using var db = await sql.CreateDatabaseAsync();
+        await DatabaseSeeder.SeedAsync(db);
+        var groups = new ItemGroupsController(db);
+        var items = await db.InventoryItems.CountAsync();
+        var laptops = await db.ItemGroups.SingleAsync(g => g.Name == "Laptops");
+        var types = await db.ItemTypes.Where(t => t.ItemGroupId == laptops.Id).Select(t => t.Id).ToListAsync();
+
+        var added = (await groups.Create(new NewItemGroupDto("Computers"), default)).Value!;
+        Assert.Equal(409, StatusOf((await groups.Create(new NewItemGroupDto("COMPUTERS"), default)).Result!));
+        Assert.Equal(204, StatusOf(await groups.AddItemTypes(added.Id, new ItemGroupItemTypesDto(types), default)));
+        Assert.Equal(204, StatusOf(await groups.Remove(laptops.Id, null, default))); // empty now
+        Assert.Equal(409, StatusOf(await groups.Remove(added.Id, null, default)));
+        Assert.Equal(laptops.Id, (await groups.Create(new NewItemGroupDto("Laptops"), default)).Value!.Id);
+        Assert.Equal(204, StatusOf(await groups.Remove(added.Id, laptops.Id, default)));
+
+        Assert.Equal(types.Order(), (await db.ItemTypes.Where(t => t.ItemGroupId == laptops.Id).Select(t => t.Id).ToListAsync()).Order());
+        Assert.Equal(items, await db.InventoryItems.CountAsync());
+
+        // Added back in other letters, a built-in category is still the same one at the next start, and loading the sample data restores it.
+        await groups.Create(new NewItemGroupDto("Computers"), default);
+        Assert.Equal(204, StatusOf(await groups.Remove(laptops.Id, added.Id, default)));
+        await groups.Create(new NewItemGroupDto("laptops"), default);
+        await CatalogSeeder.EnsureDefaultsAsync(db);
+        Assert.Equal("laptops", (await db.ItemGroups.SingleAsync(g => g.Name == "Laptops")).Name);
+        await DatabaseSeeder.SeedAsync(db);
+        Assert.Equal("Laptops", (await db.ItemGroups.SingleAsync(g => g.Name == "Laptops")).Name);
+    }
+
     [Fact]
     public async Task The_training_data_loads_on_SQL_Server_after_the_sample_data()
     {
@@ -351,5 +383,25 @@ public class SqlServerTests(SqlServerFixture sql)
 
         // And it can be undone.
         await migrator.MigrateAsync("ItemNoteResolution");
+    }
+
+    // Scenario 298
+    [Fact]
+    public async Task Categories_from_before_they_had_an_order_start_in_order_of_name()
+    {
+        await using var db = sql.NewDatabase();
+        var migrator = db.GetService<IMigrator>();
+        var all = db.Database.GetMigrations().ToList();
+        await migrator.MigrateAsync(all[all.FindIndex(m => m.EndsWith("_CategoryOrder")) - 1]);
+        foreach (var name in new[] { "Tablets", "Antennas", "Laptops" })
+            await db.Database.ExecuteSqlAsync($"INSERT INTO ItemGroups (Name, Description, IsActive, ShowOnDashboard, ShowOnSitrep, CreatedAtUtc, CreatedBy, ModifiedAtUtc, ModifiedBy) VALUES ({name}, '', 1, 0, 0, SYSUTCDATETIME(), 'old', SYSUTCDATETIME(), 'old')");
+
+        await db.Database.MigrateAsync();
+
+        var groups = new ItemGroupsController(db);
+        var before = (await groups.GetAll(default)).Value!;
+        Assert.Equal([("Antennas", 10), ("Laptops", 20), ("Tablets", 30)], before.Select(g => (g.Name, g.SortOrder)));
+        Assert.Equal(204, StatusOf(await groups.SetOrder(new ItemGroupOrderDto([before[2].Id, before[0].Id, before[1].Id]), default)));
+        Assert.Equal(["Tablets", "Antennas", "Laptops"], (await groups.GetAll(default)).Value!.Select(g => g.Name));
     }
 }

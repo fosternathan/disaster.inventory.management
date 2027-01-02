@@ -21,7 +21,7 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
     public async Task<ActionResult<List<ItemTypeDto>>> GetAll(CancellationToken ct)
     {
         var types = await db.ItemTypes.AsNoTracking()
-            .OrderBy(t => t.ItemGroup!.Name).ThenBy(t => t.Name)
+            .OrderBy(t => t.ItemGroup!.SortOrder).ThenBy(t => t.ItemGroup!.Name).ThenBy(t => t.Name)
             .Select(t => new
             {
                 t.Id,

@@ -26,6 +26,7 @@ A new feature adds its scenarios to its file below **and** to the seed, in the s
 | [staffing.md](test-scenarios/staffing.md) | Staff, hotels and vehicles |
 | [sitreps.md](test-scenarios/sitreps.md) | Situation reports |
 | [reports.md](test-scenarios/reports.md) | Reports |
+| [lookups.md](test-scenarios/lookups.md) | Lookup lists, and the order of lists and categories |
 | [settings-and-branding.md](test-scenarios/settings-and-branding.md) | Settings, branding and wording |
 | [screens.md](test-scenarios/screens.md) | Behavior shared by every screen |
 | [test-and-training-data.md](test-scenarios/test-and-training-data.md) | Test and training data |

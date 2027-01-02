@@ -8,7 +8,7 @@ import { HeaderLogoCard } from './HeaderLogoCard';
 
 export const TileSettingsPage = () => (
   <div>
-    <PageHeader title="Dashboard and SitRep tiles" icon={<SettingsColor />} />
+    <PageHeader title="Equipment categories and tiles" icon={<SettingsColor />} />
     <StockTilesCard />
   </div>
 );

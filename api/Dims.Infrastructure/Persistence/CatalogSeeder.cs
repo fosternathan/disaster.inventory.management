@@ -11,10 +11,13 @@ public static class CatalogSeeder
 {
     public static async Task EnsureDefaultsAsync(ApplicationDbContext db, CancellationToken ct = default)
     {
-        var groups = await db.ItemGroups.ToDictionaryAsync(g => g.Name, ct);
-        foreach (var (name, dashboard, sitrep) in CatalogDefaults.ItemGroups.Where(g => !groups.ContainsKey(g.Name)))
+        // Without regard to case, as the database compares them: an admin may have added a category back as "laptops".
+        var groups = await db.ItemGroups.ToDictionaryAsync(g => g.Name, StringComparer.OrdinalIgnoreCase, ct);
+        // At the end of the order an admin has set; a new database starts in order of name.
+        var last = groups.Values.Select(g => g.SortOrder).DefaultIfEmpty().Max();
+        foreach (var (name, dashboard, sitrep) in CatalogDefaults.ItemGroups.Where(g => !groups.ContainsKey(g.Name)).OrderBy(g => g.Name))
         {
-            var group = new ItemGroup { Name = name, ShowOnDashboard = dashboard, ShowOnSitrep = sitrep };
+            var group = new ItemGroup { Name = name, ShowOnDashboard = dashboard, ShowOnSitrep = sitrep, SortOrder = last += 10 };
             db.ItemGroups.Add(group);
             groups[name] = group;
         }
@@ -46,6 +49,8 @@ public static class CatalogSeeder
                 WidthInches = (decimal?)container?.Width,
                 HeightInches = (decimal?)container?.Depth,
             };
+            // A new type must be findable, so it brings back its category if an admin had removed that.
+            type.ItemGroup.IsActive = true;
             db.ItemTypes.Add(type);
             types[d.Name] = type;
         }

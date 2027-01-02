@@ -31,6 +31,15 @@ export function useLookupCategory(category: LookupCategory, fallbackLabels?: Rec
   return { options, codes, labelFor, optionsFor };
 }
 
+/** Puts a list in order; `ids` is every value of it. Every screen that offers lookup values reads them again. */
+export function useSetLookupOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (dto: { category: LookupCategory; ids: number[] }) => { await apiClient.put('/lookups/order', dto); },
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
+
 export function useCreateLookup() {
   const queryClient = useQueryClient();
   return useMutation({

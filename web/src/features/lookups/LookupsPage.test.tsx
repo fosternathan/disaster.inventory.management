@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FluentProvider, webLightTheme } from '@fluentui/react-components'
 import { MemoryRouter } from 'react-router-dom'
@@ -9,6 +9,11 @@ const mocks = vi.hoisted(() => ({
   hide: vi.fn(),
   update: vi.fn(),
   create: vi.fn(),
+  lookupOrder: vi.fn(),
+  categoryOrder: vi.fn(),
+  addCategory: vi.fn(),
+  addItemTypes: vi.fn(),
+  removeCategory: vi.fn(),
   rows: [
     { id: 1, category: 'ShippingCarrier', code: 'FedEx', name: 'FedEx', sortOrder: 10, isActive: true },
     { id: 2, category: 'ShippingCarrier', code: 'Ups', name: 'UPS', sortOrder: 20, isActive: false },
@@ -19,9 +24,22 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ isAdmin: mocks.isAdmin, canEdit: true }) }))
 vi.mock('./lookups.api', () => ({
   useLookups: () => ({ data: mocks.rows, isLoading: false, isError: false }),
-  useCreateLookup: () => ({ mutate: mocks.create, isPending: false, isError: false, error: null }),
+  useCreateLookup: () => ({ mutate: mocks.create, reset: vi.fn(), isPending: false, isError: false, error: null }),
+  useSetLookupOrder: () => ({ mutate: mocks.lookupOrder, reset: vi.fn(), isPending: false, error: null }),
   useUpdateLookup: () => ({ mutate: mocks.update, isPending: false, isError: false, error: null }),
   useHideLookup: () => ({ mutate: mocks.hide, isPending: false, isError: false, error: null }),
+}))
+
+vi.mock('../equipment/equipment.api', () => ({
+  useItemTypes: () => ({ data: [{ id: 7, name: 'PROJ', description: 'Projector', itemGroupId: 1, itemGroupName: 'Projectors' }] }),
+}))
+vi.mock('../stock-tiles/stockTiles.api', () => ({
+  // The same id as a lookup value: they are different tables.
+  useItemGroupTiles: () => ({ data: [{ id: 1, name: 'Projectors', sortOrder: 10 }, { id: 2, name: 'Drones', sortOrder: 20 }] }),
+  useSetCategoryOrder: () => ({ mutate: mocks.categoryOrder, reset: vi.fn(), isPending: false, error: null }),
+  useAddCategory: () => ({ mutate: mocks.addCategory, reset: vi.fn(), error: null }),
+  useAddItemTypes: () => ({ mutate: mocks.addItemTypes, error: null }),
+  useRemoveCategory: () => ({ mutate: mocks.removeCategory, error: null }),
 }))
 
 import { LookupsPage } from './LookupsPage'
@@ -89,7 +107,7 @@ describe('LookupsPage', () => {
     expect(await screen.findByText('New Shipping Carrier', { selector: 'h2, [role=heading]' })).toBeInTheDocument()
     await user.type(await screen.findByLabelText(/^Name/), 'DHL')
     await user.click(screen.getByRole('button', { name: 'Create' }))
-    expect(mocks.create).toHaveBeenCalledWith({ category: 'ShippingCarrier', name: 'DHL', sortOrder: 100, isActive: true }, expect.anything())
+    expect(mocks.create).toHaveBeenCalledWith({ category: 'ShippingCarrier', name: 'DHL', sortOrder: 30, isActive: true }, expect.anything())
   })
 
   it('adds a value to any lookup, with an optional code', async () => {
@@ -103,8 +121,71 @@ describe('LookupsPage', () => {
     await user.type(screen.getByLabelText(/^Code/), 'TMO')
     await user.click(screen.getByRole('button', { name: 'Create' }))
     expect(mocks.create).toHaveBeenCalledWith(
-      { category: 'SimCarrier', name: 'T-Mobile', sortOrder: 100, isActive: true, code: 'TMO' },
+      { category: 'SimCarrier', name: 'T-Mobile', sortOrder: 20, isActive: true, code: 'TMO' },
       expect.anything(),
     )
+  })
+
+  // Scenario 296 in docs/test-scenarios/lookups.md.
+  it('adds an equipment category, asking only for its name', async () => {
+    const user = userEvent.setup()
+    mocks.create.mockClear()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'New Lookup Value' }))
+    await user.click(await screen.findByRole('combobox', { name: /^Lookup/ }))
+    await user.click(await screen.findByRole('option', { name: 'Equipment Category' }))
+    expect(screen.queryByLabelText(/^Code/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Sort Order/, { selector: '[role=dialog] input' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText(/^Name/), 'Radars')
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    expect(mocks.addCategory).toHaveBeenCalledWith('Radars', expect.anything())
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('puts item types in an equipment category and removes it', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    expect(screen.getAllByText('Equipment Category')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Items in Drones' }))
+    await user.click(await screen.findByRole('checkbox', { name: /PROJ.*now in Projectors/ }))
+    await user.click(screen.getByRole('button', { name: 'Add 1 item type' }))
+    expect(mocks.addItemTypes).toHaveBeenCalledWith({ id: 2, itemTypeIds: [7] }, expect.anything())
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove Drones' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    expect(mocks.removeCategory).toHaveBeenCalledWith({ id: 2, moveTo: null }, expect.anything())
+  })
+
+  // Scenario 297 in docs/test-scenarios/lookups.md.
+  it('puts any list in order, hidden values too, with the arrows or A to Z', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'Change order' }))
+    const names = () => within(screen.getByRole('list', { name: 'Values in order' })).getAllByRole('listitem').map((l) => l.textContent)
+    expect(names()).toEqual(['FedEx', 'UPS (hidden)'])
+    expect(screen.getByRole('button', { name: 'Save order' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Move UPS up' }))
+    await user.click(screen.getByRole('button', { name: 'Save order' }))
+    expect(mocks.lookupOrder).toHaveBeenCalledWith({ category: 'ShippingCarrier', ids: [2, 1] }, expect.anything())
+
+    await user.click(screen.getByRole('combobox', { name: 'Lookup' }))
+    await user.click(await screen.findByRole('option', { name: 'Equipment Category' }))
+    expect(names()).toEqual(['Projectors', 'Drones'])
+    await user.click(screen.getByRole('button', { name: 'Sort A to Z' }))
+    expect(names()).toEqual(['Drones', 'Projectors'])
+    await user.click(screen.getByRole('button', { name: 'Save order' }))
+    expect(mocks.categoryOrder).toHaveBeenCalledWith([2, 1], expect.anything())
+  })
+
+  it('puts a value where it is dropped', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'Change order' }))
+    const [first, second] = within(screen.getByRole('list', { name: 'Values in order' })).getAllByRole('listitem')
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' }
+    fireEvent.dragStart(first, { dataTransfer })
+    fireEvent.dragOver(second, { dataTransfer })
+    fireEvent.drop(second, { dataTransfer })
+    expect(within(screen.getByRole('list', { name: 'Values in order' })).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['UPS (hidden)', 'FedEx'])
   })
 })

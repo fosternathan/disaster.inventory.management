@@ -634,13 +634,13 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
             if (!types.TryGetValue(c.ItemTypeId, out var caseType)) return BadRequest($"Choose an active item type for {Clean(c.ItemNumber)}.");
             if (!caseType.IsCase) return BadRequest($"{Clean(c.ItemNumber)} must be a case type.");
             if (c.Items is null || c.Items.Count == 0) return BadRequest($"List at least one item in case {Clean(c.ItemNumber)}.");
-            var caseItem = NewExpected(drId, Clean(c.ItemNumber), c.ItemTypeId, caseType.Name, serial: null);
+            var caseItem = NewExpected(drId, Clean(c.ItemNumber), caseType, serial: null);
             caseItem.TakeSizeFrom(caseType);
             var shipmentCase = new ShipmentCase { CaseItem = caseItem, TrackingNumber = Clean(c.TrackingNumber), CarrierCode = Clean(c.CarrierCode) };
             foreach (var i in c.Items ?? [])
             {
                 if (!types.TryGetValue(i.ItemTypeId, out var itemType)) return BadRequest($"Choose an active item type for {Clean(i.ItemNumber)}.");
-                var child = NewExpected(drId, Clean(i.ItemNumber), i.ItemTypeId, itemType.Name, Clean(i.SerialNumber));
+                var child = NewExpected(drId, Clean(i.ItemNumber), itemType, Clean(i.SerialNumber));
                 child.ParentCase = caseItem;
                 shipmentCase.Items.Add(new ShipmentCaseItem { Item = child });
             }
@@ -649,12 +649,13 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         return null;
     }
 
-    private static InventoryItem NewExpected(int drId, string number, int typeId, string description, string? serial) => new()
+    private static InventoryItem NewExpected(int drId, string number, ItemType type, string? serial) => new()
     {
         DisasterResponseId = drId,
         ItemNumber = number,
-        ItemTypeId = typeId,
-        Description = description.Length > 100 ? description[..100] : description,
+        ItemTypeId = type.Id,
+        Description = type.Name.Length > 100 ? type.Name[..100] : type.Name,
+        Accessories = type.DefaultAccessories,
         SerialNumber = serial ?? string.Empty,
         Status = ItemStatus.InTransit,
         ReceivedVia = "Shipment",

@@ -103,6 +103,14 @@ public static class SeedScenarios
         ("CELL-VS", 6, 3, 1), ("BAR", 7, 4, 3), ("CAM-WEB", 4, 3, 3), ("LT-E5480", 14, 10, 1),
     ];
 
+    // 15. Default accessories of two item types, which their items have too, and a laptop with a list of its own
+    public static readonly (string Type, string Accessories)[] SampleAccessories =
+    [
+        ("LT-E5470", "Power Supply, Mouse, Cable Lock"), ("CELL-VS", "A/C Charger, Car Charger"),
+    ];
+    public const string LaptopWithItsOwnAccessories = LaptopAssetOnly;
+    public const string ItsOwnAccessories = "Power Supply, Keyboard";
+
     // 9. Counts
     public const string CompletedCountName = "Weekly count: Area Chapter HQ";
     public const string OpenCountName = "Shelter spot check";

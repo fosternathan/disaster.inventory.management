@@ -309,8 +309,9 @@ public class InventoryController(IApplicationDbContext db, IDrAccessScope scope,
         entity.VendorId = dto.VendorId;
         entity.PurchasePrice = dto.PurchasePrice;
         entity.ReceivedVia = Clean(dto.ReceivedVia);
-        // Left out (null) keeps what the item has; an empty text clears it.
+        // Left out (null), a new item takes its type's default ones and an existing item keeps what it has; an empty text clears them.
         if (dto.Accessories is not null) entity.Accessories = Accessories.Join(dto.Accessories.Split(','));
+        else if (entity.Id == 0) entity.Accessories = type.DefaultAccessories;
         return null;
     }
 }

@@ -6,17 +6,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '../../components/DataTable'
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), size: vi.fn() }))
+const mocks = vi.hoisted(() => ({ save: vi.fn(), size: vi.fn(), accessories: vi.fn() }))
 const type = (id: number, name: string, isCase: boolean, validCaseTypeIds: number[] = [], size?: number[]) => ({
   id, name, description: `${name} thing`, isCase, isActive: true, validCaseTypeIds, lengthInches: size?.[0] ?? null, widthInches: size?.[1] ?? null, heightInches: size?.[2] ?? null,
 })
 vi.mock('./equipment.api', () => ({
   useItemTypes: () => ({
-    data: [type(1, 'CASE-BOX', true), type(2, 'CASE-VZN', true, [], [12, 9, 4]), type(3, 'CASE-WEBCAM', true, [], [5, 5, 5]), type(4, 'CELL-VS', false, [2]), type(5, 'BAR', false)],
+    data: [type(1, 'CASE-BOX', true), type(2, 'CASE-VZN', true, [], [12, 9, 4]), type(3, 'CASE-WEBCAM', true, [], [5, 5, 5]), type(4, 'CELL-VS', false, [2]), { ...type(5, 'BAR', false), defaultAccessories: 'Battery, Holster' }],
     isLoading: false, isError: false,
   }),
   useSetItemTypeSize: () => ({ mutateAsync: mocks.size, isPending: false, error: null }),
   useSetItemTypeCases: () => ({ mutateAsync: mocks.save, isPending: false, error: null }),
+  useSetItemTypeAccessories: () => ({ mutate: mocks.accessories, isPending: false, isError: false, error: null }),
+}))
+vi.mock('./accessories.api', () => ({
+  useAccessories: () => ['Mouse', 'Battery'],
+  useAddAccessory: () => ({ mutateAsync: vi.fn(async (n: string) => n), isPending: false, isError: false, error: null }),
 }))
 vi.mock('../../app/PreferencesContext', () => ({ usePreferences: () => ({ get: () => undefined, set: vi.fn(), remove: vi.fn() }) }))
 
@@ -66,6 +71,23 @@ describe('CaseContentsPage', () => {
 
     expect(mocks.size).toHaveBeenCalledWith({ id: 5, lengthInches: 10, widthInches: 6, heightInches: 3, capacity: null })
     expect(mocks.save).toHaveBeenCalledWith({ id: 5, caseTypeIds: [2] })
+  })
+
+  // Scenario 320 in docs/test-scenarios.md.
+  it('lists the default accessories of each type and changes them', async () => {
+    const user = userEvent.setup()
+    wrap(<CaseContentsPage />)
+    expect(screen.getByText('Battery, Holster')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Default accessories for BAR' }))
+    // One that is not on the shared list is there too.
+    expect(screen.getByRole('checkbox', { name: 'Holster', hidden: true })).toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: 'Battery', hidden: true }))
+    // Clicking a name changes that tick, not the first one.
+    await user.click(screen.getByText('Mouse'))
+    await user.type(screen.getByLabelText(/Other accessories/), 'USB Cable, ')
+    await user.click(screen.getByRole('button', { name: 'Save', hidden: true }))
+
+    expect(mocks.accessories.mock.calls[0][0]).toEqual({ id: 5, accessories: ['Mouse', 'Holster', 'USB Cable'] })
   })
 })
 

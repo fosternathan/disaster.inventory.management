@@ -21,6 +21,7 @@ One file per user-visible feature. Add the file, and its scenarios in a file lis
 | Seal numbers and the history of a case's seals | Built | [shipping-and-receiving.md](shipping-and-receiving.md#seals-and-their-history) |
 | Settings for seals, row colors and the font of cases | Built | [settings-and-branding.md](settings-and-branding.md#cases-and-seals) |
 | Boxes, what fits in each case, items nested in inventory, shared accessory list, label start position | Built | [shipping-and-receiving.md](shipping-and-receiving.md) |
+| Default accessories for each item type | Built | [inventory.md](inventory.md#default-accessories) |
 | Installable app, camera scanning, offline receiving | Built, phase 3 | [shipping-and-receiving.md](shipping-and-receiving.md) |
 | Shipper-file import | Built (phase 3), real format unconfirmed | [shipper-import.md](shipper-import.md) |
 | Issue and return (with offline) | Built (phase 4) | [issue-and-return.md](issue-and-return.md) |

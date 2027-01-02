@@ -47,6 +47,15 @@ export function useSetItemTypeSize() {
   });
 }
 
+/** The accessories a new item of a type starts with. Admin only. */
+export function useSetItemTypeAccessories() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, accessories }: { id: number; accessories: string[] }) => { await apiClient.put(`/item-types/${id}/accessories`, { accessories }); },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['item-types'] }),
+  });
+}
+
 /** How an item type shows on the Home dashboard. Admin only. */
 export function useSetItemTypeDashboard() {
   const queryClient = useQueryClient();

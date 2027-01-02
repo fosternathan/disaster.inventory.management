@@ -31,6 +31,13 @@ export async function newBox(drId: number, locationId: number) {
   return (await apiClient.post<CaseDetail>(base(drId), { locationId })).data;
 }
 
+export interface CaseSeal { number: string; sealedAtUtc: string | null; sealedBy: string; brokenAtUtc: string | null; brokenBy: string }
+
+/** Every seal a case has had, the newest first. */
+export function useCaseSeals(drId: number, caseId: number) {
+  return useQuery({ queryKey: ['cases', drId, 'seals', caseId], queryFn: async () => (await apiClient.get<CaseSeal[]>(`${base(drId)}/${caseId}/seals`)).data });
+}
+
 /** Changes the dimensions of one case, not of its item type. */
 export function useSetCaseSize(drId: number) {
   const queryClient = useQueryClient();

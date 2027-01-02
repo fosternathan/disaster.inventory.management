@@ -22,6 +22,7 @@ import { useRequiredDr } from './NoCurrentDr';
 import { CountActions } from './CountActions';
 import { ConditionLegend, useConditionRow } from './condition';
 import { conditionText } from './conditionOf';
+import { useCaseOptions } from '../cases/caseOptions.api';
 import { sizeText, type Sized } from './caseSize';
 import { useDrAccess } from '../disaster-responses/disasterResponses.api';
 import { useCurrentDr } from '../disaster-responses/CurrentDrContext';
@@ -106,6 +107,7 @@ export function InventoryPage() {
   };
 
   const rowClassName = useConditionRow();
+  const { useSeals } = useCaseOptions();
   const drNumberOf = (id: number) => currentDr?.options.find((o) => o.id === id)?.drNumber ?? '';
   const columns: ColumnDef<InventoryItem>[] = [
     ...(all ? [{ id: 'dr', accessorFn: (i: InventoryItem) => (i.inWarehouse ? 'Warehouse' : drNumberOf(i.disasterResponseId)), header: 'DR' } satisfies ColumnDef<InventoryItem>] : []),
@@ -126,7 +128,7 @@ export function InventoryPage() {
     { id: 'serial', accessorFn: (i) => i.serialNumber, header: 'Serial' },
     { id: 'asset', accessorFn: (i) => i.assetNumber, header: 'Asset' },
     { id: 'status', accessorFn: (i) => ITEM_STATUS_LABELS[i.status], header: 'Status', cell: ({ row }) => <span style={{ display: 'inline-flex', gap: 6 }}><ItemStatusPill status={row.original.status} />{!row.original.isActive && <span>(retired)</span>}</span> },
-    { id: 'condition', accessorFn: conditionText, header: 'Condition' },
+    { id: 'condition', accessorFn: (i) => conditionText(i, useSeals), header: 'Condition' },
     { id: 'location', accessorFn: (i) => i.locationName ?? '', header: 'Location' },
     { id: 'case', accessorFn: (i) => i.parentCaseNumber ?? (i.isCase ? `holds ${i.childCount}` : ''), header: 'In case' },
     { id: 'size', accessorFn: sizeText, header: 'Dimensions' },

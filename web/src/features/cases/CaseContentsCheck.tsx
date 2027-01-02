@@ -6,6 +6,7 @@ import { getErrorMessage } from '../../api/errors';
 import type { CaseContent, CaseDetail } from '../../api/types';
 import { isOffline } from '../../offline/offlineStore';
 import { useCandidates, useSetContents } from './cases.api';
+import { useCaseOptions } from './caseOptions.api';
 import { matchScan } from './matchScan';
 import { splitContents } from './splitContents';
 import { sizeText } from '../equipment/caseSize';
@@ -22,7 +23,9 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
   const recorded = box.items.filter((i) => i.status === 'InStock');
   const candidates = useCandidates(drId, box.id);
   const save = useSetContents(drId);
+  const { useSeals } = useCaseOptions();
   const [intact, setIntact] = useState(false);
+  const [sealNumber, setSealNumber] = useState('');
   const [items, setItems] = useState<CaseContent[]>(recorded);
   const [found, setFound] = useState<Set<number>>(() => new Set());
   const [confirmMissing, setConfirmMissing] = useState(false);
@@ -80,6 +83,8 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
     {
       caseId: box.id, itemIds: inCase.map((i) => i.id), sealed: packing, unfoundAreMissing: !packing,
       ...(packing ? {} : { unpack: true }),
+      // Checking what is inside means the old seal was broken, so what closes the case now is a new one.
+      ...(packing && useSeals && !intact ? { sealNumber: sealNumber.trim() } : {}),
       maintenance: showMaintenance ? Object.fromEntries(inCase.map((i) => [i.id, notes[i.id] ?? ''])) : undefined,
     },
     { onSuccess: (saved) => onDone(saved, { out: inCase.length, missing: packing ? 0 : lost }) },
@@ -89,8 +94,8 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {save.isError && <MessageBar intent="error" layout="multiline" style={{ flexShrink: 0 }}><MessageBarBody>{getErrorMessage(save.error)}</MessageBarBody></MessageBar>}
       {packing && sizeText(box) && <span>{`Dimensions: ${sizeText(box)}`}</span>}
-      {packing && !box.isBox && (
-        <Checkbox label="The seal on this case has not been broken" checked={intact}
+      {packing && useSeals && !box.isBox && (
+        <Checkbox label={`The seal on this case${box.isSealed && box.sealNumber ? ` (${box.sealNumber})` : ''} has not been broken`} checked={intact}
           onChange={(_, d) => { setIntact(!!d.checked); setItems(recorded); setMessage(null); round.current++; setChecking([]); }} />
       )}
       {!intact && <ScanField label={packing ? 'Scan each item in the case' : 'Scan each item as you take it out'} onScan={(n) => void scan(n)} />}
@@ -123,6 +128,11 @@ export function CaseContentsCheck({ drId, box, mode, showMaintenance, onDone }: 
       {!packing && lost > 0 && (
         <Checkbox label={`${lost} not scanned: not in the case, mark ${lost === 1 ? 'it' : 'them'} missing`} checked={confirmMissing}
           onChange={(_, d) => setConfirmMissing(!!d.checked)} />
+      )}
+      {packing && useSeals && !intact && (
+        <Field label="Number of the new seal" hint="Leave it empty if there is no seal, or it has no number.">
+          <Input maxLength={40} value={sealNumber} onChange={(_, d) => setSealNumber(d.value)} />
+        </Field>
       )}
       <div>
         <Button

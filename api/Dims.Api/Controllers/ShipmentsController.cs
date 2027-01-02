@@ -386,7 +386,7 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var caseItem = shipmentCase.CaseItem!;
         Land(caseItem, shipment.ToLocationId, now);
         // It arrives as it was packed; nobody has looked inside until the case is opened.
-        caseItem.IsSealed = true;
+        if ((await Dims.Application.Cases.CaseOptions.ReadAsync(Db, ct)).UseSeals) caseItem.IsSealed = true;
         var missing = 0;
         foreach (var line in shipmentCase.Items)
         {
@@ -426,13 +426,20 @@ public class ShipmentsController(IApplicationDbContext db, IDrAccessScope scope,
         var detail = await CurrentDetailAsync(shipment, drId, ct);
         var itemIds = detail.Cases.SelectMany(c => c.Items.Select(i => i.ItemId).Append(c.CaseItemId)).ToList();
         var items = await Db.InventoryItems.AsNoTracking().Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+        // The seal it had when it was shipped, or has now while it is still being packed.
+        var caseIds = detail.Cases.Select(c => c.CaseItemId).ToList();
+        var leaving = shipment.ShippedAtUtc ?? DateTime.UtcNow;
+        var seals = (await Dims.Application.Cases.CaseOptions.ReadAsync(Db, ct)).UseSeals
+            ? (await Db.CaseSeals.AsNoTracking().Where(s => caseIds.Contains(s.CaseId) && (s.SealedAtUtc == null || s.SealedAtUtc <= leaving) && (s.BrokenAtUtc == null || s.BrokenAtUtc > leaving))
+                .OrderBy(s => s.Id).ToListAsync(ct)).GroupBy(s => s.CaseId).ToDictionary(g => g.Key, g => g.Last().Number)
+            : [];
         var dr = await Db.DisasterResponses.AsNoTracking().FirstAsync(d => d.Id == drId, ct);
         var fromDr = shipment.FromLocation is { IsLogisticsCenter: false };
         var list = new PackingList(dr.DrNumber, dr.Name, detail.Shipment.FromName, detail.Shipment.ToName, shipment.ShippedAtUtc, fromDr,
             detail.Cases.Select(c => new PackingListCase(c.CaseItemNumber, c.Description, c.TrackingNumber,
                 c.Items.Select(i => new PackingListItem(i.ItemNumber, i.Description, items.GetValueOrDefault(i.ItemId)?.SerialNumber ?? "",
                     items.GetValueOrDefault(i.ItemId)?.MaintenanceNote ?? "")).ToList(),
-                CaseFit.SizeText(items.GetValueOrDefault(c.CaseItemId)))).ToList(), (await Dims.Application.Branding.Customization.ReadAsync(Db, ct)).Name);
+                CaseFit.SizeText(items.GetValueOrDefault(c.CaseItemId)), seals.GetValueOrDefault(c.CaseItemId, ""))).ToList(), (await Dims.Application.Branding.Customization.ReadAsync(Db, ct)).Name);
         return File(PackingListDocument.Create(list), "application/pdf", $"packing-list-{dr.DrNumber}-{shipment.Id}.pdf");
     }
 

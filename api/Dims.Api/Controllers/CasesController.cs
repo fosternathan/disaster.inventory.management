@@ -1,5 +1,6 @@
 using Dims.Api.Auth;
 using Dims.Application.Abstractions;
+using Dims.Application.Cases;
 using Dims.Application.Dtos;
 using Dims.Domain.Entities;
 using Dims.Domain.Enums;
@@ -45,7 +46,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
             contents[c.Id].Select(i => new CaseContentDto(i.Id, i.ItemNumber, i.Description, i.SerialNumber, i.AssetNumber, i.Status.ToString(), i.MaintenanceNote,
                 i.ItemType!.IsCase, null, i.ItemType.Name)).ToList(), c.ParentCaseId, c.ParentCase?.ItemNumber, c.ItemType?.Name == CaseFit.BoxTypeName, c.ItemType?.Capacity,
             empties.Count(e => e.Id != c.Id && e.ItemTypeId == c.ItemTypeId && e.LocationId == c.LocationId && e.DisasterResponseId == c.DisasterResponseId),
-            c.LengthInches, c.WidthInches, c.HeightInches, CanResize(c))).ToList();
+            c.LengthInches, c.WidthInches, c.HeightInches, CanResize(c), c.SealNumber)).ToList();
     }
 
     /// <summary>The rule for editing any equipment: a DR user changes what belongs to the DR alone, not national equipment.</summary>
@@ -121,6 +122,19 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         return found.Count == 0 ? NotFound() : found[0];
     }
 
+    /// <summary>Every seal the case has had, the newest first. For those who can work with cases, also for one that has been retired.</summary>
+    [HttpGet("{id:int}/seals")]
+    [Authorize(Policy = Policies.CanEditEquipment)]
+    public async Task<ActionResult<List<CaseSealDto>>> Seals(int drId, int id, CancellationToken ct)
+    {
+        if (!await CanUseDrAsync(drId, ct)) return NotFound();
+        var center = ShippingRules.CanSendFromLogisticsCenter(currentUser.EquipmentRole);
+        if (!await Db.InventoryItems.AnyAsync(i => i.Id == id && i.ItemType!.IsCase
+            && (i.DisasterResponseId == drId || (center && i.Location!.IsLogisticsCenter)), ct)) return NotFound();
+        return await Db.CaseSeals.AsNoTracking().Where(s => s.CaseId == id).OrderByDescending(s => s.Id)
+            .Select(s => new CaseSealDto(s.Number, s.SealedAtUtc, s.SealedBy, s.BrokenAtUtc, s.BrokenBy)).ToListAsync(ct);
+    }
+
     /// <summary>What could be put in this case: loose stock on the same shelf, and anything of its DR recorded as missing.</summary>
     [HttpGet("{id:int}/candidates")]
     [Authorize(Policy = Policies.CanEditEquipment)]
@@ -178,6 +192,7 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
         if (dto.ItemIds is null || dto.ItemIds.Count > 500) return BadRequest("List what is in the case (500 items at most).");
         if (dto.Unpack && dto.Sealed) return BadRequest("A case cannot be sealed while it is being emptied.");
         if (dto.Sealed && dto.ItemIds.Count == 0) return BadRequest("Put at least one item in the case before sealing it.");
+        if (Clean(dto.SealNumber).Length > 40) return BadRequest("A seal number can be at most 40 characters.");
         if (dto.Maintenance?.Values.Any(v => (v?.Trim().Length ?? 0) > 500) == true) return BadRequest("A maintenance issue can be at most 500 characters.");
         var caseItem = await Cases(drId).Include(i => i.Location).Include(i => i.ItemType).FirstOrDefaultAsync(i => i.Id == id, ct);
         if (caseItem is null) return NotFound();
@@ -237,7 +252,12 @@ public class CasesController(IApplicationDbContext db, IDrAccessScope scope, ICu
                 foreach (var open in await Db.ItemNotes.Where(n => n.ItemId == item.Id && n.IsMaintenance && n.ResolvedAtUtc == null).ToListAsync(ct))
                     (open.ResolvedAtUtc, open.ResolvedBy) = (DateTime.UtcNow, currentUser.UserName);
         }
-        caseItem.IsSealed = dto.Sealed;
+        var touched = incoming.Count > 0 || current.Any(i => !wanted.Contains(i.Id));
+        // Without seals, packing a case says nothing about one; a seal it had from before still counts as broken once it is opened.
+        if (!(await CaseOptions.ReadAsync(Db, ct)).UseSeals)
+            caseItem.IsSealed = caseItem.IsSealed && !touched && !dto.Unpack && !dto.UnfoundAreMissing;
+        else if (!dto.Sealed) caseItem.IsSealed = false;
+        else if (!caseItem.IsSealed || touched || dto.SealNumber is not null) caseItem.PutSeal(Clean(dto.SealNumber));
         // Opening a case empties it: what was found is now loose on the shelf, and a case among it keeps its own contents.
         if (dto.Unpack)
             foreach (var item in current.Concat(incoming).Where(i => wanted.Contains(i.Id))) item.ParentCaseId = null;

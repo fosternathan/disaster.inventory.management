@@ -307,8 +307,10 @@ public static class ScenarioSeeder
         };
         db.ItemNotes.Add(noted);
         await db.SaveChangesAsync(ct);
-        // Saving stamps a new note with the time it was saved.
+        // Saving stamps a new note with the time it was saved, and a new seal with that and whoever saved it.
         noted.CreatedAtUtc = now.AddDays(-3);
+        foreach (var seal in await db.CaseSeals.Where(s => s.BrokenAtUtc == null).ToListAsync(ct))
+            (seal.SealedAtUtc, seal.SealedBy) = (now.AddDays(-12), "logistics@example.org");
         await db.SaveChangesAsync(ct);
     }
 
@@ -471,7 +473,8 @@ public static class ScenarioSeeder
         var rtvCase = c.Item("CASE-LE547", SeedScenarios.ReadyToReturnCase, "Dell E5470 Laptop - 6PK", hq, vendor: nhq, manufacturer: "Pelican", model: "1620");
         for (var i = 1; i <= 2; i++) c.Item("LT-E5470", $"RTV-{i:0000}", "Laptop: Dell E5470", hq, parent: rtvCase, serial: $"SN-RTV-{i:0000}", vendor: nhq);
         // 12. A received case nobody has opened yet, and an item with a maintenance issue waiting to go back
-        laptopCase.IsSealed = true;
+        c.Db.CaseSeals.Add(new CaseSeal { Case = laptopCase, Number = SeedScenarios.EarlierCaseSealNumber, SealedAtUtc = c.Now.AddDays(-20), SealedBy = "logistics@example.org", BrokenAtUtc = c.Now.AddDays(-12), BrokenBy = "logistics@example.org" });
+        laptopCase.PutSeal(SeedScenarios.CaseSealNumber);
         hotspotCase.MaintenanceNote = SeedScenarios.CaseMaintenanceIssue;
         c.Db.InventoryItems.Local.Single(i => i.DisasterResponse == c.Dr && i.ItemNumber == "RTV-0001").MaintenanceNote = SeedScenarios.MaintenanceIssue;
         // 13. A box holding things that have no case of their own

@@ -1,6 +1,7 @@
 import { SettingsColor } from '@fluentui/react-icons';
 import { PageHeader } from '../../components/PageHeader';
 import { StockTilesCard } from '../stock-tiles/StockTilesCard';
+import { CaseOptionsCard } from './CaseOptionsCard';
 import { CustomizeCard } from './CustomizeCard';
 import { HeaderLogoCard } from './HeaderLogoCard';
 
@@ -10,6 +11,13 @@ export const TileSettingsPage = () => (
   <div>
     <PageHeader title="Dashboard and SitRep tiles" icon={<SettingsColor />} />
     <StockTilesCard />
+  </div>
+);
+
+export const CaseSettingsPage = () => (
+  <div>
+    <PageHeader title="Cases and seals" icon={<SettingsColor />} />
+    <CaseOptionsCard />
   </div>
 );
 

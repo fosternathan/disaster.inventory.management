@@ -27,6 +27,7 @@ import type { AppSetting } from '../../api/types';
 import { DEFAULT_NAME } from '../../app/brandingStore';
 import { useItemGroupTiles } from '../stock-tiles/stockTiles.api';
 import { useBranding } from './branding.api';
+import { useSavedCaseOptions } from '../cases/caseOptions.api';
 
 /**
  * Admin key/value application settings: search the grid, click a row's edit icon, and the
@@ -49,6 +50,7 @@ export function AppSettingsCard() {
   const navigate = useNavigate();
   const groups = useItemGroupTiles().data;
   const branding = useBranding().data;
+  const cases = useSavedCaseOptions().data;
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
@@ -60,11 +62,12 @@ export function AppSettingsCard() {
     const all: Row[] = [
       ...data.map((setting) => ({ label: settingLabel(setting), value: setting.value, setting })),
       { label: 'Dashboard and SitRep tiles', to: '/settings/tiles', value: groups ? `${groups.filter((g) => g.showOnDashboard).length} on the dashboard, ${groups.filter((g) => g.showOnSitrep).length} on the SitRep` : '' },
+      { label: 'Cases and seals', to: '/settings/cases', value: cases ? `Seals are ${cases.useSeals ? 'used' : 'not used'}, cases in ${cases.caseWeight.toLowerCase()}${cases.caseItalic ? ' italic' : ''} type` : '' },
       { label: 'Header logo', to: '/settings/logo', value: branding ? (branding.logoDataUrl ? 'Your own logo' : 'The default logo') : '' },
       { label: 'Names and color', to: '/settings/names', value: branding ? `${branding.appName || DEFAULT_NAME}, ${branding.color || 'built-in color'}` : '' },
     ].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
     return term ? all.filter((r) => `${'setting' in r ? r.setting.key : ''} ${r.label} ${r.value}`.toLowerCase().includes(term)) : all;
-  }, [data, search, groups, branding]);
+  }, [data, search, groups, branding, cases]);
 
   const editing = data?.find((s) => s.id === editingId) ?? null;
 

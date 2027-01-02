@@ -42,6 +42,7 @@ public interface IApplicationDbContext
     DbSet<CountLine> CountLines { get; }
     DbSet<OutboundEmail> Outbox { get; }
     DbSet<ItemNote> ItemNotes { get; }
+    DbSet<CaseSeal> CaseSeals { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<NotificationRead> NotificationReads { get; }
     DbSet<ItemConfirmation> ItemConfirmations { get; }

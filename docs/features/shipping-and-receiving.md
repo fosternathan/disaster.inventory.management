@@ -32,9 +32,21 @@ Issuing anything takes it out of its case and marks that case open.
 
 1. **New case** on Equipment > Inventory: a number, a case type and a location. The dimensions come from the case type and can be changed for this case. Saving opens the case.
 2. **Fill it.** The case shows what is in it as **Items** and **Cases** (cases packed inside it), and beside that everything that could go in: loose stock at the same location, what is in another case there, and what is recorded as missing (adding it means it is found). Choose an **Item type** to see only that kind (each type shows how many there are; **Tick all** takes every one shown), or find something by number, serial, asset number or description. Ticks stay when you change the type, so one case can be filled from several types before you press Add. Tick what goes in and press **Add**, or **drag** it onto the case; dragging a ticked one brings everything ticked. A touch screen has no dragging, so phones and tablets use the button. **Remove** takes something out.
-3. **Seal this case** when it is ready. It needs at least one item, and the Shipping permission on the DR. The send wizard still checks the contents, and offers the "seal has not been broken" shortcut for a sealed case.
+3. **Seal this case** when it is ready, and type or scan the [number of its seal](#seals-and-their-history) (or leave it empty). It needs at least one item, and the Shipping permission on the DR. The send wizard still checks the contents, and offers the "seal has not been broken" shortcut for a sealed case.
 
 Adding or removing anything breaks the seal, also from the item form and also of the case something was taken from. **Break the seal** marks a case open without changing what is in it. **Open this case** is for a case that arrived: it scans everything out and leaves the case empty.
+
+## Seals and their history
+
+A case can be sealed again as often as needed, each time with a new seal:
+
+- **Seal this case** (or **Put on a new seal**, for one that is still sealed) in the open case asks for the seal's number, at most 40 characters. It can be left empty. The send wizard asks for it too, unless the seal was never broken, when the case keeps the seal it has.
+- The number shows in the open case, in the **Condition** column of the Inventory list, on the count sheet, and on the packing list, which keeps saying what the case left with after it has been opened.
+- **Every seal is kept**: its number, who recorded it and when, and who broke or replaced it and when. **Seal history** in the open case shows them, and so does the **Seals** tab of the case's history, to everyone who can edit equipment on the DR (`GET .../cases/{id}/seals`).
+- The history is written when a case is saved, so every way of opening one is in it: packing, issuing, opening it, or taking something out from the item form. A case that arrives unsealed is marked sealed when it is received, which is recorded under the name of whoever received it.
+- A case that was sealed before this was built starts its history with a seal that has no number or date.
+
+**Settings > Cases and seals** turns seals off for the whole installation. Nothing about them is then shown or asked for, and packing a case no longer seals it. What was recorded is kept and shows again if seals are turned back on. Scenarios 272 to 276.
 
 ## Cases inside cases
 

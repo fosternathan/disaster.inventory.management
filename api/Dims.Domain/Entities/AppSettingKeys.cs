@@ -17,6 +17,8 @@ public static class AppSettingKeys
     public const string HeaderLogo = "HeaderLogo";
     /// <summary>This installation's own names and color, as JSON (managed on the Settings page).</summary>
     public const string Customization = "Customization";
+    /// <summary>Whether cases have seals, and how cases look on the Inventory list, as JSON (its own page under Settings).</summary>
+    public const string CaseOptions = "CaseOptions";
     /// <summary>"true" when hotels are also read from Disaster Lodging Management, and the address of its API. Both have their own card on the Settings page.</summary>
     public const string LodgingHotelsEnabled = "LodgingHotelsEnabled";
     public const string LodgingApiUrl = "LodgingApiUrl";

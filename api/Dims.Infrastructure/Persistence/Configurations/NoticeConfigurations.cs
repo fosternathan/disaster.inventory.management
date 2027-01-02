@@ -58,6 +58,18 @@ public sealed class ItemNoteConfiguration : IEntityTypeConfiguration<ItemNote>
     }
 }
 
+public sealed class CaseSealConfiguration : IEntityTypeConfiguration<CaseSeal>
+{
+    public void Configure(EntityTypeBuilder<CaseSeal> builder)
+    {
+        builder.Property(s => s.Number).HasMaxLength(40).IsRequired();
+        builder.Property(s => s.SealedBy).HasMaxLength(256).IsRequired();
+        builder.Property(s => s.BrokenBy).HasMaxLength(256).IsRequired();
+        builder.HasIndex(s => s.CaseId);
+        builder.HasOne(s => s.Case).WithMany().HasForeignKey(s => s.CaseId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 {
     public void Configure(EntityTypeBuilder<Notification> builder)

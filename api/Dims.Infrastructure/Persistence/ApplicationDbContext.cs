@@ -19,6 +19,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
     public DbSet<OutboundEmail> Outbox => Set<OutboundEmail>();
     public DbSet<ItemNote> ItemNotes => Set<ItemNote>();
+    public DbSet<CaseSeal> CaseSeals => Set<CaseSeal>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<NotificationRead> NotificationReads => Set<NotificationRead>();
     public DbSet<ItemConfirmation> ItemConfirmations => Set<ItemConfirmation>();
@@ -64,6 +65,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        await RecordSealsAsync(cancellationToken);
+
         // Added entities don't have a real (identity) Id until after the insert,
         // so audit capture happens in two phases: Modified/Deleted before save
         // (their Id is already known), Added after save (once Id is assigned).
@@ -105,6 +108,27 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return result;
+    }
+
+    /// <summary>
+    /// Keeps the history of each case's seals. A case is opened in many ways (packing, issuing, opening after it arrives, going missing),
+    /// so this looks at what is being saved instead of trusting each of them to say so.
+    /// </summary>
+    private async Task RecordSealsAsync(CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var entry in ChangeTracker.Entries<InventoryItem>().Where(e => e.State is not (EntityState.Deleted or EntityState.Detached)).ToList())
+        {
+            var item = entry.Entity;
+            if (!item.IsSealed && item.SealNumber.Length > 0) item.SealNumber = string.Empty;
+            var was = entry.State != EntityState.Added && entry.OriginalValues.GetValue<bool>(nameof(InventoryItem.IsSealed));
+            var put = item.IsSealed && (!was || item.NewSeal || entry.OriginalValues.GetValue<string>(nameof(InventoryItem.SealNumber)) != item.SealNumber);
+            if (was && (put || !item.IsSealed))
+                foreach (var broken in await CaseSeals.Where(s => s.CaseId == item.Id && s.BrokenAtUtc == null).ToListAsync(ct))
+                    (broken.BrokenAtUtc, broken.BrokenBy) = (now, _currentUser.UserName);
+            if (put) CaseSeals.Add(new CaseSeal { Case = item, Number = item.SealNumber, SealedAtUtc = now, SealedBy = _currentUser.UserName });
+            item.SealRecorded();
+        }
     }
 
     /// <summary>

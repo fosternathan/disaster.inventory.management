@@ -2,7 +2,7 @@ namespace Dims.Application.Documents;
 
 public record PackingListItem(string ItemNumber, string Description, string SerialNumber, string MaintenanceNote);
 
-public record PackingListCase(string CaseNumber, string Description, string TrackingNumber, List<PackingListItem> Items, string Size = "");
+public record PackingListCase(string CaseNumber, string Description, string TrackingNumber, List<PackingListItem> Items, string Size = "", string SealNumber = "");
 
 public record PackingList(string DrNumber, string DrName, string From, string To, DateTime? ShippedAtUtc, bool WithMaintenance, List<PackingListCase> Cases, string AppName = Branding.Customization.DefaultName);
 
@@ -45,6 +45,7 @@ public static class PackingListDocument
             Lines($"CASE {c.CaseNumber}: {c.Description} ({c.Items.Count} item(s))", Left, Right - Left, 11, bold: true);
             if (c.TrackingNumber.Length > 0) Lines($"Tracking number: {c.TrackingNumber}", Left, Right - Left);
             if (c.Size.Length > 0) Lines($"Dimensions: {c.Size}", Left, Right - Left);
+            if (c.SealNumber.Length > 0) Lines($"Seal number: {c.SealNumber}", Left, Right - Left);
             foreach (var item in c.Items)
             {
                 var serial = item.SerialNumber.Length > 0 ? $", serial {item.SerialNumber}" : "";

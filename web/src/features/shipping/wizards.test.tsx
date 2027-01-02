@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { CaseContent, CaseDetail, ShipmentDetail } from '../../api/types'
 
 const mocks = vi.hoisted(() => ({
+  options: {} as object,
   role: 'Admin',
   lookup: vi.fn(),
   candidates: [] as unknown[] | undefined,
@@ -20,6 +21,10 @@ const mocks = vi.hoisted(() => ({
   receive: vi.fn(),
 }))
 
+vi.mock('../cases/caseOptions.api', async (original) => {
+  const real = await original<typeof import('../cases/caseOptions.api')>()
+  return { ...real, useCaseOptions: () => ({ ...real.DEFAULT_CASE_OPTIONS, ...mocks.options }) }
+})
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { role: mocks.role } }) }))
 vi.mock('../lookups/lookups.api', () => ({ useLookupCategory: () => ({ labelFor: (c: string) => c, optionsFor: () => [{ code: 'FedEx', name: 'FedEx' }] }) }))
 vi.mock('../equipment/equipment.api', () => ({
@@ -109,7 +114,7 @@ describe('SendWizard', () => {
     fireEvent.change(screen.getByLabelText('Maintenance issue for P-1'), { target: { value: 'Cracked' } })
     await user.click(confirm())
 
-    expect(mocks.setContents.mock.calls[0][0]).toEqual({ caseId: 40, itemIds: [101, 103], sealed: true, unfoundAreMissing: false, maintenance: { 101: 'Cracked', 103: '' } })
+    expect(mocks.setContents.mock.calls[0][0]).toEqual({ caseId: 40, itemIds: [101, 103], sealed: true, sealNumber: '', unfoundAreMissing: false, maintenance: { 101: 'Cracked', 103: '' } })
     await user.click(screen.getByRole('button', { name: 'Ship', hidden: true }))
     await user.click(await screen.findByRole('button', { name: 'Print packing list', hidden: true }))
 
@@ -228,6 +233,24 @@ describe('SendWizard', () => {
     expect(screen.queryByLabelText('Scan each item in the case')).not.toBeInTheDocument()
     await user.click(confirm())
     expect(mocks.setContents.mock.calls[0][0]).toMatchObject({ itemIds: [101, 102], sealed: true })
+    // The seal it has stays, so no new one is recorded.
+    expect(mocks.setContents.mock.calls[0][0]).not.toHaveProperty('sealNumber')
+  })
+
+  // Scenarios 272 and 276.
+  it('asks for the number of the new seal, unless seals are not used', async () => {
+    const user = userEvent.setup()
+    await toContents(user)
+    await user.type(screen.getByLabelText('Number of the new seal'), 'A-9')
+    await user.click(screen.getByLabelText('The seal on this case has not been broken'))
+    expect(screen.queryByLabelText('Number of the new seal')).not.toBeInTheDocument()
+    cleanup()
+
+    mocks.options = { useSeals: false }
+    await toContents(user)
+    expect(screen.queryByLabelText('Number of the new seal')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('The seal on this case has not been broken')).not.toBeInTheDocument()
+    mocks.options = {}
   })
 
   it('packs a new box for things that have no case', async () => {

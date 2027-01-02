@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CountSessionDetail, InventoryItem, Location } from '../../api/types'
 
 const mocks = vi.hoisted(() => ({
+  options: {} as object,
   noteChange: vi.fn(),
   canEditEquipment: true,
   all: false,
@@ -35,6 +36,10 @@ const mocks = vi.hoisted(() => ({
 const mutation = (fn: ReturnType<typeof vi.fn>) => ({ mutate: fn, reset: vi.fn(), isPending: false, isError: false, error: null })
 const query = (data: unknown) => ({ data, isLoading: false, isError: false, dataUpdatedAt: 0, isFetching: false })
 
+vi.mock('../cases/caseOptions.api', async (original) => {
+  const real = await original<typeof import('../cases/caseOptions.api')>()
+  return { ...real, useCaseOptions: () => ({ ...real.DEFAULT_CASE_OPTIONS, ...mocks.options }) }
+})
 vi.mock('../../app/useMyScreens', () => ({ useCanSeeScreen: () => (path: string) => !mocks.hidden.includes(path) }))
 // The on-site confirmations have their own tests.
 vi.mock('../missing/ConfirmationsNotice', () => ({ ConfirmationsNotice: () => null }))
@@ -398,6 +403,31 @@ describe('InventoryPage cases', () => {
     expect(screen.getByRole('cell', { name: 'Needs maintenance' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Sealed, Needs maintenance' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Row colors' })).toHaveTextContent('Case, sealedCase, not sealedItem or case that needs maintenance')
+  })
+
+  // Scenarios 276 and 277.
+  it('follows the settings for seals, colors and the font of cases', () => {
+    mocks.inventory = [
+      item({ id: 1, itemNumber: 'PLAIN' }), item({ id: 2, itemNumber: 'BROKEN', maintenanceNote: 'Cracked' }),
+      item({ id: 3, itemNumber: 'SHUT', isCase: true, isSealed: true, sealNumber: 'A-1' }), item({ id: 4, itemNumber: 'OPEN', isCase: true }),
+    ]
+    const look = (number: string) => getComputedStyle(screen.getAllByRole('row').find((r) => within(r).queryByText(number))!)
+    mocks.options = { sealedColor: 'Teal', openColor: 'None', caseWeight: 'Regular', caseItalic: true }
+    wrap(<InventoryPage />)
+    expect(screen.getByRole('cell', { name: 'Sealed (A-1)' })).toBeInTheDocument()
+    expect(look('OPEN').backgroundColor).toBe(look('PLAIN').backgroundColor)
+    expect([look('SHUT').fontStyle, look('OPEN').fontStyle, look('PLAIN').fontStyle]).toEqual(['italic', 'italic', look('BROKEN').fontStyle])
+    expect(look('PLAIN').fontStyle).not.toBe('italic')
+    expect(screen.getByRole('group', { name: 'Row colors' })).toHaveTextContent('Case, sealedItem or case that needs maintenance')
+    cleanup()
+
+    mocks.options = { useSeals: false }
+    wrap(<InventoryPage />)
+    expect(look('SHUT').backgroundColor).toBe(look('OPEN').backgroundColor)
+    expect(look('SHUT').backgroundColor).not.toBe(look('PLAIN').backgroundColor)
+    expect(screen.queryByRole('cell', { name: /ealed/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Row colors' })).toHaveTextContent('CaseItem or case that needs maintenance')
+    mocks.options = {}
   })
 
   // Scenario 257.

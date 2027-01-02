@@ -4,7 +4,11 @@ import { FluentProvider, webLightTheme } from '@fluentui/react-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CaseDetail } from '../../api/types'
 
-const mocks = vi.hoisted(() => ({ setContents: vi.fn(), setSize: vi.fn() }))
+const mocks = vi.hoisted(() => ({ setContents: vi.fn(), setSize: vi.fn(), options: {} as object, seals: [] as unknown[] }))
+vi.mock('./caseOptions.api', async (original) => {
+  const real = await original<typeof import('./caseOptions.api')>()
+  return { ...real, useCaseOptions: () => ({ ...real.DEFAULT_CASE_OPTIONS, ...mocks.options }) }
+})
 vi.mock('./cases.api', () => ({
   useCandidates: () => ({ data: [
     { id: 103, itemNumber: 'P-3', description: 'Phone', serialNumber: '', assetNumber: '', status: 'InStock', maintenanceNote: '', sizeFits: true, loose: true, typeName: 'CELL-VS' },
@@ -12,6 +16,7 @@ vi.mock('./cases.api', () => ({
     { id: 105, itemNumber: 'C-5', description: 'Small case', serialNumber: '', assetNumber: '', status: 'InStock', maintenanceNote: '', loose: false, isCase: true, typeName: 'CASE-VZN' },
     { id: 106, itemNumber: 'P-6', description: 'Phone', serialNumber: '', assetNumber: '', status: 'InStock', maintenanceNote: '', loose: true, typeName: 'CELL-VS' },
   ], isLoading: false, isError: false }),
+  useCaseSeals: () => ({ data: mocks.seals, isLoading: false, isError: false }),
   useSetCaseSize: () => ({ mutate: mocks.setSize, reset: vi.fn(), isPending: false, isError: false, error: null }),
   useSetContents: () => ({ mutate: mocks.setContents, isPending: false, isError: false, error: null }),
 }))
@@ -24,7 +29,7 @@ const wrap = (canEdit: boolean, over: Partial<CaseDetail> = {}, canSeal?: boolea
   render(<FluentProvider theme={webLightTheme}><CaseDialog drId={7} box={{ ...box, ...over }} canEdit={canEdit} canSeal={canSeal} onClose={() => undefined} /></FluentProvider>)
 const button = (name: string) => screen.queryByRole('button', { name, hidden: true })
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => { vi.clearAllMocks(); mocks.options = {}; mocks.seals = [] })
 afterEach(cleanup)
 
 describe('CaseDialog', () => {
@@ -137,13 +142,59 @@ describe('CaseDialog', () => {
   })
 
   // Scenario 263.
+  // Scenarios 272 and 273.
+  it('seals a case with the number of its seal, and puts a new seal on one that is sealed', async () => {
+    mocks.setContents.mockImplementation((dto: { sealed: boolean; sealNumber?: string }, o: { onSuccess: (c: CaseDetail) => void }) => o.onSuccess({ ...box, isSealed: dto.sealed, sealNumber: dto.sealNumber }))
+    const user = userEvent.setup()
+    wrap(true, { isSealed: false })
+    await user.click(button('Seal this case')!)
+    await user.type(screen.getByLabelText('Seal number'), ' A-1 {Enter}')
+    expect(mocks.setContents.mock.calls[0][0]).toEqual({ caseId: 40, itemIds: [101, 102], sealed: true, sealNumber: 'A-1' })
+    expect(screen.getByText('VZN-C01 is sealed with seal A-1 and ready to ship.')).toBeInTheDocument()
+    expect(screen.getByText(/Seal: Sealed, number A-1\./)).toBeInTheDocument()
+
+    await user.click(button('Put on a new seal')!)
+    expect(screen.getByLabelText('Seal number')).toHaveValue('')
+    await user.click(button('Cancel')!)
+    expect(screen.queryByLabelText('Seal number')).not.toBeInTheDocument()
+    await user.click(button('Put on a new seal')!)
+    await user.type(screen.getByLabelText('Seal number'), 'A-2')
+    await user.click(button('Save the seal')!)
+    expect(mocks.setContents.mock.calls[1][0]).toMatchObject({ sealed: true, sealNumber: 'A-2' })
+  })
+
+  // Scenario 273.
+  it('shows every seal the case has had', async () => {
+    mocks.seals = [
+      { number: 'A-2', sealedAtUtc: '2026-12-02T10:00:00', sealedBy: 'pat@example.org', brokenAtUtc: null, brokenBy: '' },
+      { number: '', sealedAtUtc: null, sealedBy: '', brokenAtUtc: '2026-12-01T10:00:00', brokenBy: 'sam@example.org' },
+    ]
+    const user = userEvent.setup()
+    wrap(true)
+    expect(screen.queryByText('Seal A-2')).not.toBeInTheDocument()
+    await user.click(button('Seal history')!)
+    const [now, before] = within(screen.getByRole('list', { name: 'Seals', hidden: true })).getAllByRole('listitem', { hidden: true }).map((i) => i.textContent)
+    expect(now).toMatch(/^Seal A-2Recorded .* by pat@example\.orgOn the case now$/)
+    expect(before).toMatch(/^Seal with no number recordedOn the case before seals were recordedBroken or replaced .* by sam@example\.org$/)
+  })
+
+  // Scenario 276.
+  it('says nothing about seals when they are not used', () => {
+    mocks.options = { useSeals: false }
+    wrap(true)
+    expect(screen.queryByText(/Seal/)).not.toBeInTheDocument()
+    expect(button('Break the seal')).not.toBeInTheDocument()
+    expect(button('Open this case')).toBeInTheDocument()
+  })
+
   it('seals an open case, and breaks the seal of a sealed one', async () => {
     mocks.setContents.mockImplementation((dto: { sealed: boolean }, o: { onSuccess: (c: CaseDetail) => void }) => o.onSuccess({ ...box, isSealed: dto.sealed }))
     const user = userEvent.setup()
     wrap(true, { isSealed: false })
     expect(button('Break the seal')).not.toBeInTheDocument()
     await user.click(button('Seal this case')!)
-    expect(mocks.setContents.mock.calls[0][0]).toEqual({ caseId: 40, itemIds: [101, 102], sealed: true })
+    await user.click(button('Save the seal')!)
+    expect(mocks.setContents.mock.calls[0][0]).toEqual({ caseId: 40, itemIds: [101, 102], sealed: true, sealNumber: '' })
     expect(screen.getByText('VZN-C01 is sealed and ready to ship.')).toBeInTheDocument()
     expect(button('Seal this case')).not.toBeInTheDocument()
 

@@ -89,6 +89,7 @@ for (const width of [375, 768, 1280]) {
     await page.getByRole('button', { name: 'Save dimensions' }).click();
     await expect(page.getByText('Dimensions: 24 × 14 × 13.5 in')).toBeVisible();
     await page.getByRole('button', { name: 'Seal this case' }).click();
+    await page.getByRole('button', { name: 'Save the seal' }).click();
     await expect(page.getByText(/Seal: Sealed\./)).toBeVisible();
     await page.screenshot({ path: `test-results/case-fill-${width}.png` });
     const overflow = await page.getByRole('dialog').evaluate((d) => d.scrollWidth - d.clientWidth);

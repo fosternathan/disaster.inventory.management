@@ -85,6 +85,10 @@ public static class SeedScenarios
     /// <summary>What is wrong with a case itself: the hot spot case at the tornado headquarters.</summary>
     public const string CaseMaintenanceIssue = "A latch is broken.";
 
+    /// <summary>The seal on the received laptop case, and the one it had before it was opened and sealed again.</summary>
+    public const string CaseSealNumber = "RC-004512";
+    public const string EarlierCaseSealNumber = "RC-004377";
+
     // 13. A cardboard box of mixed items
     public const string MixedBox = "BOX-0001";
     /// <summary>Its own size inside, bigger than the 18 x 14 x 12 of its item type.</summary>

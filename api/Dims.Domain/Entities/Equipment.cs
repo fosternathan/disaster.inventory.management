@@ -185,6 +185,24 @@ public class Staff : AuditableEntity
     public bool IsActive { get; set; } = true;
 }
 
+/// <summary>
+/// One seal that was put on a case, and when it was broken or replaced. Written when an item is saved (ApplicationDbContext), so
+/// every way of sealing or opening a case is in it.
+/// </summary>
+public class CaseSeal
+{
+    public int Id { get; set; }
+    public int CaseId { get; set; }
+    public InventoryItem? Case { get; set; }
+    /// <summary>What is printed on the seal; empty when nobody recorded it.</summary>
+    public string Number { get; set; } = string.Empty;
+    /// <summary>Null for a case that was already sealed when this history began.</summary>
+    public DateTime? SealedAtUtc { get; set; }
+    public string SealedBy { get; set; } = string.Empty;
+    public DateTime? BrokenAtUtc { get; set; }
+    public string BrokenBy { get; set; } = string.Empty;
+}
+
 /// <summary>One physical thing: a phone, a laptop, or a case holding other things. Legacy: `Inventory`.</summary>
 public class InventoryItem : AuditableEntity, ISized
 {
@@ -196,6 +214,14 @@ public class InventoryItem : AuditableEntity, ISized
 
     /// <summary>A case only: its seal has not been broken since it was packed, so its contents have not been looked at.</summary>
     public bool IsSealed { get; set; }
+    /// <summary>The number on the seal it has now; empty when it has none, or nobody recorded it. Every seal it has had is a <see cref="CaseSeal"/>.</summary>
+    public string SealNumber { get; set; } = string.Empty;
+    /// <summary>Not stored: a seal was put on since this was read, so saving records it even when the case was sealed before.</summary>
+    public bool NewSeal { get; private set; }
+
+    public void PutSeal(string number) => (IsSealed, SealNumber, NewSeal) = (true, number, true);
+    public void SealRecorded() => NewSeal = false;
+
     /// <summary>A case only: its own size inside, in inches. Starts as its item type's and can then differ from it.</summary>
     public decimal? LengthInches { get; set; }
     public decimal? WidthInches { get; set; }

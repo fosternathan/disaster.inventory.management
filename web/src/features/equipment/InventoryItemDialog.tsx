@@ -1,7 +1,6 @@
-import { getErrorMessage } from '../../api/errors';
 import { useMemo, useState } from 'react';
 import {
-  Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Field, Input, MessageBar, MessageBarBody, Option,
 } from '@fluentui/react-components';
 import { Dropdown } from '../../components/Dropdown';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
@@ -9,8 +8,9 @@ import type { DisasterResponse, UpsertInventoryItem } from '../../api/types';
 import { sizeInputs, sizeProblem, toSize, type Sized } from './caseSize';
 import { SizeFields } from './SizeFields';
 import { splitAccessories } from './accessories';
-import { useAccessories, useAddAccessory } from './accessories.api';
+import { AccessoryFields } from './AccessoryFields';
 import { useInventory, useItemTypes, useLocations, useVendors } from './equipment.api';
+import { useAccessoryPick } from './useAccessoryPick';
 
 const EMPTY: UpsertInventoryItem = { itemNumber: '', itemTypeId: 0, assetNumber: '', serialNumber: '', description: '', manufacturer: '', modelNumber: '', parentCaseId: null, locationId: null, vendorId: null, purchasePrice: null, receivedVia: '', accessories: '' };
 
@@ -44,33 +44,22 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
   const locations = useLocations(drId);
   const vendors = useVendors(drId);
   const inventory = useInventory(drId, { includeWarehouse: true });
-  // The ticks and the typed "other" text are kept apart so a comma being typed is not tidied away under the cursor.
-  const listed = useAccessories();
-  const addAccessory = useAddAccessory();
-  // What the item already has is ticked whether or not it is on the shared list.
-  const [ticked, setTicked] = useState(() => splitAccessories(form.accessories));
-  const [other, setOther] = useState('');
-  const choices = [...listed, ...ticked.filter((a) => !listed.includes(a))];
-  const accessories = [...new Set([...choices.filter((a) => ticked.includes(a)), ...splitAccessories(other)])].join(', ');
-  // Saves what is typed to the shared list, so it is a tick on every item from now on.
-  const addToList = async () => {
-    try {
-      const added: string[] = [];
-      for (const name of splitAccessories(other)) added.push(await addAccessory.mutateAsync(name));
-      setTicked((t) => [...new Set([...t, ...added])]);
-      setOther('');
-    } catch {
-      // The mutation holds the message.
-    }
-  };
+  const pick = useAccessoryPick(form.accessories);
   const set = <K extends keyof UpsertInventoryItem>(key: K, value: UpsertInventoryItem[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const type = types.data?.find((t) => t.id === form.itemTypeId);
+  const usual = splitAccessories(type?.defaultAccessories);
   const sizeWrong = type?.isCase ? sizeProblem(size) : '';
-  // A case starts with the dimensions of the type chosen; they can then be changed for this case.
+  // A case starts with the dimensions of the type chosen; they can then be changed for this case. A new item also starts with its
+  // type's default accessories: choosing another type swaps them and keeps what else was ticked.
   const chooseType = (id: number) => {
     set('itemTypeId', id);
-    if (id !== form.itemTypeId) setSize(sizeInputs(types.data?.find((t) => t.id === id)));
+    if (id === form.itemTypeId) return;
+    const next = types.data?.find((t) => t.id === id);
+    setSize(sizeInputs(next));
+    if (itemId !== undefined) return;
+    pick.tick(usual, false);
+    pick.tick(splitAccessories(next?.defaultAccessories), true);
   };
   // A case can be packed in a case, but not in itself or in one it already holds.
   const insideThis = (all: { id: number; parentCaseId: number | null }[], id: number) => {
@@ -99,7 +88,7 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
   return (
     <Dialog open={open} onOpenChange={(_, d) => onOpenChange(d.open)}>
       <DialogSurface style={{ width: 'min(980px, 95vw)', maxWidth: 'min(980px, 95vw)' }}>
-        <form onSubmit={(e) => { e.preventDefault(); if (canSave) onSubmit({ ...form, itemNumber: form.itemNumber.trim(), accessories, ...(type?.isCase ? { caseSize: toSize(size) } : {}) }); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (canSave) onSubmit({ ...form, itemNumber: form.itemNumber.trim(), accessories: pick.chosen.join(', '), ...(type?.isCase ? { caseSize: toSize(size) } : {}) }); }}>
           <DialogBody>
             <ThemedDialogTitle>{itemId !== undefined ? 'Edit item' : newCase ? 'New case' : 'New item'}</ThemedDialogTitle>
             <DialogContent className="form-grid">
@@ -172,16 +161,11 @@ export function InventoryItemDialog({ drId, drChoices, onDrChange, open, onOpenC
                 </Dropdown>
               </Field>
               <Field label="Purchase price"><Input type="number" min={0} step="0.01" value={price} onChange={(_, d) => set('purchasePrice', d.value === '' ? null : Number(d.value))} /></Field>
-              <Field label="Accessories" className="full" hint="What goes with this item. These are offered as ticks when it is issued.">
-                <div role="group" aria-label="Accessories" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
-                  {choices.map((name) => (
-                    <Checkbox key={name} label={name} checked={ticked.includes(name)} onChange={(_, d) => setTicked((t) => (d.checked ? [...t, name] : t.filter((a) => a !== name)))} />
-                  ))}
-                </div>
-              </Field>
-              <Field label="Other accessories" className="wide" hint="Separate several with commas. Add to the list to offer them on every item."><Input value={other} maxLength={300} onChange={(_, d) => setOther(d.value)} /></Field>
-              <div style={{ alignSelf: 'center' }}><Button type="button" disabled={!other.trim() || addAccessory.isPending} onClick={() => void addToList()}>Add to the list</Button></div>
-              {addAccessory.isError && <MessageBar intent="error" layout="multiline" className="full"><MessageBarBody>{getErrorMessage(addAccessory.error)}</MessageBarBody></MessageBar>}
+              <AccessoryFields pick={pick} hint={`What goes with this item. These are offered as ticks when it is issued.${itemId === undefined && usual.length > 0 ? ` It starts with the usual ones for ${type?.name}; change them if this one is different.` : ''}`}>
+                {itemId !== undefined && usual.some((a) => !pick.ticked.includes(a)) && (
+                  <div className="full"><Button type="button" onClick={() => pick.tick(usual, true)}>{`Tick the usual ones for ${type?.name}`}</Button></div>
+                )}
+              </AccessoryFields>
             </DialogContent>
             <DialogActions>
               <Button appearance="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>

@@ -84,6 +84,9 @@ public class ItemType : AuditableEntity, ISized
     public string DashboardColor { get; set; } = string.Empty;
     /// <summary>A DR with fewer than this many in stock is flagged to restock. Null: never flagged.</summary>
     public int? RestockBelow { get; set; }
+
+    /// <summary>What usually goes with an item of this type (charger, mouse...), comma separated. A new item starts with these and can then differ.</summary>
+    public string DefaultAccessories { get; set; } = string.Empty;
 }
 
 /// <summary>An item type may be packed in this case type.</summary>

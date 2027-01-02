@@ -22,7 +22,8 @@ public record UpsertVendorDto(string Code, string CompanyName, string? AddressLi
 public record ItemTypeDto(
     int Id, string Name, string Description, bool IsCase, int ItemGroupId, string ItemGroupName, string? ContainerName, string Prefix,
     bool NameRequiredForIssue, bool IsActive, List<int> ValidCaseTypeIds,
-    decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null, int? Capacity = null, string DashboardColor = "", int? RestockBelow = null);
+    decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null, int? Capacity = null, string DashboardColor = "", int? RestockBelow = null,
+    string DefaultAccessories = "");
 
 public record ItemTypeDashboardDto(string? Color = null, int? RestockBelow = null);
 
@@ -36,6 +37,7 @@ public record InventoryItemDto(
     decimal? LengthInches = null, decimal? WidthInches = null, decimal? HeightInches = null, bool IsSealed = false);
 
 /// <summary>Create or edit an item. A new item is in stock: give a location, or a case to pack it in (it then takes the case's location).
+/// <c>Accessories</c> left out gives a new item its type's default ones, and leaves an existing item's as they are; empty means none.
 /// <c>CaseSize</c> is for a case: left out, a new case takes its type's size and an existing one keeps what it has.</summary>
 public record UpsertInventoryItemDto(
     string ItemNumber, int ItemTypeId, string? AssetNumber = null, string? SerialNumber = null, string? Description = null,

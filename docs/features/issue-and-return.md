@@ -26,7 +26,7 @@ Taken from the Access `Property Issue` and `Property Return` forms and the `#frm
 
 ## Accessories
 
-Each inventory item lists what goes with it (Equipment > Inventory, edit the item: ticks for the accessories on Form 4611C, plus others typed with commas). Issuing shows them under each item, and under a case's contents, **ticked**; untick what is not going out. The record keeps each item's own list, which prints on the issue document and shows again when returning.
+Each inventory item lists what goes with it (Equipment > Inventory, edit the item: ticks for the accessories on Form 4611C, plus others typed with commas). A new item starts with its type's [default accessories](inventory.md#default-accessories). Issuing shows them under each item, and under a case's contents, **ticked**; untick what is not going out. The record keeps each item's own list, which prints on the issue document and shows again when returning.
 
 ## Issue document
 

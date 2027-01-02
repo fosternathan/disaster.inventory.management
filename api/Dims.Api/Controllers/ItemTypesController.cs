@@ -1,6 +1,7 @@
 using Dims.Api.Auth;
 using Dims.Application.Abstractions;
 using Dims.Application.Dtos;
+using Dims.Application.Mapping;
 using Dims.Domain.Entities;
 using Dims.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -39,9 +40,10 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
                 t.Capacity,
                 t.DashboardColor,
                 t.RestockBelow,
+                t.DefaultAccessories,
                 Valid = t.ValidCases.Select(v => v.CaseItemTypeId).ToList(),
             }).ToListAsync(ct);
-        return types.Select(t => new ItemTypeDto(t.Id, t.Name, t.Description, t.IsCase, t.ItemGroupId, t.Group, t.Container, t.Prefix, t.NameRequiredForIssue, t.IsActive, t.Valid, t.LengthInches, t.WidthInches, t.HeightInches, t.Capacity, t.DashboardColor, t.RestockBelow)).ToList();
+        return types.Select(t => new ItemTypeDto(t.Id, t.Name, t.Description, t.IsCase, t.ItemGroupId, t.Group, t.Container, t.Prefix, t.NameRequiredForIssue, t.IsActive, t.Valid, t.LengthInches, t.WidthInches, t.HeightInches, t.Capacity, t.DashboardColor, t.RestockBelow, t.DefaultAccessories)).ToList();
     }
 
     /// <summary>Sets which case types an item type may be packed in; an empty list means any case. What is already packed stays.</summary>
@@ -82,6 +84,20 @@ public class ItemTypesController(IApplicationDbContext db) : ControllerBase
         // A case keeps the size it has; only one that never had any takes this one.
         if (type.IsCase && type.LengthInches is not null)
             foreach (var unsized in await db.InventoryItems.Where(i => i.ItemTypeId == id && i.LengthInches == null).ToListAsync(ct)) unsized.TakeSizeFrom(type);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    /// <summary>The accessories a new item of this type starts with. Items that already exist keep what they have.</summary>
+    [HttpPut("{id:int}/accessories")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<IActionResult> SetAccessories(int id, ItemTypeAccessoriesDto dto, CancellationToken ct)
+    {
+        var type = await db.ItemTypes.FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (type is null) return NotFound();
+        var accessories = Accessories.Join(dto.Accessories ?? []);
+        if (accessories.Length > 500) return BadRequest("Accessories can be at most 500 characters.");
+        type.DefaultAccessories = accessories;
         await db.SaveChangesAsync(ct);
         return NoContent();
     }

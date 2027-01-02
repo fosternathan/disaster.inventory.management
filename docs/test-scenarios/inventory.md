@@ -39,3 +39,9 @@ Tests named without a file are in `EquipmentControllerTests` (`Scenario_N_...`),
 | 218 | Equipment the warehouse has received back is not in its old DR's inventory or reports; Admin and Logistics find it under All DRs as "Warehouse", and the center can still issue it (sample: radio `RAD-0001`) | `AllDrsTests`, `ReportTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 270 | The Inventory list shows cases in heavier type, with one color when sealed and another when not (sample: `E547-C01`, `BOX-0001`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
 | 271 | Items and cases with a maintenance issue have their own color, also when the case is sealed, and the Condition column says it in words (sample: `RTV-0001`, `AIHS-C01`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 320 | An Admin sets an item type's default accessories; nobody else can, and a restart keeps them (sample: `LT-E5470`, `CELL-VS`) | `DefaultAccessoryTests`, `caseContents.test.tsx`, `e2e/accessories.spec.ts` |
+| 321 | A new item starts with its type's default accessories, and can be given its own without changing the type | `DefaultAccessoryTests`, `equipmentPages.test.tsx`, `e2e/accessories.spec.ts` |
+| 322 | Changing a type's default accessories, or an item's type, leaves the accessories of existing items alone | `DefaultAccessoryTests`, `e2e/accessories.spec.ts` |
+| 323 | A new box and expected equipment start with their types' default accessories | `DefaultAccessoryTests` |
+| 324 | Editing an item offers its type's usual accessories when it lacks some (sample: `E547-0002`) | `equipmentPages.test.tsx`, `e2e/accessories.spec.ts` |
+| 325 | The sample data has types with default accessories, items that match and one that differs (sample: `E547-0002`) | `DefaultAccessoryTests` |

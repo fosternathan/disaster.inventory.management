@@ -36,9 +36,15 @@ Tests named without a file are in `EquipmentControllerTests` (`Scenario_N_...`),
 | 111 | History is refused to other roles, and an item is not found under another DR | `ItemHistoryTests`, `equipmentPages.test.tsx` |
 | 134 | Sheet labels can start part way down a used sheet | `LabelPrintDialog.test.tsx` |
 | 142 | A DR user cannot edit or retire national equipment, but reads its history | `CaseControllerTests`, `equipmentPages.test.tsx`, `issue.spec.ts` |
-| 218 | Equipment the warehouse has received back is not in its old DR's inventory or reports; Admin and Logistics find it under All DRs as "Warehouse", and the center can still issue it (sample: radio `RAD-0001`) | `AllDrsTests`, `ReportTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 218 | Equipment the warehouse has received back is not in its old DR's inventory or reports; Admin and Logistics find it under All DRs with the DR blank, and the center can still issue it (sample: radio `RAD-0001`) | `AllDrsTests`, `ReportTests`, `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 270 | The Inventory list shows cases in heavier type, with one color when sealed and another when not (sample: `E547-C01`, `BOX-0001`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
 | 271 | Items and cases with a maintenance issue have their own color, also when the case is sealed, and the Condition column says it in words (sample: `RTV-0001`, `AIHS-C01`) | `equipmentPages.test.tsx`, `CaseDimensionTests`, `e2e/cases.spec.ts` |
+| 310 | The Inventory screen groups equipment on tabs (All, Items, Cases, Needs maintenance, Retired) that say how much each holds | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 311 | Retired equipment shows only on the Retired tab, and can be brought back there (sample: `E547-0009`, `VZN-C99`) | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 312 | Clicking an item number shows its details and its history together, with Edit (sample: `E547-0004`) | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 313 | A Viewer sees an item's details without its price or history | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 314 | Dimensions, vendor and accessories start hidden in the list and can be turned on | `equipmentPages.test.tsx`, `equipment.spec.ts` |
+| 315 | The sample data has items and cases for every tab, and a laptop with every detail filled in (`E547-0004`) | `ScenarioSeedTests` |
 | 320 | An Admin sets an item type's default accessories; nobody else can, and a restart keeps them (sample: `LT-E5470`, `CELL-VS`) | `DefaultAccessoryTests`, `caseContents.test.tsx`, `e2e/accessories.spec.ts` |
 | 321 | A new item starts with its type's default accessories, and can be given its own without changing the type | `DefaultAccessoryTests`, `equipmentPages.test.tsx`, `e2e/accessories.spec.ts` |
 | 322 | Changing a type's default accessories, or an item's type, leaves the accessories of existing items alone | `DefaultAccessoryTests`, `e2e/accessories.spec.ts` |

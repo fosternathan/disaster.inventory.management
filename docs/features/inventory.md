@@ -2,14 +2,16 @@
 
 Equipment > Inventory (`/inventory`). Every item and case in the current Disaster Response. Legacy: the `Inventory` form.
 
-- **Grid**: item number, type, description, serial, asset, status pill, location, case (or "holds N"), vendor. Search matches item, serial, asset number and description; filter by status; **Show retired** includes retired items.
+- **Tabs**: All, Items, Cases, Needs maintenance and Retired, each with how many it holds for the current search and status (Retired once it is opened). Retired equipment shows only on its own tab. On All, what is in a case sits under it; on the other tabs an item whose case is not on that tab stands alone, with **In case** saying where it is. Scenarios 310 and 311.
+- **Grid**: item number, type, description, serial, asset, status pill, condition, location, case (or "holds N"). Dimensions, vendor and accessories are off until you turn them on under **Columns**; anyone who has already changed this list's layout keeps their own columns. Search matches item, serial, asset number and description; filter by status. Scenario 314.
+- **Details and history**: click an item number to open [the item's record](#an-items-record).
+- **Row buttons**: open a case, edit, and **More** (...) for Move and Retire or Bring back.
 - **Row colors**: cases are in heavier type and have a background color: green when sealed, blue when not sealed. An item or a case with a maintenance issue is yellow, which wins over the color of the seal. The key is above the list, and the **Condition** column says the same in words (Sealed, Not sealed, Needs maintenance), so it can be sorted, filtered and exported and nothing depends on seeing color. Scenarios 270 and 271.
 - **Barcode labels**: tick one item or many (the header box ticks every row the column filters show; ticks stay while you change the search), then **Print labels**. Choose a letter sheet of 30 (Avery 5160) or a 2.25 x 1.25 in label printer; the choice is remembered on the device. Each label has a Code 128 barcode of the item number, the number, the description and the serial. Set the scale to 100% in the print window. Anyone who can see the inventory can print. Scenario 108.
 - **New / edit item**: item number (unique in the DR), type, serial, asset, description (blank takes the type's description), manufacturer, model, vendor, price. A loose item needs a location. An item can be packed in an in-stock case; the case list offers only cases the type fits (its valid cases from the cloud prototype; any case when it has none), and a packed item takes the case's location. A case cannot go inside a case.
 - **All DRs**: Admin and Logistics Fulfillment can edit, move and retire any row from the All DRs list, and **New item** asks which Disaster Response it is for.
-- **Back at the warehouse**: once the Logistics Fulfillment Center has received equipment a DR sent back, it leaves that DR's list. Admin and Logistics Fulfillment find it under **All DRs**, where the DR column says **Warehouse**. The item keeps its last DR on record until it ships again, and its history is unchanged. The center's staff can still issue it from the warehouse. Scenario 218. API: `GET .../inventory?includeWarehouse=true` lists it too, except for a DR user.
-- **History**: the clock button on a row (Admin, Logistics Fulfillment, and DR users for their DRs' items) opens [the item's record](#an-items-record).
-- **Accessories**: what goes with an item (mouse, charger, cable lock and so on): tick the ones on Form 4611C or type others, separated by commas. Shown in the grid, and offered as ticks when the item is [issued](issue-and-return.md). At most 500 characters. A new item starts with its type's [default accessories](#default-accessories).
+- **Back at the warehouse**: once the Logistics Fulfillment Center has received equipment a DR sent back, it leaves that DR's list. Admin and Logistics Fulfillment find it under **All DRs**, where the DR column is blank and the location says where it is. The item keeps its last DR on record until it ships again, and its history is unchanged. The center's staff can still issue it from the warehouse. Scenario 218. API: `GET .../inventory?includeWarehouse=true` lists it too, except for a DR user.
+- **Accessories**: what goes with an item (mouse, charger, cable lock and so on): tick the ones on Form 4611C or type others, separated by commas. Shown in the item's details and, when turned on, in the grid, and offered as ticks when the item is [issued](issue-and-return.md). At most 500 characters. A new item starts with its type's [default accessories](#default-accessories).
 - **Rules**: only an item that is in stock can change type or be packed or unpacked; a case that holds items cannot change type.
 - **Move** (in stock, not packed): to an open location in this DR; a case takes its contents along.
 - **Retire / bring back**: refused while issued or in transit, or while a case still holds items.
@@ -42,7 +44,9 @@ Each item carries `inWarehouse` and `canModify` for the signed-in user. Tests: `
 
 ## An item's record
 
-The history button opens everything recorded about an item, across every DR it has been on, newest first. Admin, Logistics Fulfillment and DR users (for the items on their DRs) see it.
+Clicking an item number opens one window with the item's **details** (what it is, where it is, its case, dimensions, accessories, vendor and so on; what is blank is left out) beside its **history**, or above it on a phone. **Edit** is there for those who may edit the item. Everyone who can see the item sees the details; the purchase price is for roles that edit equipment. Scenarios 312 and 313.
+
+The history is everything recorded about the item, across every DR it has been on, newest first. Admin, Logistics Fulfillment and DR users (for the items on their DRs) see it.
 
 | Tab | What it shows | API (`.../inventory/{id}/`) |
 |---|---|---|

@@ -129,7 +129,10 @@ for (const width of [375, 768, 1280]) {
     await page.goto('/inventory');
     await page.getByPlaceholder('Item, serial, asset or description').fill('RAD-0001');
     await expect(page.getByRole('cell', { name: 'RAD-0001', exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Warehouse', exact: true })).toBeVisible();
+    // Its DR is blank; its location says where it is.
+    const radio = page.getByRole('row').filter({ has: page.getByRole('checkbox', { name: 'Select RAD-0001', exact: true }) });
+    await expect(radio).toContainText('Logistics Fulfillment Center');
+    await expect(radio).not.toContainText('466-22');
     await page.screenshot({ path: `test-results/warehouse-inventory-${width}.png` });
     await page.getByRole('combobox', { name: 'Disaster Response' }).click();
     await page.getByRole('option', { name: /466-22/ }).click();
@@ -152,7 +155,7 @@ test('an admin edits from the All DRs list and reads the item history', async ({
   await page.getByRole('dialog').getByLabel('Model', { exact: true }).fill('E2E model');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('button', { name: 'History of E547-0002' }).click();
+  await page.getByRole('button', { name: 'E547-0002', exact: true }).click();
   await expect(page.getByRole('dialog').getByText(/→ E2E model/)).toBeVisible();
   await page.getByRole('dialog').screenshot({ path: 'test-results/history.png' });
 });
@@ -164,7 +167,7 @@ for (const width of [375, 768, 1280]) {
     await actAs(page, 'DrUser');
     await page.goto('/inventory');
     await page.getByPlaceholder('Item, serial, asset or description').fill('E547-0004');
-    await page.getByRole('button', { name: 'History of E547-0004' }).click();
+    await page.getByRole('button', { name: 'E547-0004', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('tab', { name: 'Locations' }).click();
     await expect(dialog.getByRole('listitem')).toHaveCount(4);
@@ -187,6 +190,62 @@ for (const width of [375, 768, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
+
+// Scenarios 310 to 314.
+for (const width of [375, 768, 1280]) {
+  test(`the inventory is grouped on tabs, and an item opens with its details and history, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await actAs(page, 'Admin');
+    await page.goto('/inventory');
+    await page.getByRole('combobox', { name: 'Disaster Response' }).click();
+    await page.getByRole('option', { name: /466-22/ }).click();
+    const number = (name: string) => page.getByRole('button', { name, exact: true });
+    const tab = (name: RegExp) => page.getByRole('tab', { name }).click();
+    await expect(number('E547-0001')).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: /^Vendor/ })).toHaveCount(0);
+    await page.screenshot({ path: `test-results/inventory-tabs-${width}.png` });
+    await tab(/^Cases \(\d+\)/);
+    await expect(number('E547-C01')).toBeVisible();
+    await expect(number('E547-0001')).toHaveCount(0);
+    await page.screenshot({ path: `test-results/inventory-cases-${width}.png` });
+    await tab(/^Items \(\d+\)/);
+    await expect(number('E547-0001')).toBeVisible();
+    await expect(number('E547-C01')).toHaveCount(0);
+    await tab(/^Needs maintenance \(\d+\)/);
+    await expect(number('AIHS-C01')).toBeVisible();
+    await expect(number('RTV-0001')).toBeVisible();
+    await expect(number('E547-0002')).toHaveCount(0);
+    await page.screenshot({ path: `test-results/inventory-maintenance-${width}.png` });
+    await tab(/^Retired/);
+    await expect(number('E547-0009')).toBeVisible();
+    await expect(number('VZN-C99')).toBeVisible();
+    await expect(number('RTV-0001')).toHaveCount(0);
+    await number('E547-0009').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'More for E547-0009' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Bring back E547-0009' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await tab(/^All/);
+    await page.getByPlaceholder('Item, serial, asset or description').fill('E547-0004');
+    await number('E547-0004').click();
+    const details = page.getByRole('region', { name: 'Details' });
+    for (const text of ['SN-E547-0004', '083004', 'Power Supply, Mouse, Cable Lock', '$1,250.00', '466-22']) await expect(details).toContainText(text);
+    await expect(page.getByRole('region', { name: 'History' }).getByRole('listitem').first()).toBeVisible();
+    await page.screenshot({ path: `test-results/item-details-${width}.png`, animations: 'disabled' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('dialog').getByRole('button', { name: 'Edit' }).click();
+    await expect(page.getByRole('dialog').getByLabel('Serial number')).toHaveValue('SN-E547-0004');
+  });
+}
+
+test('a viewer sees the details of an item and not its history', async ({ page }) => {
+  await actAs(page, 'Viewer');
+  await page.goto('/inventory');
+  await page.getByRole('button', { name: 'E547-0001', exact: true }).first().click();
+  await expect(page.getByRole('region', { name: 'Details' })).toContainText('SN-E547-0001');
+  await expect(page.getByRole('region', { name: 'History' })).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Edit' })).toHaveCount(0);
+});
 
 // Scenario 243: a problem typed while packing has no note, and can still be marked fixed.
 test('a problem typed while packing is in the maintenance history and can be marked fixed', async ({ request }) => {
@@ -217,7 +276,7 @@ for (const width of [375, 768, 1280]) {
     await actAs(page, 'Admin');
     await page.goto('/inventory');
     await page.getByPlaceholder('Item, serial, asset or description').fill('E547-0001');
-    await page.getByRole('button', { name: 'History of E547-0001' }).first().click();
+    await page.getByRole('button', { name: 'E547-0001', exact: true }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('tab', { name: 'Maintenance' }).click();
     const problem = `E2E fan ${width} ${Date.now()}`;

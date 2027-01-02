@@ -46,6 +46,8 @@ interface DataTableProps<TData extends RowData> {
   onRowReorder?: (fromRowId: string, toRowId: string) => void;
   /** Stable name for this grid; when set, the user's sort, column widths, hidden columns and column filters are remembered (in the database) and restored. */
   gridId?: string;
+  /** Columns hidden until the user picks their own; they stay in the Columns list. */
+  initialHidden?: string[];
   /** When the grid's data last loaded (react-query's `dataUpdatedAt`); shows a "Last refreshed … ago" caption. */
   updatedAt?: number;
   /** True while the data is being re-fetched, so the caption says so. */
@@ -134,7 +136,7 @@ const useStyles = makeStyles({
   },
 });
 
-export function DataTable<TData extends RowData>({ columns, data, getRowId, initialSorting, exportFileName, reverseColumns = false, fitToColumnSizes = false, columnOrder: requestedColumnOrder, onRowReorder, gridId, updatedAt, isRefreshing, onColumnFiltersActive, resetFiltersKey, selection, getSubRows, rowClassName }: DataTableProps<TData>) {
+export function DataTable<TData extends RowData>({ columns, data, getRowId, initialSorting, exportFileName, reverseColumns = false, fitToColumnSizes = false, columnOrder: requestedColumnOrder, onRowReorder, gridId, updatedAt, isRefreshing, onColumnFiltersActive, resetFiltersKey, selection, getSubRows, rowClassName, initialHidden }: DataTableProps<TData>) {
   const styles = useStyles();
   const fit = useHeightThatFits();
   const [dragRowId, setDragRowId] = useState<string | null>(null);
@@ -146,7 +148,7 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, init
     const actionsColumn = columns.find((column) => column.id === 'actions');
     return { actions: actionsColumn?.size ?? 56, ...saved.columnSizing };
   });
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(saved.columnVisibility ?? {});
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(saved.columnVisibility ?? Object.fromEntries((initialHidden ?? []).map((id) => [id, false])));
   useEffect(() => onColumnFiltersActive?.(columnFilters.length > 0), [columnFilters, onColumnFiltersActive]);
   const seenResetKey = useRef(resetFiltersKey);
   useEffect(() => {

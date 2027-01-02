@@ -17,6 +17,7 @@ One file per user-visible feature. Add the file, and its scenarios in a file lis
 | Shipping and receiving | Built (phase 3) | [shipping-and-receiving.md](shipping-and-receiving.md) |
 | Cases: see inside, open, packing and receiving wizards, printed list | Built | [shipping-and-receiving.md](shipping-and-receiving.md) |
 | Each case's own dimensions, defining, filling (by item type, drag or tick) and sealing a case | Built | [shipping-and-receiving.md](shipping-and-receiving.md) |
+| Inventory tabs, and an item's details beside its history | Built | [inventory.md](inventory.md) |
 | Row colors on the Inventory list: cases, sealed, not sealed, needs maintenance | Built | [inventory.md](inventory.md) |
 | Boxes, what fits in each case, items nested in inventory, shared accessory list, label start position | Built | [shipping-and-receiving.md](shipping-and-receiving.md) |
 | Default accessories for each item type | Built | [inventory.md](inventory.md#default-accessories) |

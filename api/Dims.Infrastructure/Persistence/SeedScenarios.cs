@@ -27,6 +27,7 @@ public static class SeedScenarios
     public const string LaptopAssetOnly = "E547-0002";
     public const string LaptopMissingAfterCount = "E547-0003";
     public const string RetiredLaptop = "E547-0009";
+    public const string RetiredCase = "VZN-C99";
 
     // 2. A case with items packed in it, some issued
     public const string PhoneCase = "VZN-0001";

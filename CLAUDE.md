@@ -4,7 +4,7 @@ Rebuild of the legacy Access database (Disaster Services Technology equipment tr
 
 ## Docs
 
-Read [docs/test-scenarios.md](docs/test-scenarios.md) (every scenario, its sample data and test), [docs/seed-data.md](docs/seed-data.md), [docs/running.md](docs/running.md) and [docs/architecture.md](docs/architecture.md). A feature change updates its `docs/features` file, adds its scenarios and sample data, and tests each.
+Read [docs/test-scenarios.md](docs/test-scenarios.md) (the list of scenario files, one per feature in `docs/test-scenarios/`, with each scenario's sample data and test), [docs/seed-data.md](docs/seed-data.md), [docs/running.md](docs/running.md) and [docs/architecture.md](docs/architecture.md). A feature change updates its `docs/features` file, adds its scenarios and sample data, and tests each.
 
 ## Decisions
 

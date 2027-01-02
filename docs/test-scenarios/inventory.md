@@ -45,3 +45,9 @@ Tests named without a file are in `EquipmentControllerTests` (`Scenario_N_...`),
 | 313 | A Viewer sees an item's details without its price or history | `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 314 | Dimensions, vendor and accessories start hidden in the list and can be turned on | `equipmentPages.test.tsx`, `equipment.spec.ts` |
 | 315 | The sample data has items and cases for every tab, and a laptop with every detail filled in (`E547-0004`) | `ScenarioSeedTests` |
+| 320 | An Admin sets an item type's default accessories; nobody else can, and a restart keeps them (sample: `LT-E5470`, `CELL-VS`) | `DefaultAccessoryTests`, `caseContents.test.tsx`, `e2e/accessories.spec.ts` |
+| 321 | A new item starts with its type's default accessories, and can be given its own without changing the type | `DefaultAccessoryTests`, `equipmentPages.test.tsx`, `e2e/accessories.spec.ts` |
+| 322 | Changing a type's default accessories, or an item's type, leaves the accessories of existing items alone | `DefaultAccessoryTests`, `e2e/accessories.spec.ts` |
+| 323 | A new box and expected equipment start with their types' default accessories | `DefaultAccessoryTests` |
+| 324 | Editing an item offers its type's usual accessories when it lacks some (sample: `E547-0002`) | `equipmentPages.test.tsx`, `e2e/accessories.spec.ts` |
+| 325 | The sample data has types with default accessories, items that match and one that differs (sample: `E547-0002`) | `DefaultAccessoryTests` |

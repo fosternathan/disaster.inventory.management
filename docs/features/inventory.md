@@ -11,7 +11,7 @@ Equipment > Inventory (`/inventory`). Every item and case in the current Disaste
 - **New / edit item**: item number (unique in the DR), type, serial, asset, description (blank takes the type's description), manufacturer, model, vendor, price. A loose item needs a location. An item can be packed in an in-stock case; the case list offers only cases the type fits (its valid cases from the cloud prototype; any case when it has none), and a packed item takes the case's location. A case cannot go inside a case.
 - **All DRs**: Admin and Logistics Fulfillment can edit, move and retire any row from the All DRs list, and **New item** asks which Disaster Response it is for.
 - **Back at the warehouse**: once the Logistics Fulfillment Center has received equipment a DR sent back, it leaves that DR's list. Admin and Logistics Fulfillment find it under **All DRs**, where the DR column is blank and the location says where it is. The item keeps its last DR on record until it ships again, and its history is unchanged. The center's staff can still issue it from the warehouse. Scenario 218. API: `GET .../inventory?includeWarehouse=true` lists it too, except for a DR user.
-- **Accessories**: what goes with an item (mouse, charger, cable lock and so on): tick the ones on Form 4611C or type others, separated by commas. Shown in the grid, and offered as ticks when the item is [issued](issue-and-return.md). At most 500 characters.
+- **Accessories**: what goes with an item (mouse, charger, cable lock and so on): tick the ones on Form 4611C or type others, separated by commas. Shown in the item's details and, when turned on, in the grid, and offered as ticks when the item is [issued](issue-and-return.md). At most 500 characters. A new item starts with its type's [default accessories](#default-accessories).
 - **Rules**: only an item that is in stock can change type or be packed or unpacked; a case that holds items cannot change type.
 - **Move** (in stock, not packed): to an open location in this DR; a case takes its contents along.
 - **Retire / bring back**: refused while issued or in transit, or while a case still holds items.
@@ -19,6 +19,18 @@ Equipment > Inventory (`/inventory`). Every item and case in the current Disaste
 - **Edits carry a row version**; a stale edit returns 409.
 
 Viewers read only; Full Access, Admin and DR users (in assigned DRs) edit. Scenarios 1 to 3, 26 to 36.
+
+## Default accessories
+
+Each item type can have default accessories: what usually goes with one, such as a laptop's power supply. An Admin sets them on Admin > **Case Contents** (`/case-contents`): the plug button on a type's row opens the ticks, and the **Default accessories** column lists them.
+
+- **A new item starts with its type's**, ticked in the New item form. Change them there and only that item differs. Choosing another type swaps the defaults and keeps anything else ticked.
+- A new cardboard box, and equipment on an incoming shipment typed in or imported from a shipper file, start with their types' too.
+- **Changing a type does not change items that already exist**, and neither does changing an item's type. When editing an item that lacks some of them, **Tick the usual ones** adds its type's.
+- The catalog has none until an Admin enters them; the test data has made-up ones. At most 500 characters.
+- API: `PUT api/item-types/{id}/accessories` (Admin). `POST .../inventory` without `accessories` takes the type's; an empty text means none.
+
+Scenarios 320 to 325.
 
 ## Who can see and change items
 

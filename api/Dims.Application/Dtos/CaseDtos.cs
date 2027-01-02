@@ -12,6 +12,9 @@ public record ItemTypeSizeDto(decimal? LengthInches, decimal? WidthInches, decim
 /// <summary>The case types an item type may ship in; none means any case.</summary>
 public record ItemTypeCasesDto(List<int> CaseTypeIds);
 
+/// <summary>The accessories a new item of a type starts with; empty for none.</summary>
+public record ItemTypeAccessoriesDto(List<string>? Accessories);
+
 public record CaseContentDto(int Id, string ItemNumber, string Description, string SerialNumber, string AssetNumber, string Status, string MaintenanceNote,
     bool IsCase = false, bool? SizeFits = null, string TypeName = "", bool Loose = false);
 

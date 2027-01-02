@@ -289,13 +289,18 @@ public class SqlServerTests(SqlServerFixture sql)
     [Fact]
     public async Task Existing_vendors_and_outside_places_become_one_list_and_nothing_loses_its_vendor()
     {
-        await using var db = sql.NewDatabase();
-        var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db.Database);
-        await migrator.MigrateAsync("ItemNoteResolution");
+        await using var db = await sql.CreateDatabaseAsync();
         await CatalogSeeder.EnsureDefaultsAsync(db);
         var a = Seed.DisasterResponse(db, "100-26").Id;
         var b = Seed.DisasterResponse(db, "200-26").Id;
         var type = await db.ItemTypes.Where(t => !t.IsCase).Select(t => t.Id).FirstAsync();
+        // What the change does not touch is written while the tables match the model; then the database goes back to how it was before.
+        foreach (var (drId, number) in new[] { (a, "OWN"), (b, "BORROWED"), (b, "NATIONAL"), (a, "SENT") })
+            db.InventoryItems.Add(new Dims.Domain.Entities.InventoryItem { DisasterResponseId = drId, ItemTypeId = type, ItemNumber = number, Description = number });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db.Database);
+        await migrator.MigrateAsync("ItemNoteResolution");
         // The model is newer than the tables here, so the old rows are written in SQL, from the fixed values below.
 #pragma warning disable EF1002
         const string Audit = "SYSUTCDATETIME(), 'old', SYSUTCDATETIME(), 'old'";
@@ -314,13 +319,12 @@ public class SqlServerTests(SqlServerFixture sql)
         var chapter = await PlaceAsync("CHAP", "Chapter");
         var shelf = await PlaceAsync("SHELF", "A national shelf", site: 0);
         foreach (var (dr, place) in new[] { (a, onlyA), (a, both), (b, both) }) await AddAsync("DrOutsidePlaces", "DisasterResponseId, LocationId", $"{dr}, {place}");
-        Task<int> ItemAsync(int dr, string number, string vendor, string status, string location) => AddAsync("InventoryItems",
-            "DisasterResponseId, ItemTypeId, ItemNumber, Description, VendorId, Status, LocationId, AssetNumber, SerialNumber, Manufacturer, ModelNumber, ReceivedVia, Accessories, MaintenanceNote, IsSealed, NationalControl, IsActive",
-            $"{dr}, {type}, '{number}', '{number}', {vendor}, '{status}', {location}, '', '', '', '', '', '', '', 0, 0, 1");
-        await ItemAsync(a, "OWN", $"{shared}", "InStock", "NULL");
-        await ItemAsync(b, "BORROWED", $"{shared}", "InStock", "NULL");
-        await ItemAsync(b, "NATIONAL", $"{national}", "InStock", "NULL");
-        await ItemAsync(a, "SENT", "NULL", "ReturnedToVendor", $"{both}");
+        Task ItemAsync(string number, string vendor, string status, string location) =>
+            db.Database.ExecuteSqlRawAsync($"UPDATE InventoryItems SET VendorId = {vendor}, Status = '{status}', LocationId = {location} WHERE ItemNumber = '{number}'");
+        await ItemAsync("OWN", $"{shared}", "InStock", "NULL");
+        await ItemAsync("BORROWED", $"{shared}", "InStock", "NULL");
+        await ItemAsync("NATIONAL", $"{national}", "InStock", "NULL");
+        await ItemAsync("SENT", "NULL", "ReturnedToVendor", $"{both}");
 #pragma warning restore EF1002
 
         await migrator.MigrateAsync();

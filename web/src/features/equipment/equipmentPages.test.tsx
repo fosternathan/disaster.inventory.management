@@ -56,7 +56,8 @@ vi.mock('./accessories.api', () => ({
   useAddAccessory: () => ({ mutateAsync: vi.fn(async (n: string) => n), isPending: false, isError: false, error: null }),
 }))
 vi.mock('./equipment.api', () => ({
-  useItemTypes: () => query([{ id: 1, name: 'LT-E5470', description: 'Laptop: Dell E5470', isCase: false, itemGroupId: 1, itemGroupName: 'Laptops', containerName: null, prefix: 'E547', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [] },
+  useItemTypes: () => query([{ id: 1, name: 'LT-E5470', description: 'Laptop: Dell E5470', isCase: false, itemGroupId: 1, itemGroupName: 'Laptops', containerName: null, prefix: 'E547', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [], defaultAccessories: 'Mouse, Cable Lock' },
+    { id: 3, name: 'CELL-VS', description: 'Phone', isCase: false, itemGroupId: 2, itemGroupName: 'Phones', containerName: null, prefix: 'VZN', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [], defaultAccessories: 'Car Charger' },
     { id: 2, name: 'CASE-VZN', description: 'Phone case', isCase: true, itemGroupId: 1, itemGroupName: 'Misc', containerName: null, prefix: 'VZN', nameRequiredForIssue: false, isActive: true, validCaseTypeIds: [], lengthInches: 20, widthInches: 16, heightInches: 8 }]),
   useLocations: () => query(mocks.locations),
   useWarehouseAccess: () => query({ allowed: mocks.warehouse }),
@@ -161,6 +162,48 @@ describe('InventoryPage', () => {
     expect(within(dialog).getByRole('button', { name: 'Save', hidden: true })).toBeDisabled()
     await user.type(within(dialog).getByLabelText(/^Item number/), 'NEW-1')
     expect(within(dialog).getByRole('button', { name: 'Save', hidden: true })).toBeDisabled()
+  })
+
+  // Scenario 321 in docs/test-scenarios.md.
+  it('starts a new item with the accessories of its type, which can be changed', async () => {
+    const user = userEvent.setup()
+    wrap(<InventoryPage />)
+    await user.click(screen.getByRole('button', { name: 'New item' }))
+    const dialog = await screen.findByRole('dialog', { hidden: true })
+    const tick = (name: string) => within(dialog).queryByRole('checkbox', { name, hidden: true })
+    const choose = async (label: RegExp, option: RegExp) => {
+      await user.click(within(dialog).getByRole('combobox', { name: label, hidden: true }))
+      await user.click(await screen.findByRole('option', { name: option, hidden: true }))
+    }
+    await user.click(tick('Power Supply')!)
+    await choose(/^Type/, /LT-E5470/)
+    expect(tick('Mouse')).toBeChecked()
+    expect(tick('Cable Lock')).toBeChecked()
+    // Another type brings its own instead; what was ticked by hand stays.
+    await choose(/^Type/, /CELL-VS/)
+    expect(tick('Mouse')).not.toBeChecked()
+    expect(tick('Car Charger')).toBeChecked()
+    expect(tick('Power Supply')).toBeChecked()
+    await choose(/^Type/, /LT-E5470/)
+    await user.click(tick('Mouse')!)
+    await user.type(within(dialog).getByLabelText(/^Item number/), 'NEW-1')
+    await choose(/^Location/, /Headquarters/)
+    await user.click(within(dialog).getByRole('button', { name: 'Save', hidden: true }))
+    expect(mocks.save.mock.calls[0][0].dto).toMatchObject({ itemNumber: 'NEW-1', itemTypeId: 1, accessories: 'Power Supply, Cable Lock' })
+  })
+
+  // Scenario 324 in docs/test-scenarios.md.
+  it('leaves an existing item its own accessories, and offers the usual ones', async () => {
+    const user = userEvent.setup()
+    mocks.inventory = [item({ accessories: 'Power Supply' })]
+    wrap(<InventoryPage />)
+    await user.click(screen.getByRole('button', { name: 'Edit E547-0001' }))
+    const dialog = await screen.findByRole('dialog', { hidden: true })
+    expect(within(dialog).getByRole('checkbox', { name: 'Mouse', hidden: true })).not.toBeChecked()
+    await user.click(within(dialog).getByRole('button', { name: 'Tick the usual ones for LT-E5470', hidden: true }))
+    expect(within(dialog).queryByRole('button', { name: /Tick the usual ones/, hidden: true })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Save', hidden: true }))
+    expect(mocks.save.mock.calls[0][0].dto.accessories).toBe('Mouse, Power Supply, Cable Lock')
   })
 
   it('retires an item from its More menu', async () => {

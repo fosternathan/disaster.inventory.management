@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Input, Field, MessageBar, MessageBarBody, Spinner, Tab, TabList } from '@fluentui/react-components';
-import { BoxMultipleRegular, EditRegular } from '@fluentui/react-icons';
+import { Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, Input, Field, MessageBar, MessageBarBody, Spinner, Tab, TabList, Tooltip } from '@fluentui/react-components';
+import { BoxMultipleRegular, EditRegular, PlugConnectedRegular } from '@fluentui/react-icons';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../components/DataTable';
 import { PageHeader } from '../../components/PageHeader';
@@ -10,6 +10,7 @@ import type { ItemType } from '../../api/types';
 import { useItemTypes, useSetItemTypeCases, useSetItemTypeSize } from './equipment.api';
 import { fitsSize, sizeInputs, sizeProblem as problemWith, sizeText, toSize } from './caseSize';
 import { SizeFields } from './SizeFields';
+import { DefaultAccessoriesDialog } from './DefaultAccessoriesDialog';
 
 /** The cardboard box takes anything, so it is never something to choose. */
 const BOX = 'CASE-BOX';
@@ -77,6 +78,7 @@ function ShipsInDialog({ type, cases, onClose }: { type: ItemType; cases: ItemTy
 export function CaseContentsPage() {
   const { data, isLoading, isError, error, dataUpdatedAt, isFetching } = useItemTypes();
   const [editing, setEditing] = useState<ItemType | null>(null);
+  const [accessoriesOf, setAccessoriesOf] = useState<ItemType | null>(null);
   const [show, setShow] = useState<'items' | 'cases'>('items');
   const types = data ?? [];
   const cases = types.filter((t) => t.isCase && t.isActive && t.name !== BOX).sort((a, b) => a.name.localeCompare(b.name));
@@ -88,15 +90,21 @@ export function CaseContentsPage() {
     { id: 'holds', accessorFn: (t) => t.capacity ?? '', header: 'Holds' },
     { id: 'shipsIn', accessorFn: shipsIn, header: 'Ships in' },
     { id: 'fits', accessorFn: (t) => cases.filter((c) => c.id !== t.id && fitsSize(t, c)).map((c) => c.name).join(', '), header: 'Big enough' },
+    { id: 'accessories', accessorFn: (t) => t.defaultAccessories ?? '', header: 'Default accessories' },
     {
-      id: 'actions', size: 64, header: '', enableSorting: false, enableColumnFilter: false,
-      cell: ({ row }) => <Button appearance="subtle" aria-label={`Edit the size and cases for ${row.original.name}`} icon={<EditRegular />} onClick={() => setEditing(row.original)} />,
+      id: 'actions', size: 104, header: '', enableSorting: false, enableColumnFilter: false,
+      cell: ({ row }) => (
+        <div style={{ display: 'flex', gap: 4 }}>
+          <Button appearance="subtle" aria-label={`Edit the size and cases for ${row.original.name}`} icon={<EditRegular />} onClick={() => setEditing(row.original)} />
+          <Tooltip content={`Default accessories for ${row.original.name}`} relationship="label"><Button appearance="subtle" icon={<PlugConnectedRegular />} onClick={() => setAccessoriesOf(row.original)} /></Tooltip>
+        </div>
+      ),
     },
   ];
   return (
     <div>
       <PageHeader title="Case Contents" icon={<BoxMultipleRegular />} />
-      <p>These are the packing rules for each kind of item: which case types it may go in, and sizes to suggest what fits. To put a particular item in a particular case, or take it out, open the case from Inventory. A cardboard box (CASE-BOX) takes anything.</p>
+      <p>These are the packing rules for each kind of item: which case types it may go in, and sizes to suggest what fits. The plug button sets the accessories a new item of that kind starts with. To put a particular item in a particular case, or take it out, open the case from Inventory. A cardboard box (CASE-BOX) takes anything.</p>
       {isLoading && <Spinner label="Loading item types..." />}
       {isError && <MessageBar intent="error"><MessageBarBody>{getErrorMessage(error)}</MessageBarBody></MessageBar>}
       {data && (
@@ -106,10 +114,11 @@ export function CaseContentsPage() {
           <Tab value="cases">Cases</Tab>
         </TabList>
         <DataTable key={show} columns={columns} data={types.filter((t) => t.isActive && t.isCase === (show === 'cases'))} getRowId={(t) => String(t.id)} initialSorting={[{ id: 'name', desc: false }]}
-          gridId="case-contents" exportFileName={show === 'cases' ? 'case-contents-cases.csv' : 'case-contents-items.csv'} updatedAt={dataUpdatedAt} isRefreshing={isFetching} />
+          gridId="case-contents" fitToColumnSizes exportFileName={show === 'cases' ? 'case-contents-cases.csv' : 'case-contents-items.csv'} updatedAt={dataUpdatedAt} isRefreshing={isFetching} />
         </>
       )}
       {editing && <ShipsInDialog key={editing.id} type={editing} cases={cases} onClose={() => setEditing(null)} />}
+      {accessoriesOf && <DefaultAccessoriesDialog key={accessoriesOf.id} type={accessoriesOf} onClose={() => setAccessoriesOf(null)} />}
     </div>
   );
 }

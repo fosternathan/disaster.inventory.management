@@ -13,7 +13,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Dims.Tests;
 
-// Scenarios 280 to 286 in docs/test-scenarios.md.
+// Scenarios 280 to 287 in docs/test-scenarios.md.
 public class SitRepReportTests
 {
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);

@@ -73,7 +73,7 @@ public static class ScenarioSeeder
                 ItemType = types[type],
                 ItemNumber = number,
                 Description = description,
-                Accessories = type switch { "LT-E5470" => "Power Supply, Mouse, Cable Lock", "CELL-VS" => "A/C Charger, Car Charger", _ => "" },
+                Accessories = SeedScenarios.SampleAccessories.FirstOrDefault(a => a.Type == type).Accessories ?? "",
                 Location = at,
                 Status = status,
                 ParentCase = parent,
@@ -233,6 +233,10 @@ public static class ScenarioSeeder
         foreach (var (name, length, width, height) in SeedScenarios.SampleSizes)
             if (types.TryGetValue(name, out var type) && type.LengthInches is null)
                 (type.LengthInches, type.WidthInches, type.HeightInches) = (length, width, height);
+        // Two types have default accessories, unless an admin has set some, and one laptop differs from its type.
+        foreach (var (name, accessories) in SeedScenarios.SampleAccessories)
+            if (types.TryGetValue(name, out var type) && type.DefaultAccessories.Length == 0) type.DefaultAccessories = accessories;
+        db.InventoryItems.Local.Single(i => i.DisasterResponse == tornado && i.ItemNumber == SeedScenarios.LaptopWithItsOwnAccessories).Accessories = SeedScenarios.ItsOwnAccessories;
         // Every case type gets a size (its container's, else a middling one) and, where its description says so ("6PK"), how many it holds.
         var containers = CatalogDefaults.Containers.ToDictionary(c => c.Name);
         foreach (var (name, _, isCase, _, container, _, _) in CatalogDefaults.ItemTypes)

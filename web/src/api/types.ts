@@ -275,6 +275,8 @@ export interface UpsertVendor {
 export interface ItemType {
   dashboardColor?: string;
   restockBelow?: number | null;
+  /** What a new item of this type starts with, comma separated. */
+  defaultAccessories?: string;
   lengthInches?: number | null;
   widthInches?: number | null;
   heightInches?: number | null;

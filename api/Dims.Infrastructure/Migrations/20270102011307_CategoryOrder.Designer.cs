@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Dims.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261231213658_CategoryOrder")]
+    [Migration("20270102011307_CategoryOrder")]
     partial class CategoryOrder
     {
         /// <inheritdoc />
@@ -1139,6 +1139,11 @@ namespace Dims.Infrastructure.Migrations
                     b.Property<string>("DashboardColor")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DefaultAccessories")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Description")
                         .IsRequired()

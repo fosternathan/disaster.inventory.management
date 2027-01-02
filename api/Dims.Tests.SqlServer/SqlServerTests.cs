@@ -60,7 +60,9 @@ public class SqlServerTests(SqlServerFixture sql)
 
         Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await sitreps.Update(tornado, today.Id, today with { RefreshFigures = true }, default));
 
-        var staff = (await sitreps.Get(tornado, today.Id, default)).Value!.Sections.Single(s => s.Title == "Staff").Lines;
+        var sections = (await sitreps.Get(tornado, today.Id, default)).Value!.Sections;
+        Assert.Contains(sections[0].Lines, l => l.StartsWith($"- {SeedScenarios.PartialOnTruckCase}: 2 Router - Cellular; from Logistics Fulfillment Center"));
+        var staff = sections.Single(s => s.Title == "Current staff").Lines;
         Assert.Contains(staff, l => l.StartsWith("- Morgan Lee, Supervisor, Mass Care"));
     }
 

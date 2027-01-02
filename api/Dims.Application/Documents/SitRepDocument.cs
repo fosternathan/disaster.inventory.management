@@ -20,12 +20,13 @@ public static class SitRepDocument
         if (notes.Count > 0) staff = [.. staff, "", .. notes];
         List<SitRepSectionDto> sections =
         [
+            .. figures is null ? [] : new[] { ShipmentSection(figures) },
+            new("Current staff", staff),
+            .. figures is null ? [] : new[] { EquipmentSection(figures) },
             new("What happened since the last report", Lines(report.Summary)),
             new("What is being planned", Lines(report.Planned)),
             new("Problems and concerns", Lines(report.Problems)),
-            new("Staff", staff),
             new("Staffing needs", Lines(report.StaffingNeeds)),
-            .. figures is null ? [] : new[] { EquipmentSection(figures) },
             new("Anticipated inventory needs", Lines(report.InventoryNeeds)),
         ];
         return sections.Where(s => s.Lines.Count > 0).ToList();
@@ -33,7 +34,7 @@ public static class SitRepDocument
 
     /// <summary>The parts the app fills in itself, to show while a report is being written.</summary>
     public static List<SitRepSectionDto> FigureSections(SitRepFigures figures) =>
-        new[] { new SitRepSectionDto("Staff", StaffLines(figures)), EquipmentSection(figures) }.Where(s => s.Lines.Count > 0).ToList();
+        new[] { ShipmentSection(figures), new SitRepSectionDto("Current staff", StaffLines(figures)), EquipmentSection(figures) }.Where(s => s.Lines.Count > 0).ToList();
 
     public static string Text(string heading, SitRepDto report, IEnumerable<SitRepSectionDto> sections)
     {
@@ -95,7 +96,11 @@ public static class SitRepDocument
     private static List<string> StaffLines(SitRepFigures f)
     {
         var lines = new List<string> { $"On the DR on {Day(f.AsOf)}: {f.OnDr}" };
-        lines.AddRange(f.Groups.Select(g => $"- {g.Name}: {g.Count}"));
+        foreach (var group in f.Groups)
+        {
+            lines.Add(group.People is null ? $"- {group.Name}: {group.Count}" : $"{group.Name}: {group.Count}");
+            lines.AddRange((group.People ?? []).Select(p => $"- {p}"));
+        }
         void People(string title, List<SitRepPerson> people)
         {
             lines.Add(people.Count == 0 ? $"{title}: none" : $"{title}: {people.Count}");
@@ -107,6 +112,28 @@ public static class SitRepDocument
         People($"Leaving in the next {DaysAhead} days", f.Leaving);
         return lines;
     }
+
+    /// <summary>What is on a truck now. Empty, so left out, for a report from before this was kept.</summary>
+    private static SitRepSectionDto ShipmentSection(SitRepFigures f)
+    {
+        var lines = new List<string>();
+        void Cases(string title, string preposition, List<SitRepCase>? cases)
+        {
+            if (cases is null) return;
+            lines.Add(cases.Count == 0 ? $"{title}: none" : $"{title}: {Count(cases.Count, "case")}, {Count(cases.Sum(c => c.Items), "item")}");
+            lines.AddRange(cases.Select(c => $"- {c.Number}: " + string.Join("; ", new[]
+            {
+                c.Contents.Length > 0 ? c.Contents : "empty",
+                $"{preposition} {c.Place}" + (c.SentOn is { } day ? $", sent {Day(day)}" : ""),
+                c.Tracking.Length > 0 ? $"tracking {c.Tracking}" : "no tracking number",
+            })));
+        }
+        Cases("Coming to the DR", "from", f.Coming);
+        Cases("Sent from the DR", "to", f.Going);
+        return new("Inventory on the way", lines);
+    }
+
+    private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
 
     private static SitRepSectionDto EquipmentSection(SitRepFigures f) => new($"Equipment on {Day(f.EquipmentOn)}",
         f.Equipment.Select(e => $"- {e.Name}: {e.InStock} in stock, {e.Issued} issued").ToList());

@@ -12,7 +12,8 @@ body {
    .fui-Label__required, so this covers every form without per-field styling. */
 .fui-Field:has(.fui-Label__required) .fui-Input,
 .fui-Field:has(.fui-Label__required) .fui-Combobox,
-.fui-Field:has(.fui-Label__required) .fui-Textarea {
+.fui-Field:has(.fui-Label__required) .fui-Textarea,
+.fui-AccordionItem:has(.fui-Label__required) .fui-Textarea {
   background-color: var(--colorRequiredFieldBackground, var(--colorPaletteYellowBackground1));
 }
 

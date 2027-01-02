@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { FluentProvider, webLightTheme } from '@fluentui/react-components'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -26,14 +26,14 @@ const data: Record<string, unknown> = {
   vehicles: [{ id: 6, make: 'Ford', model: 'Transit', plateNumber: 'ORG-1', hasGasCard: true, isRedCross: false, drivers: '' }],
   'sitreps/tiles': [{ itemGroupId: 1, name: 'Laptops', inStock: 4, issued: 2, color: '#d13438', below: 5 }],
   sitreps: [{ id: 8, reportDate: '2026-12-01', summary: 'Opened.', createdBy: 'x' }],
-  'sitreps/8': { sections: [{ title: 'What happened since the last report', lines: ['Opened the shelter.', 'Then the kitchen.'] }, { title: 'Staff', lines: ['On the DR on 12/01/2026: 6', '- Mass Care: 6'] }] },
+  'sitreps/8': { sections: [{ title: 'What happened since the last report', lines: ['Opened the shelter.', 'Then the kitchen.'] }, { title: 'Current staff', lines: ['On the DR on 12/01/2026: 6', '- Mass Care: 6'] }] },
 }
 const wrap = (page: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FluentProvider theme={webLightTheme}><MemoryRouter>{page}</MemoryRouter></FluentProvider></QueryClientProvider>)
 
 describe('Staffing screens', () => {
   beforeEach(() => {
     auth.canEditEquipment = true
-    api.get.mockReset().mockImplementation((url: string) => Promise.resolve({ data: url.includes('/figures?date=') ? [{ title: 'Staff', lines: [`On the DR on ${url.split('=')[1]}: 9`] }] : url.endsWith('/pdf') ? new Blob(['%PDF']) : data[url.replace('/disaster-responses/7/', '')], headers: { 'content-disposition': 'attachment; filename=sitrep-466-22-20261201.pdf' } }))
+    api.get.mockReset().mockImplementation((url: string) => Promise.resolve({ data: url.includes('/figures?date=') ? [{ title: 'Inventory on the way', lines: ['Coming to the DR: 1 case, 2 items'] }, { title: 'Current staff', lines: [`On the DR on ${url.split('=')[1]}: 9`] }, { title: 'Equipment on 12/02/2026', lines: ['- Laptops: 3'] }] : url.endsWith('/pdf') ? new Blob(['%PDF']) : data[url.replace('/disaster-responses/7/', '')], headers: { 'content-disposition': 'attachment; filename=sitrep-466-22-20261201.pdf' } }))
     for (const call of [api.put, api.post, api.delete]) call.mockReset().mockResolvedValue({ data: {} })
   })
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -133,7 +133,8 @@ describe('Staffing screens', () => {
   it('writes a report in parts, showing the staff that will be added for its date', async () => {
     wrap(<SitRepsPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'New report' }))
-    expect(await screen.findByText(`On the DR on ${localToday()}: 9`)).toBeInTheDocument()
+    // Above the list and in the form.
+    await waitFor(() => expect(screen.getAllByText(`On the DR on ${localToday()}: 9`)).toHaveLength(2))
     const type = (name: RegExp, value: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     type(/^What happened since the last report/, 'Two shelters open.')
@@ -154,7 +155,7 @@ describe('Staffing screens', () => {
   it('leaves the filed staff and equipment alone unless asked to replace them', async () => {
     wrap(<SitRepsPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit report of 2026-12-01' }))
-    expect(api.get.mock.calls.some(([url]) => String(url).includes('figures'))).toBe(false)
+    expect(api.get.mock.calls.some(([url]) => String(url).endsWith('figures?date=2026-12-01'))).toBe(false)
     fireEvent.click(screen.getByRole('checkbox', { name: /Replace the staff and equipment/ }))
     expect(await screen.findByText('On the DR on 2026-12-01: 9')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -171,7 +172,7 @@ describe('Staffing screens', () => {
     wrap(<SitRepsPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Open report of 2026-12-01' }))
     expect(await screen.findByText(/Opened the shelter\.\s+Then the kitchen\./)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Staff' })).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Current staff' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Print' }))
     await waitFor(() => expect(names).toEqual(['sitrep-466-22-20261201.pdf']))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -191,6 +192,30 @@ describe('Staffing screens', () => {
     wrap(<SitRepsPage />)
     await screen.findByRole('button', { name: 'Open report of 2026-12-01' })
     for (const name of [/^Send/, /^Edit/, /^Delete/, /^New/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  })
+
+  // Scenario 288 in docs/test-scenarios.md.
+  it('shows what is on the way and who is here above the list, in sections that close and open', async () => {
+    wrap(<SitRepsPage />)
+    expect(await screen.findByText('Coming to the DR: 1 case, 2 items')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Inventory on the way', 'Current staff', 'Equipment'])
+    const header = screen.getByRole('button', { name: 'Inventory on the way' })
+    fireEvent.click(header)
+    await waitFor(() => expect(header).toHaveAttribute('aria-expanded', 'false'))
+    expect(screen.getByRole('button', { name: 'Current staff' })).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(header)
+    expect(header).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('keeps what was typed when a part of the form is closed and opened', async () => {
+    wrap(<SitRepsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'New report' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /^What is being planned/ }), { target: { value: 'A kitchen.' } })
+    const header = screen.getByRole('button', { name: 'What is being planned' })
+    fireEvent.click(header)
+    await waitFor(() => expect(header).toHaveAttribute('aria-expanded', 'false'))
+    fireEvent.click(header)
+    expect(await screen.findByRole('textbox', { name: /^What is being planned/ })).toHaveValue('A kitchen.')
   })
 
   it('dates a new report by the clock on the device', () => {

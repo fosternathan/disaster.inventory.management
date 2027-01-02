@@ -515,7 +515,7 @@ public static class ScenarioSeeder
                 Problems = "Power at the shelter drops out in the evening.",
                 StaffingNeeds = "One networking associate from Thursday.",
                 InventoryNeeds = "- 10 laptops for the kitchen\n- 2 printers",
-                FiguresJson = Figures(today.AddDays(-1), 41, 12),
+                FiguresJson = Figures(today.AddDays(-1), 41, 12, returning: false),
             },
             new SitRep
             {
@@ -527,13 +527,16 @@ public static class ScenarioSeeder
                 StaffNotes = "Casey Morgan covers Blake Nguyen's work until a new manager arrives.",
                 StaffingNeeds = "A manager to replace Blake Nguyen.",
                 InventoryNeeds = "- 5 hot spots by the weekend\n- Toner for the shelter printer",
-                FiguresJson = Figures(today, 40, 13),
+                FiguresJson = Figures(today, 40, 13, returning: true),
             });
 
-        string Figures(DateOnly asOf, int laptopsInStock, int laptopsIssued) => System.Text.Json.JsonSerializer.Serialize(new SitRepFigures(
-            asOf, asOf.AddDays(-1), 6, [new("Disaster Services Technology", 5), new("Mass Care", 1)],
+        string Figures(DateOnly asOf, int laptopsInStock, int laptopsIssued, bool returning) => System.Text.Json.JsonSerializer.Serialize(new SitRepFigures(
+            asOf, asOf.AddDays(-1), 4,
+            [new("Disaster Services Technology", 3, ["Casey Morgan, Service Associate", "Blake Nguyen, Manager", "Alex Rivera, Chief"]), new("Mass Care", 1, ["Drew Patel, Supervisor"])],
             [], [], [new("Morgan Lee", "Supervisor", "Mass Care", today.AddDays(3))], [new("Blake Nguyen", "Manager", "Disaster Services Technology", today.AddDays(5))],
-            asOf, [new("Laptops", laptopsInStock, laptopsIssued), new("Printers", 3, 1)]));
+            asOf, [new("Laptops", laptopsInStock, laptopsIssued), new("Printers", 3, 1)],
+            [new(SeedScenarios.PartialOnTruckCase, 2, "2 Router - Cellular", "Logistics Fulfillment Center", today.AddDays(-2), SeedScenarios.PartialOnTruckTracking)],
+            returning ? [new(SeedScenarios.ReturnCase, 2, "2 Laptop: Dell E5480", "Logistics Fulfillment Center", today.AddDays(-1), SeedScenarios.ReturnTracking)] : []));
     }
 
     private static void SeedWildfire(Ctx c, Vendor nhq)

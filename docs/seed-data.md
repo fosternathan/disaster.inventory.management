@@ -32,7 +32,7 @@ Loading the sample data resets the tile settings: laptops have two levels (200 a
 
 ## Situation reports
 
-The tornado DR has three: the oldest has only its text and no saved figures, as reports filed before the other parts have; the other two have every kind of part and their own made-up equipment numbers (41 and 40 laptops), different from what the DR has now, to show that an old report does not change. Morgan Lee arrives in 3 days and Blake Nguyen leaves in 5.
+The tornado DR has three: the oldest has only its text and no saved figures, as reports filed before the other parts have; the other two have every kind of part and their own made-up equipment numbers (41 and 40 laptops), different from what the DR has now, to show that an old report does not change. Both list `CPK-C01` on its way in; the newest also has `E548-C01` on its way back. Morgan Lee arrives in 3 days and Blake Nguyen leaves in 5.
 
 ## An item with a past
 

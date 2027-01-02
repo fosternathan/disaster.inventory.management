@@ -3,7 +3,7 @@ import { inOrder, moved, nextOrder } from './order'
 
 const value = (id: number, name: string, sortOrder: number) => ({ id, name, sortOrder, isActive: true })
 
-// Scenario 297 in docs/test-scenarios.md.
+// Scenario 297 in docs/test-scenarios/lookups.md.
 describe('lookup order', () => {
   it('goes by sort order, then by name', () => {
     expect(inOrder([value(1, 'b', 20), value(2, 'C', 10), value(3, 'a', 10)]).map((v) => v.id)).toEqual([3, 2, 1])

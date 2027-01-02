@@ -126,7 +126,7 @@ describe('LookupsPage', () => {
     )
   })
 
-  // Scenario 296 in docs/test-scenarios.md.
+  // Scenario 296 in docs/test-scenarios/lookups.md.
   it('adds an equipment category, asking only for its name', async () => {
     const user = userEvent.setup()
     mocks.create.mockClear()
@@ -156,7 +156,7 @@ describe('LookupsPage', () => {
     expect(mocks.removeCategory).toHaveBeenCalledWith({ id: 2, moveTo: null }, expect.anything())
   })
 
-  // Scenario 297 in docs/test-scenarios.md.
+  // Scenario 297 in docs/test-scenarios/lookups.md.
   it('puts any list in order, hidden values too, with the arrows or A to Z', async () => {
     const user = userEvent.setup()
     renderPage()

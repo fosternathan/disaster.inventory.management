@@ -54,7 +54,7 @@ The rules that matter most:
 - **Equipment data belongs to a Disaster Response.** Every query and write is limited to what the caller is assigned to, with a test
   that another Disaster Response's data cannot be reached.
 - **A feature needs all three:** sample data for its scenarios, unit tests and end-to-end tests. Add each scenario to
-  [test scenarios](docs/test-scenarios.md).
+  its feature's file in the [test scenarios](docs/test-scenarios.md).
 - **Documentation changes with the code.** Update the page in [docs/features](docs/features/README.md) in the same pull request.
 - **Screens work on phones, tablets and desktops.** Offline actions need tests for queueing, syncing and conflicts.
 - **Never edit a migration that has been pushed.** Add a new one.

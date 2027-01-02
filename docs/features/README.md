@@ -1,6 +1,6 @@
 # Features
 
-One file per user-visible feature. Add the file, and its scenarios in [../test-scenarios.md](../test-scenarios.md), in the same change as the feature.
+One file per user-visible feature. Add the file, and its scenarios in a file listed in [../test-scenarios.md](../test-scenarios.md), in the same change as the feature.
 
 | Feature | Status | Doc |
 |---|---|---|
